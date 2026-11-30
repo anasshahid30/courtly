@@ -1,4 +1,14 @@
 
+from collections.abc import Callable
+
+from fastapi import HTTPException, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session as DbSession
+
+from app.models import Session as SessionModel
+from app.models import Turn, User
+
 # Speaker types allowed in courtroom trial turns
 SPEAKER_LEARNER = "learner"
 SPEAKER_JUDGE = "judge"
@@ -59,3 +69,101 @@ def is_session_active(status: str) -> bool:
     Verifies that a trial session is in an active (IN_PROGRESS) state.
     """
     return status.upper() == "IN_PROGRESS"
+
+
+def get_owned_session(session_id: int, current_user: User | int, db: DbSession) -> SessionModel:
+    """
+    Retrieves the session ensuring it belongs to the authenticated user and,
+    for guest JWTs, that the token's bound `session_id` matches.
+    Returns 404 if the session does not exist or belongs to another user,
+    or 403 if a guest token attempts to access a different session or lacks valid binding.
+    """
+    if isinstance(current_user, int):
+        user = db.get(User, current_user)
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Session not found",
+            )
+    else:
+        user = current_user
+
+    session = db.get(SessionModel, session_id)
+    if not session or session.user_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    claims = getattr(user, "_jwt_claims", None) or getattr(user, "token_payload", None) or {}
+    if user.role == "guest" or claims.get("is_guest"):
+        bound_session_id = claims.get("session_id")
+        if bound_session_id is None or isinstance(bound_session_id, bool):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Guest token is not authorized for this session.",
+            )
+        try:
+            parsed_id = int(bound_session_id)
+        except (ValueError, TypeError):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Guest token is not authorized for this session.",
+            )
+        if parsed_id != session.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Guest token is not authorized for this session.",
+            )
+
+    return session
+
+
+def create_turn_atomically(
+    db: DbSession,
+    session_id: int,
+    speaker_type: str,
+    stage_index: int,
+    text: str,
+    max_retries: int = 5,
+    on_before_commit: Callable[[DbSession], None] | None = None,
+) -> Turn:
+    """
+    Atomically inserts a Turn with a monotonically increasing sequence_no per session.
+    Handles concurrent IntegrityError collisions on (session_id, sequence_no) by rolling back,
+    recalculating the maximum sequence_no, and retrying.
+    """
+    for attempt in range(max_retries):
+        max_seq = (
+            db.query(func.max(Turn.sequence_no))
+            .filter(Turn.session_id == session_id)
+            .scalar()
+        )
+        next_seq = (max_seq or 0) + 1
+        turn = Turn(
+            session_id=session_id,
+            sequence_no=next_seq,
+            speaker_type=speaker_type,
+            stage_index=stage_index,
+            text=text,
+        )
+        try:
+            if on_before_commit is not None:
+                on_before_commit(db)
+            db.add(turn)
+            db.commit()
+            db.refresh(turn)
+            return turn
+        except IntegrityError:
+            db.rollback()
+            if attempt == max_retries - 1:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Concurrent turn sequence conflict; please retry your submission.",
+                )
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Concurrent turn sequence conflict; please retry your submission.",
+    )
+
+

@@ -103,3 +103,62 @@ def require_role(*roles: str):
 
     return role_checker
 
+
+def get_llm_service():
+    """
+    FastAPI dependency returning the configured LLM client instance.
+    """
+    from app.core.llm import get_llm_client
+
+    return get_llm_client()
+
+
+def get_context_service():
+    """
+    FastAPI dependency returning the CourtroomContextService instance.
+    """
+    from app.core.context import CourtroomContextService
+
+    return CourtroomContextService()
+
+
+def get_judge_service():
+    """
+    FastAPI dependency returning the JudgeService instance.
+    """
+    from app.core.judge.service import JudgeService
+
+    return JudgeService()
+
+
+def get_opposing_counsel_service():
+    """
+    FastAPI dependency returning the OpposingCounselService instance.
+    """
+    from app.core.opposing_counsel.service import OpposingCounselService
+
+    return OpposingCounselService()
+
+
+def get_witness_service():
+    """
+    FastAPI dependency returning the WitnessService instance.
+    """
+    from app.core.witness.service import WitnessService
+
+    return WitnessService()
+
+
+def get_orchestrator_service():
+    """
+    FastAPI dependency returning the CourtroomOrchestratorService instance.
+    """
+    from app.core.orchestration.service import CourtroomOrchestratorService
+
+    return CourtroomOrchestratorService()
+
+
+
+
+
+

@@ -79,6 +79,7 @@ export class HttpAuthService implements AuthService {
   }> {
     const res = await apiFetch<GuestAuthResponse>('/api/v1/auth/guest', {
       method: 'POST',
+      body: JSON.stringify({ case_slug: 'contract_breach_demo' }),
     });
 
     setAuthToken(res.access_token);

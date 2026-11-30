@@ -118,7 +118,7 @@ export function OnboardingModal() {
                     <Globe2 className="w-4 h-4 text-primary" />
                     <div>
                       <div className="text-xs font-semibold text-foreground">England & Wales (Common Law)</div>
-                      <div className="text-[10px] text-muted-foreground">Commercial Court, CPR, High Court Queen's/King's Bench</div>
+                      <div className="text-[10px] text-muted-foreground">Commercial Court, CPR, High Court Queen&apos;s/King&apos;s Bench</div>
                     </div>
                   </div>
                   <Badge variant="secondary" className="text-[10px]">Active</Badge>

@@ -1,0 +1,293 @@
+import json
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session as DbSession
+
+from app.core.context.formatter import CourtroomContextFormatter, get_stage_name
+from app.core.context.models import (
+    CaseContext,
+    CourtroomContext,
+    EvidenceContext,
+    ObjectionContext,
+    PartyContext,
+    SessionContext,
+    TranscriptTurnContext,
+    WitnessContext,
+)
+from app.models import Case, Objection, PresentedEvidence, Turn, User
+from app.models import Session as SessionModel
+
+ACTIVE_SPEAKERS_BY_STAGE: dict[int, str] = {
+    0: "Presiding Judge & Counsel (Appearances)",
+    1: "Claimant Counsel (Opening Submissions)",
+    2: "Claimant Counsel examining Witness",
+    3: "Opposing Counsel cross-examining Witness",
+    4: "Counsel Closing Submissions",
+    5: "Presiding Judge (Determination)",
+}
+
+
+class CourtroomContextService:
+    """
+    Central service responsible for assembling complete, structured, and verified
+    courtroom context for AI courtroom participants (Judge, Opposing Counsel, Witness).
+
+    Guarantees:
+    - Strict session ownership validation and guest JWT session-binding enforcement.
+    - Deterministic, chronological ordering of turns and evidentiary exhibits.
+    - Absolute bifurcation between established case facts and advocate arguments.
+    - Clear distinction between admitted on-record evidence and unpresented bundle documents.
+    - Configurable transcript sliding window with truncation state indicators.
+    """
+
+    def __init__(self, formatter: CourtroomContextFormatter | None = None) -> None:
+        self.formatter = formatter or CourtroomContextFormatter()
+
+    def build_context(
+        self,
+        session_id: int,
+        current_user: User | int,
+        db: DbSession,
+        max_transcript_turns: int = 20,
+    ) -> CourtroomContext:
+        """
+        Assembles verified CourtroomContext for a specific courtroom session.
+
+        Raises:
+            HTTPException 404: If user, session, or case dossier does not exist,
+                               or session belongs to another user.
+            HTTPException 403: If guest token is not authorized for the requested session.
+        """
+        # 1. Resolve and authenticate user
+        if isinstance(current_user, int):
+            user = db.get(User, current_user)
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Session not found",
+                )
+        else:
+            user = current_user
+
+        # 2. Verify session existence and ownership
+        session = db.get(SessionModel, session_id)
+        if not session or session.user_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Session not found",
+            )
+
+        # 3. Enforce guest JWT session-binding isolation
+        claims = getattr(user, "_jwt_claims", None) or getattr(user, "token_payload", None) or {}
+        if user.role == "guest" or claims.get("is_guest"):
+            bound_session_id = claims.get("session_id")
+            if bound_session_id is None or isinstance(bound_session_id, bool):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Guest token is not authorized for this session.",
+                )
+            try:
+                parsed_id = int(bound_session_id)
+            except (ValueError, TypeError):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Guest token is not authorized for this session.",
+                )
+            if parsed_id != session.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Guest token is not authorized for this session.",
+                )
+
+        # 4. Retrieve Case Dossier
+        case = (
+            db.query(Case)
+            .filter(
+                (Case.slug == session.case_slug)
+                | (Case.slug == session.case_slug.replace("-", "_"))
+                | (Case.slug == session.case_slug.replace("_", "-"))
+            )
+            .first()
+        )
+        if not case:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Case dossier not found for session {session_id}.",
+            )
+
+        try:
+            case_data = json.loads(case.case_json) if isinstance(case.case_json, str) else (case.case_json or {})
+        except (json.JSONDecodeError, TypeError):
+            case_data = {}
+
+        # 5. Build Case Context
+        parties = [
+            PartyContext(
+                id=p.get("id", ""),
+                name=p.get("name", ""),
+                role=p.get("role", ""),
+                counsel=p.get("counsel", ""),
+                description=p.get("description", ""),
+            )
+            for p in case_data.get("parties", [])
+            if isinstance(p, dict)
+        ]
+        agreed_facts = [str(f) for f in case_data.get("agreed_facts", [])]
+        legal_issues = [str(i) for i in case_data.get("legal_issues", [])]
+        witnesses = [
+            WitnessContext(
+                id=w.get("id", ""),
+                name=w.get("name", ""),
+                role=w.get("role", ""),
+                background=w.get("background", ""),
+                statement_summary=w.get("statement_summary", ""),
+            )
+            for w in case_data.get("witnesses", [])
+            if isinstance(w, dict)
+        ]
+
+        # 6. Retrieve Presented Evidence and map Evidence Bundle
+        presented_records = (
+            db.query(PresentedEvidence)
+            .filter(PresentedEvidence.session_id == session.id)
+            .order_by(PresentedEvidence.presented_at.asc(), PresentedEvidence.id.asc())
+            .all()
+        )
+        presented_map = {p.evidence_id: p for p in presented_records}
+
+        evidence_bundle: list[EvidenceContext] = []
+        raw_documents = case_data.get("documents", [])
+        if isinstance(raw_documents, list):
+            for doc in raw_documents:
+                if isinstance(doc, dict):
+                    doc_id = doc.get("id", "")
+                    pres = presented_map.get(doc_id)
+                    evidence_bundle.append(
+                        EvidenceContext(
+                            id=doc_id,
+                            title=doc.get("title", ""),
+                            date=doc.get("date"),
+                            description=doc.get("description", ""),
+                            is_presented=pres is not None,
+                            presented_at=pres.presented_at if pres else None,
+                        )
+                    )
+
+        # 7. Retrieve Objections
+        objection_records = (
+            db.query(Objection)
+            .filter(Objection.session_id == session.id)
+            .order_by(Objection.created_at.asc(), Objection.id.asc())
+            .all()
+        )
+        objections = [
+            ObjectionContext(
+                id=o.id,
+                turn_id=o.turn_id,
+                objection_type=o.objection_type,
+                grounds=o.grounds,
+                ruling=o.ruling,
+                reasoning=o.reasoning,
+                created_at=o.created_at,
+            )
+            for o in objection_records
+        ]
+
+        # 8. Retrieve Transcript Turns (Chronological) & Apply Sliding Window
+        all_turns = (
+            db.query(Turn)
+            .filter(Turn.session_id == session.id)
+            .order_by(Turn.sequence_no.asc(), Turn.id.asc())
+            .all()
+        )
+        total_turns = len(all_turns)
+
+        if max_transcript_turns > 0 and total_turns > max_transcript_turns:
+            selected_turns = all_turns[-max_transcript_turns:]
+            truncated_count = total_turns - len(selected_turns)
+            is_truncated = True
+        else:
+            selected_turns = all_turns
+            truncated_count = 0
+            is_truncated = False
+
+        transcript = [
+            TranscriptTurnContext(
+                id=t.id,
+                sequence_no=t.sequence_no,
+                speaker_type=t.speaker_type,
+                stage_index=t.stage_index,
+                stage_name=get_stage_name(t.stage_index),
+                text=t.text,
+                created_at=t.created_at,
+            )
+            for t in selected_turns
+        ]
+
+        # 9. Session Context & Advocate Roles
+        claimant_party = next((p for p in parties if p.role.lower() == "claimant"), None)
+        student_role = claimant_party.counsel if claimant_party else "Claimant Counsel"
+        student_name = user.full_name or "Advocate"
+        stage_name = get_stage_name(session.current_stage)
+        active_speaker = ACTIVE_SPEAKERS_BY_STAGE.get(
+            session.current_stage,
+            f"Active for Stage {session.current_stage}",
+        )
+
+        session_ctx = SessionContext(
+            session_id=session.id,
+            user_id=user.id,
+            case_slug=session.case_slug,
+            level_number=session.level_number,
+            status=session.status,
+            current_stage=session.current_stage,
+            current_stage_name=stage_name,
+            student_role=student_role,
+            student_name=student_name,
+            active_speaker=active_speaker,
+            created_at=session.created_at,
+        )
+
+        case_ctx = CaseContext(
+            slug=case.slug,
+            title=case.title,
+            jurisdiction=case.jurisdiction,
+            domain_slug=case.domain_slug,
+            level_number=case.level_number,
+            parties=parties,
+            agreed_facts=agreed_facts,
+            legal_issues=legal_issues,
+            witnesses=witnesses,
+            evidence_bundle=evidence_bundle,
+        )
+
+        return CourtroomContext(
+            case=case_ctx,
+            session=session_ctx,
+            transcript=transcript,
+            evidence=evidence_bundle,
+            objections=objections,
+            total_turn_count=total_turns,
+            truncated_turn_count=truncated_count,
+            is_transcript_truncated=is_truncated,
+        )
+
+    def format_prompt_context(
+        self,
+        session_id: int,
+        current_user: User | int,
+        db: DbSession,
+        max_transcript_turns: int = 20,
+        target_role: str | None = None,
+    ) -> str:
+        """
+        Builds the CourtroomContext and returns a formatted prompt string
+        ready for LLM ingestion.
+        """
+        ctx = self.build_context(
+            session_id=session_id,
+            current_user=current_user,
+            db=db,
+            max_transcript_turns=max_transcript_turns,
+        )
+        return self.formatter.format_context_for_prompt(ctx, target_role=target_role)

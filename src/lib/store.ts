@@ -254,19 +254,20 @@ export const useAppStore = create<AppState>()(
         // before this is called. Only fall back to mock for non-guest demo flows.
         const existingCaseFile = get().activeCaseFile;
         const caseFile = existingCaseFile || mockCaseFiles.find((c) => c.simulationId === sim.id) || mockCaseFiles[0];
+        const isReal = get().isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
         set({
           activeSimulation: sim,
           activeCaseFile: caseFile,
           ...(sessionData ? { activeSession: sessionData } : {}),
           isCourtroomActive: true,
           isCourtroomPaused: false,
-          courtroomStage: 0,
-          sessionTimerSeconds: 0,
+          courtroomStage: isReal ? get().courtroomStage : 0,
+          sessionTimerSeconds: isReal ? get().sessionTimerSeconds : 0,
           activeSpeakerId: 'part-judge',
-          liveTranscript: [],
-          admittedEvidenceIds: [],
-          recordedObjections: [],
-          recentRuling: null,
+          liveTranscript: isReal ? get().liveTranscript : [],
+          admittedEvidenceIds: isReal ? get().admittedEvidenceIds : [],
+          recordedObjections: isReal ? get().recordedObjections : [],
+          recentRuling: isReal ? get().recentRuling : null,
         });
       },
 
@@ -287,8 +288,13 @@ export const useAppStore = create<AppState>()(
             ? state.admittedEvidenceIds
             : [...state.admittedEvidenceIds, evidenceId],
         })),
-      setAdmittedEvidenceIds: (ids) => set({ admittedEvidenceIds: ids }),
-      setRecordedObjections: (objections) => set({ recordedObjections: objections }),
+      setAdmittedEvidenceIds: (ids) => set({ admittedEvidenceIds: Array.from(new Set(ids)) }),
+      setRecordedObjections: (objections) =>
+        set({
+          recordedObjections: objections.filter(
+            (obj, idx, arr) => arr.findIndex((o) => o.id === obj.id) === idx
+          ),
+        }),
       addRecordedObjection: (objection) =>
         set((state) => ({
           recordedObjections: state.recordedObjections.some((o) => o.id === objection.id)

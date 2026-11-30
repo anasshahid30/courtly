@@ -565,3 +565,265 @@ def test_guest_objection_session_binding():
         headers={"Authorization": f"Bearer {token_a}"},
     )
     assert get_res.status_code == 403
+
+
+# ===========================================================================
+# Task 4C: Backend-Controlled Stage Management Tests
+# ===========================================================================
+
+
+def test_advance_on_completed_session_returns_409():
+    """Advancing stage on a COMPLETED trial session returns HTTP 409 Conflict."""
+    token, _ = register_and_login("completed_stage_advocate")
+    session_id = create_session(token)
+
+    # Complete the session
+    passing_criteria = [
+        {"criterion_code": c, "score": 88.0, "explanation": "Adequate"}
+        for c in REQUIRED_CRITERIA
+    ]
+    comp_res = client.post(
+        f"/api/v1/sessions/{session_id}/complete",
+        headers={"Authorization": f"Bearer {token}"},
+        json=passing_criteria,
+    )
+    assert comp_res.status_code == 200
+
+    # Advance must be rejected
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_id}/advance",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert adv_res.status_code == 409
+    assert "Cannot advance stage on a completed or inactive session" in adv_res.json()["detail"]
+
+
+def test_guest_can_advance_own_session_and_retrieve_persisted_stage():
+    """A guest session advances its stage in SQLite and GET /sessions/{id} returns the new current_stage."""
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest").json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    # Initial session retrieval: current_stage is 0
+    init_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert init_res.status_code == 200
+    assert init_res.json()["current_stage"] == 0
+
+    # Advance stage to 1
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_id}/advance",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert adv_res.status_code == 200
+    assert adv_res.json()["current_stage"] == 1
+    assert adv_res.json()["stage"] == 1
+
+    # Persisted check: retrieve session again and confirm current_stage == 1
+    after_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert after_res.status_code == 200
+    assert after_res.json()["current_stage"] == 1
+
+
+def test_guest_cannot_advance_unbound_session_of_same_guest_user():
+    """A guest JWT bound to session A is rejected (HTTP 403) when attempting to advance session B, even if session B was created by the same guest identity."""
+    from app.seed import seed
+
+    seed()
+    guest_a = client.post("/api/v1/auth/guest").json()
+    token_a = guest_a["access_token"]
+    session_a = guest_a["session_id"]
+
+    # Guest user creates a second session B
+    sess_b = client.post(
+        "/api/v1/sessions",
+        headers={"Authorization": f"Bearer {token_a}"},
+        json={"case_slug": "contract_breach_demo"},
+    ).json()
+    session_b = sess_b["id"]
+    assert session_b != session_a
+
+    # Advancing session B with token_a must be rejected with 403 Forbidden
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_b}/advance",
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+    assert adv_res.status_code == 403
+    assert "Guest token is not authorized for this session" in adv_res.json()["detail"]
+
+
+def test_registered_learner_can_advance_and_read_persisted_stage():
+    """Registered learners can advance their session multiple stages and retrieve the persisted stage."""
+    token, _ = register_and_login("learner_stage_flow")
+    session_id = create_session(token)
+
+    # Advance stage 0 -> 1 -> 2
+    for s in (1, 2):
+        adv = client.post(
+            f"/api/v1/sessions/{session_id}/advance",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert adv.status_code == 200
+        assert adv.json()["current_stage"] == s
+
+    # Session retrieval reflects stage 2
+    get_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert get_res.status_code == 200
+    assert get_res.json()["current_stage"] == 2
+
+
+# ===========================================================================
+# Task 4D: Real Evidence and Objection Operations Tests
+# ===========================================================================
+
+
+def test_evidence_on_completed_session_returns_409():
+    """Presenting evidence on a completed session must return 409 Conflict."""
+    token, _ = register_and_login("completed_ev_advocate")
+    session_id = create_session(token)
+
+    passing_criteria = [
+        {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
+        for c in REQUIRED_CRITERIA
+    ]
+    comp = client.post(
+        f"/api/v1/sessions/{session_id}/complete",
+        headers={"Authorization": f"Bearer {token}"},
+        json=passing_criteria,
+    )
+    assert comp.status_code == 200
+
+    res = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert res.status_code == 409
+    assert "not in progress" in res.json()["detail"].lower()
+
+
+def test_evidence_empty_id_returns_422():
+    """Presenting evidence with empty or whitespace-only evidence_id returns 422."""
+    token, _ = register_and_login("empty_ev_advocate")
+    session_id = create_session(token)
+
+    res = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "   "},
+    )
+    assert res.status_code == 422
+
+
+def test_unauthorized_user_cannot_list_evidence():
+    """A user cannot list presented evidence from another user's session (returns 404)."""
+    token_owner, _ = register_and_login("ev_owner_user")
+    token_stranger, _ = register_and_login("ev_stranger_user")
+    session_id = create_session(token_owner)
+
+    # Owner presents doc-1
+    pres = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert pres.status_code == 201
+
+    # Stranger tries to read evidence
+    res = client.get(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token_stranger}"},
+    )
+    assert res.status_code == 404
+
+
+def test_objection_without_turn_id_resolves_to_latest_turn():
+    """When turn_id is omitted, objection automatically attaches to the latest turn in session."""
+    token, _ = register_and_login("auto_turn_obj_user")
+    session_id = create_session(token)
+
+    # Add turn 1
+    t1 = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "First dialogue utterance."},
+    ).json()
+
+    # Add turn 2
+    t2 = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Second dialogue utterance with improper question."},
+    ).json()
+
+    # Submit objection without specifying turn_id
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "objection_type": "leading",
+            "grounds": "Opposing counsel is leading the witness on a crucial issue.",
+        },
+    )
+    assert obj_res.status_code == 201
+    data = obj_res.json()
+    assert data["turn_id"] == t2["id"]
+    assert data["objection_type"] == "leading"
+    assert data["ruling"] == "pending"
+
+
+def test_objection_with_no_turns_in_session_returns_422():
+    """Submitting an objection when no turns exist in the session returns 422."""
+    token, _ = register_and_login("no_turn_obj_user")
+    session_id = create_session(token)
+
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "objection_type": "relevance",
+            "grounds": "Premature objection before any dialogue.",
+        },
+    )
+    assert obj_res.status_code == 422
+    assert "no turns exist" in obj_res.json()["detail"].lower()
+
+
+def test_unauthorized_user_cannot_list_objections():
+    """A user cannot list recorded objections from another user's session (returns 404)."""
+    token_owner, _ = register_and_login("obj_owner_user")
+    token_stranger, _ = register_and_login("obj_stranger_user")
+    session_id = create_session(token_owner)
+
+    # Owner adds turn and objection
+    t = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"text": "Dialogue turn for objection."},
+    ).json()
+
+    client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"turn_id": t["id"], "objection_type": "hearsay", "grounds": "Hearsay."},
+    )
+
+    # Stranger tries to read objections
+    res = client.get(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token_stranger}"},
+    )
+    assert res.status_code == 404
+
+

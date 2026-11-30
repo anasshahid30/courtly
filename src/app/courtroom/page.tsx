@@ -61,6 +61,8 @@ export default function CourtroomPage() {
     setLiveTranscript,
     setAdmittedEvidenceIds,
     setRecordedObjections,
+    addRecordedObjection,
+    setRecentRuling,
     recordedObjections,
     isGuestMode,
     isAuthenticated,
@@ -99,6 +101,9 @@ export default function CourtroomPage() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isSubmittingTurn, setIsSubmittingTurn] = useState(false);
   const [turnError, setTurnError] = useState<string | null>(null);
+  const [isAdvancingStage, setIsAdvancingStage] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [isSessionCompleted, setIsSessionCompleted] = useState(false);
   const [rightPanelTab, setRightPanelTab] = useState<'transcript' | 'evidence' | 'notes'>('transcript');
   const transcriptEndRef = useRef<HTMLDivElement>(null);
 
@@ -218,33 +223,92 @@ export default function CourtroomPage() {
     : (COURTROOM_SCRIPT[courtroomStage]?.stageDescription || NOVA_STAGE_DESCRIPTIONS[0]);
 
   // ── Sync persisted transcript, evidence & objections when a real session is active ──
+  const syncSessionRecords = async (sessionIdToSync?: string) => {
+    const targetSessionId = sessionIdToSync || activeBackendSessionId;
+    if (!isRealSession || !targetSessionId || !getAuthToken()) return;
+    try {
+      const [sessionInfo, persistedTurns, presentedIds, objections] = await Promise.all([
+        httpCourtroomService.getSession(targetSessionId),
+        httpCourtroomService.getTranscript(targetSessionId),
+        httpCourtroomService.getPresentedEvidence(targetSessionId),
+        httpCourtroomService.getObjections(targetSessionId),
+      ]);
+      if (sessionInfo && typeof sessionInfo.currentStageIndex === 'number') {
+        setCourtroomStage(sessionInfo.currentStageIndex);
+      }
+      if (sessionInfo && sessionInfo.status === 'completed') {
+        setIsSessionCompleted(true);
+      }
+      setLiveTranscript(persistedTurns);
+      setAdmittedEvidenceIds(presentedIds);
+      setRecordedObjections(objections);
+    } catch {
+      // Non-fatal on initial sync; action-level errors surface explicitly
+    }
+  };
+
   useEffect(() => {
     if (!isRealSession || !activeBackendSessionId || !getAuthToken()) return;
     let isCancelled = false;
 
-    async function syncSessionRecords() {
-      try {
-        const [persistedTurns, presentedIds, objections] = await Promise.all([
-          httpCourtroomService.getTranscript(activeBackendSessionId!),
-          httpCourtroomService.getPresentedEvidence(activeBackendSessionId!),
-          httpCourtroomService.getObjections(activeBackendSessionId!),
-        ]);
-        if (!isCancelled) {
-          setLiveTranscript(persistedTurns);
-          setAdmittedEvidenceIds(presentedIds);
-          setRecordedObjections(objections);
-        }
-      } catch {
-        // Non-fatal on initial sync; action-level errors surface explicitly
+    Promise.resolve().then(() => {
+      if (!isCancelled) {
+        void syncSessionRecords();
       }
-    }
-
-    syncSessionRecords();
+    });
     return () => {
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRealSession, activeBackendSessionId]);
+  }, [isRealSession, activeBackendSessionId, isCourtroomActive]);
+
+  // ── Stage advancement handler ──────────────────────────────────────────────
+  const handleAdvanceStage = async () => {
+    if (isAdvancingStage || courtroomStage >= 5) return;
+
+    if (isRealSession) {
+      const token = getAuthToken();
+      if (!activeBackendSessionId || !token) {
+        const msg = !token
+          ? 'Your session token is missing or expired. Please sign in or restart your guest session.'
+          : 'No active backend session found to advance.';
+        setStageError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setIsAdvancingStage(true);
+      setStageError(null);
+
+      try {
+        const result = await httpCourtroomService.advanceStage(activeBackendSessionId);
+        setCourtroomStage(result.current_stage);
+        toast.success(
+          `Advancing to Stage ${result.current_stage + 1}: ${
+            NOVA_STAGE_NAMES[result.current_stage] || 'Next Stage'
+          }`
+        );
+      } catch (err: unknown) {
+        const rawMsg = err instanceof Error ? err.message : 'Failed to advance courtroom stage.';
+        let friendlyMsg = rawMsg;
+        if (rawMsg.includes('HTTP 409')) {
+          friendlyMsg = 'Cannot advance stage: this trial session is already completed or inactive.';
+        } else if (rawMsg.includes('HTTP 403')) {
+          friendlyMsg = 'You are not authorized to advance this trial session.';
+        } else if (rawMsg.includes('HTTP 404')) {
+          friendlyMsg = 'Trial session not found.';
+        }
+        setStageError(friendlyMsg);
+        toast.error(friendlyMsg);
+      } finally {
+        setIsAdvancingStage(false);
+      }
+      return;
+    }
+
+    // Mock/demo flow: preserve local store advance
+    advanceStage();
+  };
 
   // ── Handle entering the courtroom (after dossier load) ─────────────────────
   const handleEnterCourtroom = async () => {
@@ -253,7 +317,8 @@ export default function CourtroomPage() {
       return;
     }
 
-    if (isRealSession && !activeBackendSessionId && getAuthToken()) {
+    let currentSessionId = activeBackendSessionId;
+    if (isRealSession && !currentSessionId && getAuthToken()) {
       try {
         const slug =
           activeSimulation?.id && !activeSimulation.id.startsWith('sim-')
@@ -265,6 +330,7 @@ export default function CourtroomPage() {
           selectedDifficulty
         );
         setActiveSession(created);
+        currentSessionId = created.id;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Unable to start backend trial session.';
         toast.error(msg);
@@ -273,6 +339,10 @@ export default function CourtroomPage() {
     }
 
     startCourtroomSession();
+
+    if (isRealSession && currentSessionId) {
+      await syncSessionRecords(currentSessionId);
+    }
   };
 
   // ── Student submit ──────────────────────────────────────────────────────────
@@ -300,6 +370,85 @@ export default function CourtroomPage() {
         const savedTurn = await httpCourtroomService.postTurn(activeBackendSessionId, trimmed);
         addTranscriptEntry(savedTurn);
         setInputText('');
+
+        try {
+          const orchResult = await httpCourtroomService.orchestrate(activeBackendSessionId, {
+            user_prompt: trimmed,
+          });
+          if (orchResult?.turns_generated && orchResult.turns_generated.length > 0) {
+            for (const t of orchResult.turns_generated) {
+              const speakerId =
+                t.speaker_type === 'judge'
+                  ? 'part-judge'
+                  : t.speaker_type === 'opposing_counsel'
+                  ? 'part-opp-counsel'
+                  : 'part-witness';
+              const speakerName =
+                t.speaker_type === 'judge'
+                  ? 'Presiding Judge'
+                  : t.speaker_type === 'opposing_counsel'
+                  ? (defendantParty?.counsel || 'Eleanor Davies')
+                  : (courtroomStage === 3 ? (witness2?.name || 'Marcus Vance') : (witness1?.name || 'Elena Rostova'));
+              const speakerRole =
+                t.speaker_type === 'judge'
+                  ? 'Presiding Judge'
+                  : t.speaker_type === 'opposing_counsel'
+                  ? 'Defense Counsel'
+                  : 'Sworn Witness';
+
+              addTranscriptEntry({
+                id: `orch-turn-${t.id}`,
+                speakerId,
+                speakerName,
+                speakerRole,
+                text: t.text,
+                timestamp: new Date(t.created_at || Date.now()).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                }),
+                isKeyMoment: false,
+              });
+            }
+          }
+          if (orchResult?.objection) {
+            const obj = orchResult.objection;
+            const rulingEntry = {
+              id: `obj-${obj.id}`,
+              objectionId: String(obj.id),
+              type: obj.objection_type,
+              ruling: obj.ruling,
+              reasoning: obj.reasoning || obj.grounds,
+              scoreImpact: 0,
+              timestamp: obj.created_at,
+            };
+            addRecordedObjection(rulingEntry);
+            setRecentRuling(rulingEntry);
+          }
+          if (orchResult?.active_speaker) {
+            const speakerIdMap: Record<string, string> = {
+              judge: 'part-judge',
+              opposing_counsel: 'part-opp-counsel',
+              witness: 'part-witness',
+              learner: 'part-student',
+            };
+            setActiveSpeaker(speakerIdMap[orchResult.active_speaker] || 'part-student');
+          }
+          if (orchResult?.current_stage !== undefined && orchResult.current_stage !== courtroomStage) {
+            setCourtroomStage(orchResult.current_stage);
+          }
+          if (orchResult?.session_completed) {
+            setIsSessionCompleted(true);
+            toast.info('The court proceeding has formally concluded.');
+          }
+        } catch (orchErr) {
+          console.warn('Orchestration post-turn trigger failed:', orchErr);
+          const orchMsg = orchErr instanceof Error ? orchErr.message : 'AI courtroom participant failed to respond.';
+          if (orchMsg.includes('HTTP 409')) {
+            setIsSessionCompleted(true);
+          }
+          toast.error(orchMsg);
+        }
       } catch (err: unknown) {
         const rawMsg = err instanceof Error ? err.message : 'Failed to submit argument.';
         let friendlyMsg = rawMsg;
@@ -308,6 +457,7 @@ export default function CourtroomPage() {
         } else if (rawMsg.includes('HTTP 404')) {
           friendlyMsg = 'Trial session not found or not owned by your current session.';
         } else if (rawMsg.includes('HTTP 409')) {
+          setIsSessionCompleted(true);
           friendlyMsg = 'This trial session is already completed and can no longer accept new arguments.';
         }
         setTurnError(friendlyMsg);
@@ -686,22 +836,32 @@ export default function CourtroomPage() {
                     Exhibits in Case Bundle
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {caseData.evidence.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => openEvidenceViewer(item)}
-                        className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all cursor-pointer space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {item.exhibitNumber || item.referenceNumber || item.id}
-                          </Badge>
-                          {item.date && <span className="text-[10px] text-muted-foreground">{item.date}</span>}
+                    {caseData.evidence.map((item) => {
+                      const isAdmitted = admittedEvidenceIds.includes(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => openEvidenceViewer(item)}
+                          className="p-3.5 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {item.exhibitNumber || item.referenceNumber || item.id}
+                            </Badge>
+                            <div className="flex items-center gap-1.5">
+                              {isAdmitted && (
+                                <Badge variant="default" className="text-[9px]">
+                                  Admitted
+                                </Badge>
+                              )}
+                              {item.date && <span className="text-[10px] text-muted-foreground">{item.date}</span>}
+                            </div>
+                          </div>
+                          <div className="font-semibold text-xs text-foreground line-clamp-1">{item.title}</div>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2">{item.description}</p>
                         </div>
-                        <div className="font-semibold text-xs text-foreground line-clamp-1">{item.title}</div>
-                        <p className="text-[11px] text-muted-foreground line-clamp-2">{item.description}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -922,18 +1082,23 @@ export default function CourtroomPage() {
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
-                    onClick={() => advanceStage()}
-                    disabled={courtroomStage >= 5}
+                    onClick={handleAdvanceStage}
+                    disabled={courtroomStage >= 5 || isAdvancingStage || isSessionCompleted}
                     className="text-xs font-semibold gap-1.5 bg-primary text-primary-foreground shadow-xs"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Advance Stage</span>
+                    {isAdvancingStage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                    )}
+                    <span>{isAdvancingStage ? 'Advancing…' : 'Advance Stage'}</span>
                   </Button>
 
                   <Button
                     size="sm"
                     variant="destructive"
                     onClick={openObjectionModal}
+                    disabled={isSessionCompleted}
                     className="text-xs font-semibold gap-1.5 shadow-xs"
                   >
                     <Gavel className="w-3.5 h-3.5" />
@@ -944,7 +1109,13 @@ export default function CourtroomPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => openEvidenceViewer(caseData.evidence[0])}
+                      onClick={() => {
+                        const nextExhibit =
+                          caseData.evidence.find((e) => !admittedEvidenceIds.includes(e.id)) ||
+                          caseData.evidence[0];
+                        setRightPanelTab('evidence');
+                        openEvidenceViewer(nextExhibit);
+                      }}
                       className="text-xs gap-1.5 border-border"
                     >
                       <FileText className="w-3.5 h-3.5" />
@@ -966,6 +1137,22 @@ export default function CourtroomPage() {
                 </div>
               </div>
 
+              {stageError && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px]">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{stageError}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStageError(null)}
+                    className="text-[10px] underline hover:opacity-80 shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {turnError && (
                 <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px]">
                   <span className="flex items-center gap-1.5">
@@ -982,23 +1169,38 @@ export default function CourtroomPage() {
                 </div>
               )}
 
+              {isSessionCompleted && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[11px]">
+                  <span className="font-medium">
+                    Proceeding Concluded — Final judicial determination has been delivered.
+                  </span>
+                  <Button size="sm" variant="default" onClick={handleFinishProceeding} className="h-7 text-[10px]">
+                    View Performance
+                  </Button>
+                </div>
+              )}
+
               {/* Text Submission Form */}
               <form onSubmit={handleStudentSubmit} className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <Input
-                    placeholder="Type your submission to the Court…"
+                    placeholder={
+                      isSessionCompleted
+                        ? 'This proceeding has concluded.'
+                        : 'Type your submission to the Court…'
+                    }
                     value={inputText}
                     onChange={(e) => {
                       setInputText(e.target.value);
                       if (turnError) setTurnError(null);
                     }}
-                    disabled={isSubmittingTurn}
+                    disabled={isSubmittingTurn || isSessionCompleted}
                     className="h-10 text-xs pl-3 pr-10"
                   />
                   <Button
                     type="submit"
                     size="icon"
-                    disabled={!inputText.trim() || isSubmittingTurn}
+                    disabled={!inputText.trim() || isSubmittingTurn || isSessionCompleted}
                     className="absolute right-1 top-1 h-8 w-8 text-primary-foreground"
                   >
                     {isSubmittingTurn ? (

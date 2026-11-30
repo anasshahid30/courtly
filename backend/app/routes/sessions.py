@@ -149,6 +149,7 @@ def create_session(
         "case_slug": session.case_slug,
         "level_number": session.level_number,
         "status": session.status,
+        "current_stage": session.current_stage,
         "created_at": session.created_at.isoformat() if session.created_at else None,
     }
 
@@ -172,6 +173,7 @@ def get_session(
         "case_slug": session.case_slug,
         "level_number": session.level_number,
         "status": session.status,
+        "current_stage": session.current_stage,
         "created_at": session.created_at.isoformat() if session.created_at else None,
         "scores": [
             {

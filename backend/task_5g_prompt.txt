@@ -1,0 +1,484 @@
+<USER_REQUEST>
+# Courtly — Task 5G: Courtroom Simulation Orchestrator
+
+## Objective
+
+Implement the Courtroom Simulation Orchestrator that coordinates the Student Advocate, AI Judge, AI Opposing Counsel, and AI Witness into one connected courtroom simulation.
+
+Until now, the three AI participants have been implemented as separate backend services and endpoints.
+
+The objective is to make them work together through a controlled, stage-aware courtroom workflow.
+
+The result should feel like an actual courtroom simulation rather than three independent AI chat endpoints.
+
+This task includes backend orchestration and the necessary integration with the existing courtroom frontend.
+
+Do not implement voice, RAG, or unrelated product features.
+
+---
+
+# 1. Current architecture
+
+Courtly currently has:
+
+- FastAPI backend.
+- Next.js frontend.
+- Existing LLM provider abstraction.
+- Courtroom Context Engine.
+- AI Judge.
+- AI Opposing Counsel.
+- AI Witness.
+- Existing guest authentication and JWT session binding.
+- Existing session and turn persistence.
+- Existing objection and evidence functionality.
+- Existing six-stage courtroom simulation.
+- Zustand frontend state management.
+
+Existing AI participant modules:
+
+- backend/app/core/judge/
+- backend/app/core/opposing_counsel/
+- backend/app/core/witness/
+
+Existing infrastructure:
+
+- backend/app/core/context/
+- backend/app/core/llm/
+- backend/app/core/trial.py
+- backend/app/routes/trial.py
+- backend/app/deps.py
+
+Existing frontend includes:
+
+- src/app/courtroom/page.tsx
+- src/lib/store.ts
+- src/services/http/client.ts
+- src/services/http/adapters.ts
+- Existing simulation, trial, and authentication services.
+
+The exact implementation may differ. Inspect the actual repository before relying on these paths.
+
+## Existing courtroom stages
+
+Use the actual stage definitions from the project:
+
+0. Preliminary Submissions
+1. Claimant Opening Submissions
+2. Examination-in-Chief
+3. Cross-Examination
+4. Closing Submissions
+5. Judicial Determination
+
+Do not create a second competing stage system.
+
+---
+
+# 2. Phase One — Full architecture audit
+
+Before implementation, inspect:
+
+1. JudgeService and its endpoints.
+2. OpposingCounselService and its endpoint.
+3. WitnessService and its endpoint.
+4. CourtroomContextService.
+5. Session and Turn models.
+6. Objection and evidence models.
+7. Current session stage and active speaker handling.
+8. Existing trial turn creation endpoint.
+9. Existing frontend courtroom page.
+10. Zustand store and active session state.
+11. HTTP services and response adapters.
+12. Existing backend and frontend tests.
+
+Determine:
+
+- How student turns are currently persisted.
+- How AI participant turns are currently persisted.
+- How sequence numbers are generated.
+- Whether active speaker is stored in the database or only in frontend state.
+- How stage changes currently happen.
+- How objections are raised and ruled upon.
+- How evidence is presented and admitted.
+- How the frontend retrieves and displays transcript turns.
+- How retries and duplicate requests are currently handled.
+
+Identify existing functionality that can be reused.
+
+Do not duplicate the Judge, Opposing Counsel, or Witness logic.
+
+Do not assume that frontend state is authoritative for backend courtroom state.
+
+---
+
+# 3. Phase Two — Orchestrator architecture
+
+Create a dedicated module:
+
+backend/app/core/orchestration/
+
+Use a structure consistent with the existing project.
+
+Suggested files:
+
+- __init__.py
+- models.py
+- rules.py
+- service.py
+
+The Orchestrator should coordinate the existing participant services.
+
+It must NOT become another general-purpose LLM participant.
+
+Use deterministic orchestration rules wherever possible.
+
+The Orchestrator is responsible for:
+
+1. Understanding the current session state.
+2. Understanding the current courtroom stage.
+3. Identifying the active speaker.
+4. Determining which participant is permitted or expected to speak next.
+5. Invoking the correct participant service.
+6. Recording the result.
+7. Updating the courtroom state.
+8. Returning the complete result to the frontend.
+
+The Orchestrator must not independently generate legal arguments, witness testimony, or judicial rulings.
+
+Those responsibilities remain with the existing participant services.
+
+---
+
+# 4. Phase Three — Speaking order and turn management
+
+Implement an explicit, stage-aware speaking policy.
+
+Do not allow arbitrary participant selection by the frontend.
+
+The backend must validate every proposed or requested speaker transition.
+
+Expected general behavior:
+
+### Stage 0 — Preliminary Submissions
+
+- Student Advocate may present preliminary submissions.
+- Opposing Counsel may respond when appropriate.
+- Judge may address procedural matters and move proceedings forward.
+
+### Stage 1 — Claimant Opening Submissions
+
+- Student Advocate presents the Claimant's opening.
+- Opposing Counsel responds with the Defendant's position.
+- Judge controls proceedings and may address procedural matters.
+
+### Stage 2 — Examination-in-Chief
+
+- The student examines the appropriate Claimant witness.
+- The Witness responds using its restricted knowledge.
+- Opposing Counsel may raise appropriate objections.
+- Judge evaluates objections and controls proceedings.
+
+### Stage 3 — Cross-Examination
+
+- Opposing Counsel examines the appropriate Defendant witness when the case structure requires it.
+- The Witness responds using only its own assigned knowledge.
+- Student Advocate may respond or raise objections where appropriate.
+- Judge controls proceedings.
+
+Inspect the actual case dossier and participant configuration before implementing the examination sequence.
+
+Do not assume that a witness should automatically be selected solely from the stage number.
+
+### Stage 4 — Closing Submissions
+
+- Student Advocate presents closing submissions.
+- Opposing Counsel presents the Defendant's closing position.
+- Judge may request clarification and conclude submissions.
+
+### Stage 5 — Judicial Determination
+
+- Judge delivers the judicial determination.
+- Other AI participants must not independently announce a verdict.
+- The simulation should transition to its existing completion state where applicable.
+
+These are expected workflow principles. Adapt them to existing session and case rules rather than hardcoding assumptions that conflict with the project.
+
+## Important
+
+A participant should only speak when the current state permits it.
+
+Do not generate three AI responses after every student turn.
+
+Do not create endless automatic dialogue loops.
+
+Use explicit turn transitions and a bounded number of AI responses per orchestration request.
+
+---
+
+# 5. Phase Four — Objection orchestration
+
+An important remaining integration issue is formal objection handling.
+
+Opposing Counsel can express an objection in dialogue, but the formal objection record must be coordinated with the existing objection system.
+
+Implement the smallest reliable integration that supports:
+
+1. Opposing Counsel raises an objection.
+2. The Orchestrator recognizes the objection action.
+3. A formal Objection record is created using the existing schema.
+4. The Judge evaluates that objection through the existing JudgeService.
+5. The ruling is persisted.
+6. The ruling appears in the courtroom transcript.
+7. The Orchestrator determines who should speak next.
+
+The student must also be able to raise objections through the existing supported mechanism.
+
+Do not let Opposing Counsel issue its own judicial ruling.
+
+Do not duplicate objection evaluation logic.
+
+Ensure that a single objection cannot be raised or ruled upon multiple times accidentally.
+
+If the current participant response schemas do not safely support structured objection actions, introduce the smallest justified typed extension.
+
+---
+
+# 6. Phase Five — Evidence and witness coordination
+
+Coordinate existing evidence functionality with the courtroom workflow.
+
+Requirements:
+
+- Respect existing evidence presentation and admission rules.
+- Do not let an AI participant claim an exhibit is admitted when it is not.
+- Do not expose unpresented evidence to the Witness.
+- Preserve the Witness's strict knowledge boundaries.
+- Ensure that the selected witness belongs to the current case.
+- Do not allow arbitrary witness IDs from another case.
+- Do not invent new evidence or witness testimony.
+
+Use the existing evidence and witness services or data structures.
+
+Do not redesign their internal implementations.
+
+---
+
+# 7. Phase Six — Session and stage state integrity
+
+The backend must remain the source of truth for the courtroom state.
+
+Inspect the existing Session model before deciding whether additional state fields are required.
+
+The Orchestrator must maintain consistency between:
+
+- Session stage.
+- Active speaker.
+- Last persisted turn.
+- Participant role.
+- Objection status.
+- Session completion status.
+
+Requirements:
+
+1. Prevent unauthorized stage changes.
+2. Prevent participants from speaking outside their permitted stages.
+3. Prevent the Witness from speaking during stages where testimony is prohibited.
+4. Prevent duplicate AI turns caused by retries.
+5. Preserve monotonically increasing turn sequence numbers.
+6. Ensure a failed AI response does not create an empty or phantom turn.
+7. Do not silently discard already persisted student turns when an AI provider fails.
+8. Prevent two concurrent orchestration requests from creating conflicting turn sequences.
+
+Use transactions, locking, or other mechanisms consistent with the existing database architecture.
+
+Do not introduce unnecessary migrations.
+
+If reliable concurrency or idempotency requires a small schema change, explain why before implementing it and choose the smallest justified solution.
+
+---
+
+# 8. Phase Seven — Orchestration API
+
+Implement a dedicated orchestration endpoint.
+
+Suggested endpoint:
+
+POST /api/v1/sessions/{session_id}/orchestrate
+
+Inspect existing API conventions before finalizing the request and response schemas.
+
+The endpoint should:
+
+1. Authenticate the user.
+2. Validate session ownership.
+3. Enforce guest JWT session binding.
+4. Load authoritative session state.
+5. Determine the next permitted participant.
+6. Invoke the appropriate participant service.
+7. Handle structured objection actions where applicable.
+8. Persist generated turns.
+9. Update active speaker and session state.
+10. Return the newly generated turns and updated courtroom state.
+
+The frontend must not decide which AI participant is allowed to speak.
+
+Use typed Pydantic request and response models.
+
+Do not expose internal prompt contents, provider credentials, or private witness knowledge in API responses.
+
+---
+
+# 9. Phase Eight — Frontend integration
+
+Inspect the existing courtroom UI and integrate the Orchestrator into the existing design.
+
+Do not redesign the entire courtroom interface.
+
+The existing courtroom experience should display:
+
+- Student Advocate turns.
+- Judge turns.
+- Opposing Counsel turns.
+- Witness testimony.
+- Formal objection records and rulings.
+- Current courtroom stage.
+- Current active speaker.
+- Loading and error states.
+
+Expected interaction:
+
+1. Student submits a turn.
+2. Frontend persists the student turn using the established API.
+3. Frontend requests orchestration.
+4. Backend generates the next permitted AI response or responses.
+5. Frontend displays the returned turns in sequence.
+6. UI updates the active speaker and stage from authoritative backend state.
+
+The exact flow may differ if the existing architecture supports a better approach.
+
+Requirements:
+
+- Do not create duplicate student turns.
+- Do not display an AI turn before backend persistence succeeds.
+- Prevent repeated submissions while a request is in progress.
+- Preserve user input when an API request fails.
+- Provide a retry mechanism that does not duplicate previously persisted turns.
+- Ensure transcript ordering is correct.
+- Keep guest authentication behavior intact.
+- Do not store guest JWTs in localStorage or sessionStorage if the existing architecture intentionally keeps them in memory.
+
+Use existing UI components and design tokens.
+
+No emojis in the courtroom interface.
+
+Do not introduce voice or audio functionality in this task.
+
+---
+
+# 10. Phase Nine — Testing
+
+Create focused orchestration tests:
+
+backend/tests/test_orchestration.py
+
+Test at minimum:
+
+1. Correct participant selection for each courtroom stage.
+2. Student turn followed by the correct AI participant.
+3. Judge procedural intervention.
+4. Opposing Counsel response.
+5. Witness examination.
+6. Correct witness selection.
+7. Witness cannot speak outside permitted stages.
+8. Objection raised by Opposing Counsel creates a formal record.
+9. Judge evaluates an objection.
+10. Objection cannot be duplicated.
+11. Student objection handling remains functional.
+12. Evidence admission state is respected.
+13. Session ownership isolation.
+14. Guest JWT session binding.
+15. Active speaker state remains consistent.
+16. Stage transitions are valid.
+17. Judicial determination and session completion.
+18. Provider timeout and failure handling.
+19. No phantom turns after failures.
+20. Duplicate orchestration requests do not duplicate AI turns.
+21. Concurrent orchestration requests do not corrupt turn ordering.
+22. Correct turn sequence numbers.
+23. Existing participant services are reused rather than duplicated.
+
+Also test the complete six-stage courtroom journey.
+
+Do not test only prompt wording. Test actual orchestration decisions, persisted turns, session state, and objection records.
+
+Run the entire backend test suite.
+
+Run frontend TypeScript and lint checks.
+
+Run Ruff and Python byte-compilation.
+
+If browser automation is available, verify the actual guest courtroom journey. Clearly report if browser testing could not be performed.
+
+---
+
+# 11. Strict scope boundaries
+
+Do NOT:
+
+- Implement voice or speech-to-text.
+- Implement text-to-speech.
+- Implement RAG or legal source retrieval.
+- Add external legal research.
+- Select a national legal jurisdiction.
+- Replace the existing LLM architecture.
+- Rebuild the Judge, Opposing Counsel, or Witness services.
+- Redesign the whole frontend.
+- Introduce arbitrary AI-to-AI conversation loops.
+- Add unnecessary database migrations.
+- Allow the LLM to bypass deterministic courtroom rules.
+- Claim that the courtroom is fully production-ready merely because automated tests pass.
+
+The objective is a reliable, coordinated, text-based courtroom simulation.
+
+Voice and RAG remain separate future phases.
+
+---
+
+# 12. Final implementation report
+
+After implementation, provide:
+
+1. Files inspected.
+2. Files created.
+3. Files modified.
+4. Orchestrator architecture.
+5. Speaking-order and stage-transition rules.
+6. How Judge, Opposing Counsel, and Witness services are coordinated.
+7. How objections are raised, recorded, and ruled upon.
+8. How evidence and witness restrictions are enforced.
+9. Session state and concurrency handling.
+10. API request and response examples.
+11. Frontend integration details.
+12. New orchestration test results.
+13. Full backend test-suite results.
+14. TypeScript and lint results.
+15. Ruff and byte-compilation results.
+16. Browser verification results, if performed.
+17. Remaining limitations and known issues.
+
+Clearly distinguish implemented functionality from planned functionality.
+
+*STOP after Task 5G. Do not begin performance evaluation, voice, RAG, or any other phase until the implementation report has been reviewed and approved.*
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-29T02:10:59+05:00.
+
+The user's current state is as follows:
+Active Document: c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\backend\app\routes\trial.py (LANGUAGE_UNSPECIFIED)
+Cursor is on line: 1
+Other open documents:
+- c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\backend\app\core\context\formatter.py (LANGUAGE_UNSPECIFIED)
+- c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\backend\tests\test_judge.py (LANGUAGE_UNSPECIFIED)
+- c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\backend\app\core\judge\service.py (LANGUAGE_UNSPECIFIED)
+- c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\backend\app\core\judge\prompts.py (LANGUAGE_UNSPECIFIED)
+- c:\Users\Hajra Shahbaz\Documents\comsocks\4th Semester\AI\courtly-main\courtly-main\src\app\courtroom\page.tsx (LANGUAGE_UNSPECIFIED)
+</ADDITIONAL_METADATA>

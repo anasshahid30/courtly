@@ -30,6 +30,8 @@ import { mockDocuments } from '@/data/mock-data';
 import { researchService } from '@/services';
 import { toast } from 'sonner';
 
+interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number }[]; timestamp: string; }
+
 export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<'library' | 'research' | 'materials'>('library');
   const [selectedDoc, setSelectedDoc] = useState(mockDocuments[0]);
@@ -39,7 +41,7 @@ export default function WorkspacePage() {
   // Research State
   const [researchQuery, setResearchQuery] = useState('');
   const [isQuerying, setIsQuerying] = useState(false);
-  const [researchResults, setResearchResults] = useState<any[]>([
+  const [researchResults, setResearchResults] = useState<ResearchResult[]>([
     {
       id: 'res-1',
       question: 'What are the implied terms of satisfactory quality and fitness for purpose under English commercial law?',
@@ -370,7 +372,7 @@ export default function WorkspacePage() {
                   <div className="space-y-1.5 pt-1">
                     <span className="text-[11px] font-semibold text-foreground">Primary Supporting Authorities:</span>
                     <div className="flex flex-wrap gap-2">
-                      {res.citations.map((cit: any, i: number) => (
+                      {res.citations.map((cit: { title: string; citationString: string; relevanceScore: number }, i: number) => (
                         <div
                           key={i}
                           className="px-2.5 py-1 rounded-md bg-muted text-[11px] text-foreground border border-border/50 flex items-center gap-1.5"

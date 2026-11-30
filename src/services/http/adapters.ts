@@ -297,6 +297,7 @@ export interface BackendSessionResponse {
   level_number: number;
   status: string;
   created_at: string | null;
+  current_stage?: number;
   scores?: Array<{
     id: number;
     criterion_code: string;
@@ -317,7 +318,7 @@ export function adaptSessionToSimulationSession(
     userRole: role || 'plaintiff_counsel',
     difficulty: difficulty || 'intermediate',
     status: session.status === 'COMPLETED' ? 'completed' : 'active',
-    currentStageIndex: 0,
+    currentStageIndex: session.current_stage ?? 0,
     transcript: [],
     startedAt: session.created_at || '',
   };
