@@ -6,14 +6,12 @@ into a single, stage-aware, deterministic courtroom workflow.
 """
 
 import uuid
-from typing import Any
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.orchestration.rules import (
-    determine_next_expected_speaker,
     get_stage_name,
     is_speaker_permitted,
     is_witness_permitted,
@@ -575,6 +573,7 @@ def test_orchestration_provider_failure_no_phantom_turn():
     persists zero phantom AI turns.
     """
     import asyncio
+
     from app.core.judge import JudgeService
     from app.core.llm import MockLLMClient
     from app.core.llm.exceptions import LLMTimeoutError
@@ -687,8 +686,10 @@ def test_orchestration_pending_objection_preserves_subsequent_student_turn():
 
     # Transcript sequence numbers must be strictly 1, 2, 3, 4
     tr_res = client.get(f"/api/v1/sessions/{session_id}/turns", headers={"Authorization": f"Bearer {token}"})
-    seqs = [t["sequence_no"] for t in tr_res.json()]
+    turns = tr_res.json()
+    seqs = [t["sequence_no"] for t in turns]
     assert seqs == [1, 2, 3, 4]
+    assert turns[1]["id"] == t2["id"]
 
 
 def test_orchestration_ai_raised_objection_flow():
@@ -698,6 +699,7 @@ def test_orchestration_ai_raised_objection_flow():
     """
     import asyncio
     import json as py_json
+
     from app.core.judge import JudgeService
     from app.core.llm import MockLLMClient
     from app.core.opposing_counsel import OpposingCounselService
@@ -755,7 +757,9 @@ def test_orchestration_failed_judge_evaluation_recoverable():
     the subsequent student turn remains intact so a retry succeeds cleanly.
     """
     import asyncio
+
     from fastapi import HTTPException
+
     from app.core.judge import JudgeService
     from app.core.llm import MockLLMClient
     from app.core.llm.exceptions import LLMTimeoutError

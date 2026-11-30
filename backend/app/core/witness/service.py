@@ -24,7 +24,7 @@ from app.core.witness.prompts import (
     build_witness_prompt,
     parse_witness_llm_response,
 )
-from app.models import Turn, User
+from app.models import User
 
 
 class WitnessService:

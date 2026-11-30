@@ -23,7 +23,7 @@ from app.core.trial import (
     create_turn_atomically,
     get_owned_session,
 )
-from app.models import Turn, User
+from app.models import User
 
 
 class OpposingCounselService:

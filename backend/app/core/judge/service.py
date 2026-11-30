@@ -27,7 +27,7 @@ from app.core.trial import (
     create_turn_atomically,
     get_owned_session,
 )
-from app.models import Objection, Turn, User
+from app.models import Objection, User
 
 
 class JudgeService:

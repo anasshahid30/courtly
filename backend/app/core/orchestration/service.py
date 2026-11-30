@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import Any
 
@@ -17,7 +16,6 @@ from app.core.orchestration.models import (
 from app.core.orchestration.rules import (
     determine_next_expected_speaker,
     get_stage_name,
-    is_speaker_permitted,
     is_witness_permitted,
     normalize_objection_type,
     resolve_default_witness,
@@ -27,12 +25,12 @@ from app.core.trial import (
     SPEAKER_JUDGE,
     SPEAKER_LEARNER,
     SPEAKER_OPPOSING_COUNSEL,
-    SPEAKER_WITNESS,
     advance_stage,
     get_owned_session,
 )
 from app.core.witness.service import WitnessService
-from app.models import Case, Objection, Session as SessionModel, Turn, User
+from app.models import Objection, Turn, User
+from app.models import Session as SessionModel
 
 logger = logging.getLogger(__name__)
 

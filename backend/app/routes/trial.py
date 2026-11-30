@@ -23,11 +23,6 @@ from app.core.orchestration import (
     OrchestrationResultOut,
     OrchestrationStepIn,
 )
-from app.core.witness import (
-    WitnessRespondIn,
-    WitnessResponseOut,
-    WitnessService,
-)
 from app.core.trial import (
     RULING_PENDING,
     SPEAKER_LEARNER,

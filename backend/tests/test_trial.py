@@ -779,6 +779,7 @@ def test_objection_without_turn_id_resolves_to_latest_turn():
     assert obj_res.status_code == 201
     data = obj_res.json()
     assert data["turn_id"] == t2["id"]
+    assert data["turn_id"] != t1["id"]
     assert data["objection_type"] == "leading"
     assert data["ruling"] == "pending"
 

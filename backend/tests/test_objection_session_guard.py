@@ -16,14 +16,13 @@ Verifies that:
 """
 
 import concurrent.futures
-import uuid
-import pytest
+
 from fastapi.testclient import TestClient
 
 from app.db import SessionLocal
 from app.main import app
 from app.models import Objection
-from tests.test_trial import register_and_login, create_session
+from tests.test_trial import create_session, register_and_login
 
 client = TestClient(app)
 
