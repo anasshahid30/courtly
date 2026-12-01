@@ -1,8 +1,10 @@
 // ============================================================
 // COURTLY — HTTP Courtroom Service
+// Phase 7: orchestrate() and advanceStage() accept optional ApiFetchOptions
+// so callers can pass a custom timeoutMs for long-running LLM requests.
 // ============================================================
 
-import { apiFetch } from './client';
+import { apiFetch, type ApiFetchOptions } from './client';
 import {
   adaptSessionToSimulationSession,
   adaptTurnToTranscriptEntry,
@@ -128,11 +130,13 @@ export class HttpCourtroomService implements CourtroomService {
 
   async orchestrate(
     sessionId: string,
-    payload?: OrchestrationStepPayload
+    payload?: OrchestrationStepPayload,
+    fetchOptions?: ApiFetchOptions,
   ): Promise<BackendOrchestrationResult> {
     return apiFetch<BackendOrchestrationResult>(`/api/v1/sessions/${sessionId}/orchestrate`, {
       method: 'POST',
       body: JSON.stringify(payload || {}),
+      ...fetchOptions,
     });
   }
 

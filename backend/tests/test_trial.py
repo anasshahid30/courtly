@@ -828,3 +828,129 @@ def test_unauthorized_user_cannot_list_objections():
     assert res.status_code == 404
 
 
+def test_lack_of_foundation_objection_and_stage5_student_turn_guard():
+    """
+    Task 6J regression checks:
+    - lack_of_foundation is accepted as a valid objection type and ruled upon.
+    - Student turns are rejected in Stage 5 (Judicial Determination), where only the Judge speaks.
+    """
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest", json={"case_slug": "contract_breach_demo"}).json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    t_res = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Exhibit doc-2 establishes moisture damage at arrival."},
+    )
+    assert t_res.status_code == 201
+    turn_id = t_res.json()["id"]
+
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "turn_id": turn_id,
+            "objection_type": "lack_of_foundation",
+            "grounds": "Exhibit has not been authenticated on the record.",
+        },
+    )
+    assert obj_res.status_code == 201
+    assert obj_res.json()["objection_type"] == "lack_of_foundation"
+
+    eval_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections/{obj_res.json()['id']}/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert eval_res.status_code == 200
+    assert eval_res.json()["ruling"] == "sustained"
+    assert "sustained" in eval_res.json()["judge_spoken_text"].lower()
+
+    # Advance to Stage 5 (Judicial Determination)
+    for _ in range(5):
+        adv = client.post(
+            f"/api/v1/sessions/{session_id}/advance",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert adv.status_code == 200
+
+    # Student turn at Stage 5 must be rejected
+    s5_turn = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Attempting unauthorized advocacy during judicial determination."},
+    )
+    assert s5_turn.status_code == 409
+    assert "Stage 5" in s5_turn.json()["detail"]
+
+
+def test_mock_llm_distinct_participant_personas_and_witness_boundaries():
+    """
+    Verifies offline MockLLMClient produces distinct role-appropriate dialogue for
+    Opposing Counsel, Witness Elena Rostova, Witness Marcus Vance, and Judge Stage 5 judgment.
+    """
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest", json={"case_slug": "contract_breach_demo"}).json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    # Stage 0 -> Opposing Counsel
+    oc_res = client.post(
+        f"/api/v1/sessions/{session_id}/opposing-counsel/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"user_prompt": "Claimant seeks damages."},
+    )
+    assert oc_res.status_code == 200
+    assert "Defendant disputes" in oc_res.json()["text"]
+
+    # Advance to Stage 2 -> Witness Elena Rostova (in-bounds and out-of-bounds)
+    for _ in range(2):
+        client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+
+    elena_ok = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-1", "user_prompt": "What did you observe on the container seals?"},
+    )
+    assert elena_ok.status_code == 200
+    assert "moisture ingress" in elena_ok.json()["text"]
+
+    elena_oob = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-1", "user_prompt": "Who handled fleet dispatch and weather routing?"},
+    )
+    assert elena_oob.status_code == 200
+    assert "I do not know" in elena_oob.json()["text"]
+    assert elena_oob.json()["knowledge_source"] == "outside_knowledge"
+
+    # Advance to Stage 3 -> Witness Marcus Vance
+    client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+    marcus_ok = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-2", "user_prompt": "Why was shipment SL-884 delayed?"},
+    )
+    assert marcus_ok.status_code == 200
+    assert "regional weather" in marcus_ok.json()["text"]
+
+    # Advance to Stage 5 -> Final Judicial Determination
+    for _ in range(2):
+        client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+    orch5 = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={},
+    )
+    assert orch5.status_code == 200
+    data5 = orch5.json()
+    assert data5["session_completed"] is True
+    assert "Nova Systems v. Solis Logistics" in data5["turns_generated"][0]["text"]
+
+
+

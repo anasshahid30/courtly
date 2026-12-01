@@ -133,6 +133,12 @@ def add_turn(
             detail="Cannot add turns to a session that is not in progress.",
         )
 
+    if session.current_stage >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Student submissions are not permitted during Stage 5 (Judicial Determination).",
+        )
+
     cleaned_text = data.text.strip()
     if not cleaned_text:
         raise HTTPException(

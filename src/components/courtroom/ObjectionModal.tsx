@@ -46,6 +46,12 @@ const OBJECTION_TYPES = [
     description: 'The witness is being asked to guess or offer opinion testimony outside their personal knowledge.',
   },
   {
+    code: 'lack_of_foundation',
+    type: 'Lack of Foundation',
+    rule: 'Authentication & Personal Knowledge',
+    description: 'Counsel has not established a factual foundation or personal knowledge before questioning on this point.',
+  },
+  {
     code: 'argumentative',
     type: 'Argumentative / Badgering',
     rule: 'Advocacy Ethics',

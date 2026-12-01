@@ -115,7 +115,8 @@ export interface CourtroomService {
   getReport?(sessionId: string): Promise<PerformanceReport | null>;
   orchestrate?(
     sessionId: string,
-    payload?: OrchestrationStepPayload
+    payload?: OrchestrationStepPayload,
+    fetchOptions?: Record<string, unknown>,
   ): Promise<BackendOrchestrationResult>;
 }
 

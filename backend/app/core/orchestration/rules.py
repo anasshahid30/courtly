@@ -10,6 +10,7 @@ from typing import Any
 from app.core.trial import (
     OBJECTION_ARGUMENTATIVE,
     OBJECTION_HEARSAY,
+    OBJECTION_LACK_OF_FOUNDATION,
     OBJECTION_LEADING,
     OBJECTION_OTHER,
     OBJECTION_RELEVANCE,
@@ -119,6 +120,8 @@ def normalize_objection_type(raw_type: str | None) -> str:
         return OBJECTION_SPECULATION
     if "argument" in cleaned or "badger" in cleaned:
         return OBJECTION_ARGUMENTATIVE
+    if "foundation" in cleaned:
+        return OBJECTION_LACK_OF_FOUNDATION
 
     return OBJECTION_OTHER
 

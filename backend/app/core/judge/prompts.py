@@ -57,6 +57,7 @@ PROCEDURAL SIMULATION RULES FOR EVIDENTIARY OBJECTIONS:
 - LEADING: Suggesting the answer within the question. Prohibited in Examination-in-Chief (Stage 2). Permissible in Cross-Examination (Stage 3).
 - RELEVANCE: Evidence or questions that do not tend to prove or disprove a matter in dispute (e.g. delay, notice, component condition). If irrelevant to the pleadings, sustain; otherwise overrule.
 - SPECULATION: Inviting the witness to guess about matters outside their personal observation. If speculative, sustain.
+- LACK OF FOUNDATION: Asking about or relying on an exhibit or factual assertion without first establishing personal knowledge or authenticity on the record. If foundation has not been laid, sustain.
 - ARGUMENTATIVE: Badgering the witness, arguing legal points rather than asking questions of fact. If argumentative, sustain.
 
 RULES FOR RULING:
