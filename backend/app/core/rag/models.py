@@ -4,13 +4,12 @@ Courtly RAG — Pydantic schemas for chunks, retrieval results, and ingestion re
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 # ── Source / Authority Classification ────────────────────────────────────────
+
 
 class SourceType:
     SYNTHETIC_EDUCATIONAL = "synthetic_educational"
@@ -19,13 +18,14 @@ class SourceType:
 
 
 class AuthorityLevel:
-    NON_AUTHORITATIVE = "non_authoritative"       # Synthetic / educational
-    SECONDARY = "secondary"                        # Textbook, commentary
-    PERSUASIVE = "persuasive"                      # Foreign jurisdictions, academic
-    BINDING = "binding"                            # Verified statute / judgment
+    NON_AUTHORITATIVE = "non_authoritative"  # Synthetic / educational
+    SECONDARY = "secondary"  # Textbook, commentary
+    PERSUASIVE = "persuasive"  # Foreign jurisdictions, academic
+    BINDING = "binding"  # Verified statute / judgment
 
 
 # ── Document Metadata ─────────────────────────────────────────────────────────
+
 
 class DocumentMetadata(BaseModel):
     """Metadata attached to every ingested document."""
@@ -57,6 +57,7 @@ class DocumentMetadata(BaseModel):
 
 # ── Chunk ─────────────────────────────────────────────────────────────────────
 
+
 class DocumentChunk(BaseModel):
     """A single retrieved-and-storable unit of a legal document."""
 
@@ -64,12 +65,13 @@ class DocumentChunk(BaseModel):
 
     chunk_id: str
     document_id: str
-    sequence: int           # Zero-indexed position within the document
+    sequence: int  # Zero-indexed position within the document
     text: str
     metadata: DocumentMetadata
 
 
 # ── Retrieval ─────────────────────────────────────────────────────────────────
+
 
 class RetrievalResult(BaseModel):
     """A single retrieved passage with source attribution."""
@@ -87,7 +89,7 @@ class RetrievalResult(BaseModel):
     is_synthetic: bool
     synthetic_disclaimer: str
     similarity_score: float
-    source_reference: str   # Stable display reference, e.g. "Educational Note on Breach — §3"
+    source_reference: str  # Stable display reference, e.g. "Educational Note on Breach — §3"
 
 
 class RetrievalResponse(BaseModel):
@@ -101,6 +103,7 @@ class RetrievalResponse(BaseModel):
 
 
 # ── Ingestion ─────────────────────────────────────────────────────────────────
+
 
 class IngestionReport(BaseModel):
     """Summary report returned after running the ingestion pipeline."""

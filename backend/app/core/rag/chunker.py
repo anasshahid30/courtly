@@ -21,8 +21,8 @@ import unicodedata
 
 from app.core.rag.models import DocumentChunk, DocumentMetadata
 
-
 # ── Text cleaning ─────────────────────────────────────────────────────────────
+
 
 def clean_text(raw: str) -> str:
     """
@@ -59,12 +59,11 @@ def is_heading(line: str) -> bool:
     if stripped.startswith("#"):
         return True
     # Numbered headings like "1. Contract Formation" or "1.1 Offer"
-    if re.match(r"^\d+(\.\d+)*\.?\s+[A-Z]", stripped) and len(stripped) < 80:
-        return True
-    return False
+    return bool(re.match(r"^\d+(\.\d+)*\.?\s+[A-Z]", stripped) and len(stripped) < 80)
 
 
 # ── Chunking ──────────────────────────────────────────────────────────────────
+
 
 def chunk_document(
     text: str,
@@ -101,7 +100,9 @@ def chunk_document(
             if not chunk_text.strip():
                 continue
             chunk_id = _make_chunk_id(metadata.document_id, sequence)
-            chunk_meta = metadata.model_copy(update={"section": section_heading or metadata.section})
+            chunk_meta = metadata.model_copy(
+                update={"section": section_heading or metadata.section}
+            )
             chunks.append(
                 DocumentChunk(
                     chunk_id=chunk_id,
@@ -220,7 +221,7 @@ def _tail_chars(text: str, n: int) -> str:
     # Try to start at a word boundary
     space_idx = tail.find(" ")
     if space_idx > 0:
-        return tail[space_idx + 1:]
+        return tail[space_idx + 1 :]
     return tail
 
 
