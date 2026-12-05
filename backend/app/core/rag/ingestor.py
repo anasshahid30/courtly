@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.rag.chunker import chunk_document, clean_text, _make_chunk_id
+from app.core.rag.chunker import _make_chunk_id, chunk_document, clean_text
 from app.core.rag.embeddings import EmbeddingError, EmbeddingProvider, get_embedding_provider
 from app.core.rag.models import AuthorityLevel, DocumentMetadata, IngestionReport, SourceType
 from app.core.rag.store import SQLiteVectorStore, get_vector_store

@@ -11,8 +11,8 @@ store directly — they only call LegalRetrievalService.search().
 
 from __future__ import annotations
 
-import logging
 import json
+import logging
 
 from app.core.rag.config import RAGSettings, get_rag_settings
 from app.core.rag.embeddings import EmbeddingError, EmbeddingProvider, get_embedding_provider

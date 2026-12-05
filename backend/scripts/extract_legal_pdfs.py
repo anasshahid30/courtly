@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.core.legal_pdf import extract_pdf_for_review  # noqa: E402
+from app.core.legal_pdf import extract_pdf_for_review
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = REPO_ROOT / "data" / "legal_sources" / "inventory_report.json"

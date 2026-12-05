@@ -107,10 +107,14 @@ def _format_single_result(idx: int, result: RetrievalResult) -> str:
     lines = [
         f"[{idx}] {source_label}: {result.document_title}{section_part}",
         f"Reference: {result.source_reference}",
-        f"Jurisdiction: {result.jurisdiction}; type: {result.document_type}; "
-        f"authority: {result.authority_level}; verification: {result.verification_status}",
-        f"Issuing authority: {result.issuing_authority or 'UNKNOWN'}; "
-        f"relevance: {result.similarity_score:.4f}",
+        (
+            f"Jurisdiction: {result.jurisdiction}; type: {result.document_type}; "
+            f"authority: {result.authority_level}; verification: {result.verification_status}"
+        ),
+        (
+            f"Issuing authority: {result.issuing_authority or 'UNKNOWN'}; "
+            f"relevance: {result.similarity_score:.4f}"
+        ),
         f"Passage: {passage}",
     ]
     return "\n".join(lines)

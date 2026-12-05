@@ -33,8 +33,8 @@ from app.core.rag.context import build_rag_prompt_section, retrieve_prompt_rag_c
 from app.core.rag.embeddings import (
     EmbeddingConfigError,
     EmbeddingError,
-    MockEmbeddingProvider,
     LocalONNXEmbeddingProvider,
+    MockEmbeddingProvider,
     OpenAIEmbeddingProvider,
     get_embedding_provider,
 )

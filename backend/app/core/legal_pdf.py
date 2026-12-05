@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import csv
+import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -263,7 +263,15 @@ def extract_pdf_for_review(
                 key: str(metadata.get(key) or "")
                 for key in ("title", "author", "subject", "creator", "creationDate", "modDate")
             }
-    except Exception as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        UnicodeError,
+        subprocess.SubprocessError,
+    ) as exc:
         report = {
             "document_id": document_id,
             "source_file": source.name,

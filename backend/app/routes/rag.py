@@ -4,18 +4,18 @@ Courtly RAG API Routes — Search, Status, Document Listing, and Admin Ingestion
 
 from __future__ import annotations
 
-import re
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.core.rag.config import RAGSettings, get_rag_settings
-from app.core.rag.embeddings import EmbeddingError, get_embedding_provider
 from app.core.legal_inventory import is_pakistani_corpus_eligible
 from app.core.legal_pdf import file_sha256
+from app.core.rag.config import RAGSettings, get_rag_settings
+from app.core.rag.embeddings import EmbeddingError, get_embedding_provider
 from app.core.rag.ingestor import DocumentIngestor
 from app.core.rag.models import IngestionReport, RetrievalResponse
 from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service

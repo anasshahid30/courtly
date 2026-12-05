@@ -235,10 +235,7 @@ def scan_inventory(raw_dir: Path, inventory_json: Path) -> dict[str, Any]:
                     )
                 row["scan_status"] = "SUCCESS"
                 doc.close()
-        except (FileNotFoundError, PermissionError, OSError, fitz.FileDataError) as exc:
-            row["scan_status"] = "ERROR"
-            row["error"] = f"{type(exc).__name__}: {exc}"
-        except Exception as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             row["scan_status"] = "ERROR"
             row["error"] = f"{type(exc).__name__}: {exc}"
         documents.append(row)
