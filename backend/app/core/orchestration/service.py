@@ -224,6 +224,7 @@ class CourtroomOrchestratorService:
                         metadata={
                             "procedural_action": judge_resp.procedural_action,
                             "final_determination": True,
+                            **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
                         },
                     )
                 )
@@ -265,7 +266,10 @@ class CourtroomOrchestratorService:
                             stage_index=opp_turn.stage_index,
                             text=opp_turn.text,
                             created_at=opp_turn.created_at,
-                            metadata={"advocate_strategy": opp_resp.advocate_strategy},
+                            metadata={
+                                "advocate_strategy": opp_resp.advocate_strategy,
+                                **({"rag_sources": opp_resp.rag_sources} if opp_resp.rag_sources else {}),
+                            },
                         )
                     )
 
@@ -297,7 +301,10 @@ class CourtroomOrchestratorService:
                                 stage_index=judge_turn.stage_index,
                                 text=judge_turn.text,
                                 created_at=judge_turn.created_at,
-                                metadata={"procedural_action": judge_resp.procedural_action},
+                                metadata={
+                                    "procedural_action": judge_resp.procedural_action,
+                                    **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                                },
                             )
                         )
             elif last_speaker == SPEAKER_OPPOSING_COUNSEL:
@@ -318,7 +325,10 @@ class CourtroomOrchestratorService:
                             stage_index=judge_turn.stage_index,
                             text=judge_turn.text,
                             created_at=judge_turn.created_at,
-                            metadata={"procedural_action": judge_resp.procedural_action},
+                            metadata={
+                                "procedural_action": judge_resp.procedural_action,
+                                **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                            },
                         )
                     )
 
@@ -342,7 +352,10 @@ class CourtroomOrchestratorService:
                             stage_index=opp_turn.stage_index,
                             text=opp_turn.text,
                             created_at=opp_turn.created_at,
-                            metadata={"advocate_strategy": opp_resp.advocate_strategy},
+                            metadata={
+                                "advocate_strategy": opp_resp.advocate_strategy,
+                                **({"rag_sources": opp_resp.rag_sources} if opp_resp.rag_sources else {}),
+                            },
                         )
                     )
 
@@ -373,7 +386,10 @@ class CourtroomOrchestratorService:
                                 stage_index=judge_turn.stage_index,
                                 text=judge_turn.text,
                                 created_at=judge_turn.created_at,
-                                metadata={"procedural_action": judge_resp.procedural_action},
+                                metadata={
+                                    "procedural_action": judge_resp.procedural_action,
+                                    **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                                },
                             )
                         )
             elif last_speaker == SPEAKER_OPPOSING_COUNSEL:
@@ -393,7 +409,10 @@ class CourtroomOrchestratorService:
                             stage_index=judge_turn.stage_index,
                             text=judge_turn.text,
                             created_at=judge_turn.created_at,
-                            metadata={"procedural_action": judge_resp.procedural_action},
+                            metadata={
+                                "procedural_action": judge_resp.procedural_action,
+                                **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                            },
                         )
                     )
 
@@ -505,7 +524,10 @@ class CourtroomOrchestratorService:
                             stage_index=opp_turn.stage_index,
                             text=opp_turn.text,
                             created_at=opp_turn.created_at,
-                            metadata={"advocate_strategy": opp_resp.advocate_strategy},
+                            metadata={
+                                "advocate_strategy": opp_resp.advocate_strategy,
+                                **({"rag_sources": opp_resp.rag_sources} if opp_resp.rag_sources else {}),
+                            },
                         )
                     )
 
@@ -536,7 +558,10 @@ class CourtroomOrchestratorService:
                                 stage_index=judge_turn.stage_index,
                                 text=judge_turn.text,
                                 created_at=judge_turn.created_at,
-                                metadata={"procedural_action": judge_resp.procedural_action},
+                                metadata={
+                                    "procedural_action": judge_resp.procedural_action,
+                                    **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                                },
                             )
                         )
             elif last_speaker == SPEAKER_OPPOSING_COUNSEL:
@@ -556,7 +581,10 @@ class CourtroomOrchestratorService:
                             stage_index=judge_turn.stage_index,
                             text=judge_turn.text,
                             created_at=judge_turn.created_at,
-                            metadata={"procedural_action": judge_resp.procedural_action},
+                            metadata={
+                                "procedural_action": judge_resp.procedural_action,
+                                **({"rag_sources": judge_resp.rag_sources} if judge_resp.rag_sources else {}),
+                            },
                         )
                     )
 

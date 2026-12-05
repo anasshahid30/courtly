@@ -50,6 +50,7 @@ class JudgeResponseOut(BaseModel):
     objection_ruling: str | None = None
     objection_reasoning: str | None = None
     next_recommended_speaker: str | None = None
+    rag_sources: list[str] = Field(default_factory=list)
 
 
 class JudgeObjectionRulingOut(BaseModel):
@@ -66,3 +67,4 @@ class JudgeObjectionRulingOut(BaseModel):
     judge_turn_id: int
     judge_spoken_text: str
     procedural_action: str | None = None
+    rag_sources: list[str] = Field(default_factory=list)

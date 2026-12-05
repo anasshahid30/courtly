@@ -19,6 +19,9 @@ from app.core.llm.exceptions import (
     LLMConfigurationError,
     LLMTimeoutError,
 )
+from app.core.rag.config import rag_settings
+from app.core.rag.context import retrieve_prompt_rag_context
+from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service
 from app.core.trial import (
     RULING_OVERRULED,
     RULING_PENDING,
@@ -46,9 +49,30 @@ class JudgeService:
         self,
         llm_client: LLMClient | None = None,
         context_service: CourtroomContextService | None = None,
+        retrieval_service: LegalRetrievalService | None = None,
     ) -> None:
         self.llm_client = llm_client or get_llm_client()
         self.context_service = context_service or CourtroomContextService()
+        self.retrieval_service = (
+            retrieval_service
+            if retrieval_service is not None
+            else (get_retrieval_service() if rag_settings.RAG_ENABLED else None)
+        )
+
+    def _build_rag_query(self, context, user_prompt: str | None, pending_obj) -> str:
+        """Builds a focused retrieval query from current submission, objection, or legal issues."""
+        parts: list[str] = []
+        if pending_obj:
+            parts.append(f"{pending_obj.objection_type} {pending_obj.grounds}")
+        if user_prompt and user_prompt.strip():
+            parts.append(user_prompt.strip())
+        elif context.transcript:
+            parts.append(context.transcript[-1].text)
+        if context.case.legal_issues and (
+            not parts or context.session.current_stage in (1, 4, 5)
+        ):
+            parts.append(context.case.legal_issues[0])
+        return " ".join(parts).strip()
 
     async def respond(
         self,
@@ -84,12 +108,23 @@ class JudgeService:
         # 2. Check for pending objections requiring bench resolution
         pending_obj = context.pending_objections[0] if context.pending_objections else None
 
-        # 3. Build prompt messages with case jurisdiction awareness
+        # 3. Retrieve bounded educational legal context (fail-open)
+        rag_query = self._build_rag_query(context, user_prompt, pending_obj)
+        rag_context_str, rag_sources = await retrieve_prompt_rag_context(
+            self.retrieval_service,
+            rag_query,
+            stage=session.current_stage,
+            jurisdiction=context.case.jurisdiction,
+            timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
+        )
+
+        # 4. Build prompt messages with case jurisdiction awareness
         messages = build_judge_prompt(
             context_str=context_str,
             user_prompt=user_prompt,
             pending_objection=pending_obj,
             jurisdiction=context.case.jurisdiction,
+            rag_context_str=rag_context_str or None,
         )
 
         # 4. Invoke LLM client with strict error boundary
@@ -153,6 +188,7 @@ class JudgeService:
             objection_ruling=applied_ruling,
             objection_reasoning=applied_reasoning,
             next_recommended_speaker=decision.next_recommended_speaker,
+            rag_sources=rag_sources,
         )
 
     async def evaluate_objection(
@@ -205,12 +241,22 @@ class JudgeService:
         if not obj_ctx:
             obj_ctx = Objection.model_validate(db_obj) if hasattr(Objection, "model_validate") else None
 
-        # 2. Build prompt messages specifically focused on this objection
+        # 2. Retrieve bounded educational context for the objection & build prompt
+        rag_query = self._build_rag_query(context, None, obj_ctx)
+        rag_context_str, rag_sources = await retrieve_prompt_rag_context(
+            self.retrieval_service,
+            rag_query,
+            stage=session.current_stage,
+            jurisdiction=context.case.jurisdiction,
+            timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
+        )
+
         messages = build_judge_prompt(
             context_str=context_str,
             user_prompt=None,
             pending_objection=obj_ctx,
             jurisdiction=context.case.jurisdiction,
+            rag_context_str=rag_context_str or None,
         )
 
         # 3. Call LLM with error handling (no persistence before success)
@@ -288,4 +334,5 @@ class JudgeService:
             judge_turn_id=judge_turn.id,
             judge_spoken_text=judge_turn.text,
             procedural_action=parsed.get("procedural_action") or f"{ruling}_objection",
+            rag_sources=rag_sources,
         )

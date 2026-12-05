@@ -18,6 +18,9 @@ from app.core.opposing_counsel.prompts import (
     build_opposing_counsel_prompt,
     parse_opposing_counsel_llm_response,
 )
+from app.core.rag.config import rag_settings
+from app.core.rag.context import retrieve_prompt_rag_context
+from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service
 from app.core.trial import (
     SPEAKER_OPPOSING_COUNSEL,
     create_turn_atomically,
@@ -42,9 +45,15 @@ class OpposingCounselService:
         self,
         llm_client: LLMClient | None = None,
         context_service: CourtroomContextService | None = None,
+        retrieval_service: LegalRetrievalService | None = None,
     ) -> None:
         self.llm_client = llm_client or get_llm_client()
         self.context_service = context_service or CourtroomContextService()
+        self.retrieval_service = (
+            retrieval_service
+            if retrieval_service is not None
+            else (get_retrieval_service() if rag_settings.RAG_ENABLED else None)
+        )
 
     async def respond(
         self,
@@ -85,7 +94,22 @@ class OpposingCounselService:
         def_name = def_party.name if def_party else "Defendant Solis Logistics Corp"
         def_counsel = def_party.counsel if def_party else "Eleanor Davies KC"
 
-        # 3. Build prompt messages
+        # 3. Retrieve bounded educational legal context (fail-open)
+        rag_query = (user_prompt or "").strip()
+        if not rag_query and context.transcript:
+            rag_query = context.transcript[-1].text
+        if not rag_query and context.case.legal_issues:
+            rag_query = context.case.legal_issues[0]
+
+        rag_context_str, rag_sources = await retrieve_prompt_rag_context(
+            self.retrieval_service,
+            rag_query,
+            stage=session.current_stage,
+            jurisdiction=context.case.jurisdiction,
+            timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
+        )
+
+        # 4. Build prompt messages
         messages = build_opposing_counsel_prompt(
             context_str=context_str,
             user_prompt=user_prompt,
@@ -93,6 +117,7 @@ class OpposingCounselService:
             jurisdiction=context.case.jurisdiction,
             defendant_party=def_name,
             defendant_counsel=def_counsel,
+            rag_context_str=rag_context_str or None,
         )
 
         # 4. Invoke LLM client with strict error boundary
@@ -141,4 +166,5 @@ class OpposingCounselService:
             advocate_strategy=decision.advocate_strategy,
             objection_raised=decision.objection_raised,
             next_recommended_speaker=decision.next_recommended_speaker,
+            rag_sources=rag_sources,
         )

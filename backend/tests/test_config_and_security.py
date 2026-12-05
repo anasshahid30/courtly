@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import uuid
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,6 +41,7 @@ def test_production_without_jwt_secret_fails_to_start():
         capture_output=True,
         text=True,
         check=False,
+        cwd=Path(__file__).resolve().parents[1],
     )
     assert res.returncode != 0
     assert "Production configuration error" in res.stderr

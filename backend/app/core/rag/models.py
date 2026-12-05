@@ -37,6 +37,12 @@ class DocumentMetadata(BaseModel):
     description: str = ""
     domain: str = "contract_law"
     jurisdiction: str = "educational_synthetic"
+    document_type: str = "synthetic_educational"
+    issuing_authority: str = ""
+    source_url: str = ""
+    verification_status: str = "SYNTHETIC"
+    ingestion_permission: str = "NOT_APPLICABLE_SYNTHETIC"
+    classification_notes: str = ""
     source_type: str = SourceType.SYNTHETIC_EDUCATIONAL
     authority_level: str = AuthorityLevel.NON_AUTHORITATIVE
     is_synthetic: bool = True
@@ -83,6 +89,11 @@ class RetrievalResult(BaseModel):
     section: str | None
     page_number: int | None
     jurisdiction: str
+    document_type: str = "unknown"
+    issuing_authority: str = ""
+    source_url: str = ""
+    verification_status: str = "UNVERIFIED"
+    ingestion_permission: str = "UNVERIFIED"
     domain: str
     source_type: str
     authority_level: str
@@ -99,6 +110,8 @@ class RetrievalResponse(BaseModel):
     results: list[RetrievalResult]
     total_retrieved: int
     rag_available: bool
+    rag_mode: str = "unknown"
+    is_mock: bool = False
     unavailable_reason: str | None = None
 
 

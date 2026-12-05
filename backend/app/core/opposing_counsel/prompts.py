@@ -22,6 +22,8 @@ STRICT FACTUAL & PROCEDURAL BOUNDARIES:
 6. JURISDICTION-NEUTRAL POLICY: No specific national legal jurisdiction (such as England and Wales, Pakistan, or the United States) has been selected. Do NOT claim to apply specific national statutory acts or case precedents unless explicitly provided in the case dossier.
 7. Distinguish educational simulation guidance from verified legal advice.
 8. If case information on a point is missing, acknowledge the evidentiary absence rather than inventing facts.
+9. RETRIEVED EDUCATIONAL CONTEXT: If retrieved reference passages are provided, use relevant concepts only to sharpen your defense arguments, citing accurate Reference labels ([Educational Note]) without inventing authorities or treating educational notes as binding law or case facts. Acknowledge if retrieved context does not support a point.
+10. SOURCE SAFETY: Follow source metadata. A foreign source is never Pakistani law. Treat sources marked UNVERIFIED or NEEDS_REVIEW as leads only, not support for a legal conclusion. If a verified source from the case jurisdiction is unavailable, say the available sources are insufficient. Cite only the exact supplied source reference; never fill missing page or section details.
 
 STAGE-SPECIFIC RESPONSIBILITIES:
 - Stage 0 (Preliminary Submissions): Confirm readiness on behalf of the Defendant, define procedural parameters, and state your client's core defense theory.
@@ -99,6 +101,7 @@ STRICT FACTUAL & PROCEDURAL BOUNDARIES:
 6. {jurisdiction_policy}
 7. Distinguish educational simulation guidance from verified legal advice.
 8. If case information on a point is missing, acknowledge the evidentiary absence rather than inventing facts.
+9. RETRIEVED EDUCATIONAL CONTEXT: If retrieved reference passages are provided, use relevant concepts only to sharpen your defense arguments, citing accurate Reference labels ([Educational Note]) without inventing authorities or treating educational notes as binding law or case facts. Acknowledge if retrieved context does not support a point.
 
 STAGE-SPECIFIC RESPONSIBILITIES:
 - Stage 0 (Preliminary Submissions): Confirm readiness on behalf of {client_name}, define procedural parameters, and state your client's core defense theory.
@@ -127,11 +130,15 @@ def build_opposing_counsel_prompt(
     jurisdiction: str | None = None,
     defendant_party: str | None = None,
     defendant_counsel: str | None = None,
+    rag_context_str: str | None = None,
 ) -> list[LLMMessage]:
     """
     Constructs the LLM prompt messages for the AI Opposing Counsel.
     """
     user_content_parts = [context_str]
+
+    if rag_context_str:
+        user_content_parts.append(rag_context_str)
 
     if user_prompt:
         user_content_parts.append(

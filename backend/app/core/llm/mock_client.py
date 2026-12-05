@@ -87,13 +87,17 @@ class MockLLMClient(LLMClient):
         if "you are a sworn witness" in system_msg:
             text = self._build_witness_mock_response(system_msg, user_msg)
         elif "you are opposing counsel" in system_msg:
+            ref = self._extract_first_rag_reference(user_msg)
+            spoken = (
+                "Counsel for the Defendant disputes the Claimant's characterization. "
+                "Severe regional weather affected transit and the Claimant has not established "
+                "timely contractual notice or causation under the Master Freight Agreement."
+            )
+            if ref:
+                spoken += f" (See {ref}.)"
             text = json.dumps(
                 {
-                    "spoken_text": (
-                        "Counsel for the Defendant disputes the Claimant's characterization. "
-                        "Severe regional weather affected transit and the Claimant has not established "
-                        "timely contractual notice or causation under the Master Freight Agreement."
-                    ),
+                    "spoken_text": spoken,
                     "advocate_strategy": "challenge_claimant_submissions",
                     "objection_raised": None,
                     "next_recommended_speaker": "judge",
@@ -176,8 +180,16 @@ class MockLLMClient(LLMClient):
             }
         )
 
+    def _extract_first_rag_reference(self, user_msg: str) -> str | None:
+        """Extracts the first retrieved Reference label if RAG context was injected."""
+        if "=== retrieved legal educational context" not in user_msg:
+            return None
+        match = re.search(r"(?i)^reference:\s*(.+)$", user_msg, re.MULTILINE)
+        return match.group(1).strip() if match else None
+
     def _build_judge_mock_response(self, user_msg: str) -> str:
         """Generates a judicial direction, objection ruling, or Stage 5 determination."""
+        ref = self._extract_first_rag_reference(user_msg)
         if "=== pending objection requiring bench ruling ===" in user_msg:
             type_match = re.search(r"objection type:\s*([a-z_]+)", user_msg)
             obj_type = type_match.group(1) if type_match else "other"
@@ -201,16 +213,19 @@ class MockLLMClient(LLMClient):
             )
 
         if "[5] judicial determination" in user_msg:
+            spoken = (
+                "Having considered the agreed facts, admitted exhibits, witness testimony, and counsel "
+                "submissions on the record in Nova Systems v. Solis Logistics, the Court finds that the "
+                "eighteen-day delivery delay and moisture damage to 1,200 optical sensors establish a "
+                "breach of delivery and environmental protection obligations under the Master Freight "
+                "Agreement, with timely notice given within forty-eight hours. Judgment is entered "
+                "accordingly, and these proceedings are now concluded."
+            )
+            if ref:
+                spoken += f" (Background reference: {ref}.)"
             return json.dumps(
                 {
-                    "spoken_text": (
-                        "Having considered the agreed facts, admitted exhibits, witness testimony, and counsel "
-                        "submissions on the record in Nova Systems v. Solis Logistics, the Court finds that the "
-                        "eighteen-day delivery delay and moisture damage to 1,200 optical sensors establish a "
-                        "breach of delivery and environmental protection obligations under the Master Freight "
-                        "Agreement, with timely notice given within forty-eight hours. Judgment is entered "
-                        "accordingly, and these proceedings are now concluded."
-                    ),
+                    "spoken_text": spoken,
                     "procedural_action": "deliver_final_judgment",
                     "ruling": None,
                     "reasoning": None,
@@ -218,4 +233,6 @@ class MockLLMClient(LLMClient):
                 }
             )
 
+        if ref:
+            return f"The Court notes Counsel's submission and the relevant educational framing ({ref}). Proceed with your advocacy."
         return "The Court notes Counsel's submission. Proceed with your advocacy."

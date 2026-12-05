@@ -48,7 +48,7 @@ async def run_seed(force: bool = False) -> None:
     print(f"[RAG seed] Vector store: {settings.VECTOR_STORE_PATH}")
     print(f"[RAG seed] Embedding model: {provider.model_name}")
 
-    report = await ingestor.ingest_directory(corpus_dir)
+    report = await ingestor.ingest_directory(corpus_dir, force_reingest=force)
 
     print("\n[RAG seed] Ingestion Report")
     print(f"  Documents discovered:  {report.documents_discovered}")

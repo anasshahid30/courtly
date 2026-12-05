@@ -7,8 +7,14 @@ from app.core.scoring import REQUIRED_CRITERIA
 from app.db import SessionLocal
 from app.main import app
 from app.models import User
+from app.seed import seed
 
 client = TestClient(app)
+
+
+def setup_function() -> None:
+    """Seed the case catalog so appeal tests work with a fresh isolated DB."""
+    seed()
 
 
 def register_and_login(prefix: str = "appeal_advocate", role: str = "learner") -> tuple[str, int]:

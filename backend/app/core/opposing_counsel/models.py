@@ -48,3 +48,4 @@ class OpposingCounselResponseOut(BaseModel):
     advocate_strategy: str | None = None
     objection_raised: str | None = None
     next_recommended_speaker: str | None = None
+    rag_sources: list[str] = Field(default_factory=list)

@@ -13,6 +13,7 @@ from app.routes.admin import router as admin_router
 from app.routes.auth import router as auth_router
 from app.routes.certificates import router as certificates_router
 from app.routes.domains import router as domains_router
+from app.routes.rag import router as rag_router
 from app.routes.sessions import router as sessions_router
 from app.routes.simulations import router as simulations_router
 from app.routes.trial import router as trial_router
@@ -38,6 +39,7 @@ app.include_router(sessions_router)
 app.include_router(certificates_router)
 app.include_router(admin_router)
 app.include_router(trial_router)
+app.include_router(rag_router)
 
 
 @app.get("/")

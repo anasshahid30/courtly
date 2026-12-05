@@ -23,8 +23,11 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 import threading
+from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +72,12 @@ CREATE TABLE IF NOT EXISTS rag_chunks (
 
 _CREATE_CHUNK_IDX = "CREATE INDEX IF NOT EXISTS idx_rag_chunks_doc ON rag_chunks(document_id);"
 _CREATE_DOC_HASH_IDX = "CREATE INDEX IF NOT EXISTS idx_rag_doc_hash ON rag_documents(document_hash);"
+_CREATE_INDEX_META_TABLE = """
+CREATE TABLE IF NOT EXISTS rag_index_metadata (
+    meta_key   TEXT PRIMARY KEY,
+    meta_value TEXT NOT NULL
+);
+"""
 
 
 class SQLiteVectorStore:
@@ -101,6 +110,7 @@ class SQLiteVectorStore:
         with conn:
             conn.execute(_CREATE_DOCUMENTS_TABLE)
             conn.execute(_CREATE_CHUNKS_TABLE)
+            conn.execute(_CREATE_INDEX_META_TABLE)
             conn.execute(_CREATE_CHUNK_IDX)
             conn.execute(_CREATE_DOC_HASH_IDX)
 
@@ -182,7 +192,7 @@ class SQLiteVectorStore:
         conn = self._get_conn()
         rows = conn.execute(
             "SELECT document_id, title, domain, jurisdiction, source_type, "
-            "authority_level, is_synthetic, document_hash, ingestion_ts "
+            "authority_level, is_synthetic, document_hash, ingestion_ts, extra_meta "
             "FROM rag_documents ORDER BY title"
         ).fetchall()
         return [dict(r) for r in rows]
@@ -195,13 +205,152 @@ class SQLiteVectorStore:
         conn = self._get_conn()
         return conn.execute("SELECT COUNT(*) FROM rag_chunks").fetchone()[0]
 
+    def get_index_embedding_info(self) -> tuple[str | None, int | None]:
+        """
+        Returns (embedding_model, vector_dimension) for stored chunks,
+        or (None, None) if the index is currently empty.
+        """
+        meta = self.get_index_metadata()
+        if meta is not None and meta.get("dimension") is not None:
+            return meta.get("model"), int(meta["dimension"])
+
+        conn = self._get_conn()
+        row = conn.execute(
+            "SELECT embedding_model, vector FROM rag_chunks LIMIT 1"
+        ).fetchone()
+        if not row:
+            return None, None
+        try:
+            vec = json.loads(row["vector"])
+            dim = len(vec) if isinstance(vec, list) else None
+        except (json.JSONDecodeError, TypeError):
+            dim = None
+        return row["embedding_model"] or None, dim
+
+    def set_index_metadata(
+        self,
+        *,
+        provider: str,
+        model: str,
+        dimension: int,
+        model_identity: str | None = None,
+        updated_at: str | None = None,
+    ) -> None:
+        """Persists index-level embedding provider, model, identity, and dimension."""
+        from datetime import UTC, datetime
+
+        conn = self._get_conn()
+        identity = model_identity or f"{provider}:{model}:{dimension}"
+        ts = updated_at or datetime.now(UTC).isoformat()
+        entries = {
+            "embedding_provider": provider,
+            "embedding_model": model,
+            "model_identity": identity,
+            "embedding_dimension": str(dimension),
+            "updated_at": ts,
+        }
+        with conn:
+            for k, v in entries.items():
+                conn.execute(
+                    """
+                    INSERT INTO rag_index_metadata (meta_key, meta_value)
+                    VALUES (?, ?)
+                    ON CONFLICT(meta_key) DO UPDATE SET meta_value=excluded.meta_value
+                    """,
+                    (k, v),
+                )
+
+    def get_index_metadata(self) -> dict[str, Any] | None:
+        """
+        Returns persisted index metadata (provider, model, model_identity, dimension, updated_at),
+        falling back to chunk inspection for pre-8.1 indexes, or None if empty.
+        """
+        conn = self._get_conn()
+        rows = conn.execute("SELECT meta_key, meta_value FROM rag_index_metadata").fetchall()
+        if rows:
+            raw = {r["meta_key"]: r["meta_value"] for r in rows}
+            dim_raw = raw.get("embedding_dimension")
+            return {
+                "provider": raw.get("embedding_provider"),
+                "model": raw.get("embedding_model"),
+                "model_identity": raw.get("model_identity"),
+                "dimension": int(dim_raw) if dim_raw and dim_raw.isdigit() else None,
+                "updated_at": raw.get("updated_at"),
+            }
+
+        row = conn.execute(
+            "SELECT embedding_model, vector FROM rag_chunks LIMIT 1"
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            vec = json.loads(row["vector"])
+            dim = len(vec) if isinstance(vec, list) else None
+        except (json.JSONDecodeError, TypeError):
+            dim = None
+        model = row["embedding_model"] or None
+        provider = "mock" if model == "mock-hash-embedding-v1" else ("openai" if model else None)
+        identity = f"{provider}:{model}:{dim}" if (provider and model and dim) else None
+        return {
+            "provider": provider,
+            "model": model,
+            "model_identity": identity,
+            "dimension": dim,
+            "updated_at": None,
+        }
+
+    def clear_all(self) -> None:
+        """Removes all documents, chunks, and index metadata for a clean re-index."""
+        conn = self._get_conn()
+        with conn:
+            conn.execute("DELETE FROM rag_chunks")
+            conn.execute("DELETE FROM rag_documents")
+            conn.execute("DELETE FROM rag_index_metadata")
+
+    def backup_database(self) -> Path:
+        """Create a consistent SQLite backup beside this store before rebuilds."""
+        source = Path(self._db_path)
+        timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        backup = source.with_name(f"{source.stem}.backup-{timestamp}{source.suffix}")
+        target = sqlite3.connect(str(backup))
+        try:
+            self._get_conn().backup(target)
+        finally:
+            target.close()
+        return backup
+
+    def delete_chunks_after_sequence(self, document_id: str, last_sequence: int) -> None:
+        """Remove stale tail chunks after a successful replacement ingestion."""
+        conn = self._get_conn()
+        with conn:
+            conn.execute(
+                "DELETE FROM rag_chunks WHERE document_id = ? AND sequence > ?",
+                (document_id, last_sequence),
+            )
+
     # ── Chunk operations ──────────────────────────────────────────────────
 
     def upsert_chunk(self, chunk: DocumentChunk, vector: list[float]) -> bool:
         """
         Inserts or updates a chunk.
+        Prevents silently mixing vectors of different dimensions or embedding models.
         Returns True if a new chunk was created, False if updated.
         """
+        stored_model, stored_dim = self.get_index_embedding_info()
+        incoming_dim = len(vector)
+        incoming_model = chunk.metadata.embedding_model
+        if stored_dim is not None and incoming_dim != stored_dim:
+            raise VectorStoreError(
+                f"Incompatible embedding dimension: index uses {stored_dim}d "
+                f"('{stored_model}'), got {incoming_dim}d ('{incoming_model}'). "
+                "Re-ingest the corpus with --force to rebuild the index."
+            )
+        if stored_model and incoming_model and incoming_model != stored_model:
+            raise VectorStoreError(
+                f"Incompatible embedding model: index uses '{stored_model}', "
+                f"got '{incoming_model}'. Re-ingest the corpus with --force to rebuild the index."
+            )
+
         conn = self._get_conn()
         existing = conn.execute(
             "SELECT 1 FROM rag_chunks WHERE chunk_id = ?", (chunk.chunk_id,)
@@ -257,9 +406,16 @@ class SQLiteVectorStore:
         jurisdiction: str | None = None,
         source_type: str | None = None,
         authority_level: str | None = None,
+        document_id: str | None = None,
+        document_type: str | None = None,
+        verification_status: str | None = None,
+        verified_pakistani_sources_only: bool = False,
+        query_text: str | None = None,
+        hybrid: bool = False,
+        deduplicate_by_document: bool = False,
     ) -> list[dict[str, Any]]:
         """
-        Performs cosine-similarity search against all stored chunks.
+        Performs cosine-similarity (and optional hybrid lexical) search against stored chunks.
 
         Metadata filters are applied before computing similarity to reduce work.
         Returns up to top_k results above score_threshold, sorted by score descending.
@@ -282,6 +438,21 @@ class SQLiteVectorStore:
         if authority_level:
             where_clauses.append("d.authority_level = ?")
             params.append(authority_level)
+        if document_id:
+            where_clauses.append("d.document_id = ?")
+            params.append(document_id)
+        if document_type:
+            where_clauses.append("json_extract(d.extra_meta, '$.document_type') = ?")
+            params.append(document_type)
+        if verification_status:
+            where_clauses.append("json_extract(d.extra_meta, '$.verification_status') = ?")
+            params.append(verification_status)
+        if verified_pakistani_sources_only:
+            where_clauses.extend([
+                "lower(d.jurisdiction) = 'pakistan'",
+                "lower(json_extract(d.extra_meta, '$.verification_status')) = 'verified'",
+                "d.is_synthetic = 0",
+            ])
 
         where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
@@ -308,24 +479,118 @@ class SQLiteVectorStore:
         """
         rows = conn.execute(sql, params).fetchall()
 
-        # Compute cosine similarity in Python
+        # Compute cosine and a query-local BM25-style lexical score.
+        lexical_scores = _bm25_scores(query_text or "", rows) if hybrid and query_text else {}
         scored: list[tuple[float, dict[str, Any]]] = []
-        for row in rows:
+        for row_index, row in enumerate(rows):
             try:
                 vec = json.loads(row["vector"])
             except (json.JSONDecodeError, TypeError):
                 continue
-            score = _cosine_similarity(query_vector, vec)
+            cos_score = _cosine_similarity(query_vector, vec)
+            if hybrid and query_text:
+                lex_score = lexical_scores.get(row_index, 0.0)
+                if row["embedding_model"] == "mock-hash-embedding-v1":
+                    score = 1.0 if cos_score >= 0.99 else lex_score
+                else:
+                    score = min(1.0, 0.75 * max(0.0, cos_score) + 0.25 * lex_score)
+            else:
+                score = cos_score
+
             if score >= score_threshold:
                 scored.append((score, dict(row)))
 
         scored.sort(key=lambda x: x[0], reverse=True)
 
         results: list[dict[str, Any]] = []
-        for score, row in scored[:top_k]:
-            row["similarity_score"] = score
+        seen_docs: set[str] = set()
+        for score, row in scored:
+            if deduplicate_by_document:
+                if row["document_id"] in seen_docs:
+                    continue
+                seen_docs.add(row["document_id"])
+            row["similarity_score"] = round(score, 4)
             results.append(row)
+            if len(results) >= top_k:
+                break
         return results
+
+
+_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "in", "on", "at", "to", "for", "of", "with", "by", "from", "as",
+    "and", "or", "but", "if", "then", "than", "that", "this", "these",
+    "what", "when", "where", "which", "who", "how", "why", "does", "do",
+    "did", "can", "could", "would", "should", "may", "might", "will",
+    "into", "under", "about", "between", "through", "such", "there",
+    "their", "they", "it", "its", "have", "has", "had", "not", "no",
+    "party", "parties", "important", "happens", "relationship", "work", "purpose",
+}
+
+
+def _stem_token(token: str) -> str:
+    """Lightweight suffix stemmer so inflected legal terms match cleanly."""
+    for suffix in ("ations", "ation", "ments", "ment", "ities", "ity", "ings", "ing", "ies", "ed", "es", "s"):
+        if len(token) > len(suffix) + 3 and token.endswith(suffix):
+            return token[: -len(suffix)]
+    return token
+
+
+def _tokenize_terms(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return {_stem_token(w) for w in words if len(w) >= 3 and w not in _STOPWORDS}
+
+
+def _lexical_similarity(query: str, passage: str, title: str = "", section: str = "") -> float:
+    """
+    Pure-Python keyword overlap score in [0.0, 1.0], boosting matches in
+    document titles and section headings.
+    """
+    q_terms = _tokenize_terms(query)
+    if not q_terms:
+        return 0.0
+
+    p_terms = _tokenize_terms(passage)
+    title_terms = _tokenize_terms(f"{title} {section}")
+
+    passage_hits = len(q_terms & p_terms)
+    title_hits = len(q_terms & title_terms)
+
+    if passage_hits == 0 and title_hits == 0:
+        return 0.0
+
+    recall = passage_hits / len(q_terms)
+    title_bonus = 0.25 * (title_hits / len(q_terms))
+    return min(1.0, recall * 0.85 + title_bonus)
+
+
+def _bm25_scores(query: str, rows: list[sqlite3.Row]) -> dict[int, float]:
+    """Returns normalized BM25-style scores for the current filtered candidate set."""
+    terms = _tokenize_terms(query)
+    if not terms or not rows:
+        return {}
+    doc_terms = [Counter(_tokenize_terms(row["text"] or "")) for row in rows]
+    lengths = [sum(counts.values()) for counts in doc_terms]
+    average_length = sum(lengths) / max(1, len(lengths))
+    document_frequency = {
+        term: sum(term in counts for counts in doc_terms) for term in terms
+    }
+    k1, b = 1.5, 0.75
+    scores: dict[int, float] = {}
+    for index, (row, counts, length) in enumerate(zip(rows, doc_terms, lengths)):
+        raw = 0.0
+        for term in terms:
+            frequency = counts.get(term, 0)
+            if not frequency:
+                continue
+            df = document_frequency[term]
+            inverse_frequency = math.log1p((len(rows) - df + 0.5) / (df + 0.5))
+            denominator = frequency + k1 * (1 - b + b * length / max(average_length, 1))
+            raw += inverse_frequency * frequency * (k1 + 1) / denominator
+        title_terms = _tokenize_terms(f"{row['title'] or ''} {row['section'] or ''}")
+        raw += 0.5 * len(terms & title_terms)
+        scores[index] = raw / (raw + 2.0) if raw else 0.0
+    return scores
 
 
 # ── Cosine similarity ─────────────────────────────────────────────────────────

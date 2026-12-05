@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.rag.chunker import chunk_document, clean_text
+from app.core.rag.chunker import chunk_document, clean_text, _make_chunk_id
 from app.core.rag.embeddings import EmbeddingError, EmbeddingProvider, get_embedding_provider
 from app.core.rag.models import AuthorityLevel, DocumentMetadata, IngestionReport, SourceType
 from app.core.rag.store import SQLiteVectorStore, get_vector_store
@@ -94,7 +94,7 @@ def build_metadata(
         document_hash=doc_hash,
         ingestion_timestamp=datetime.now(UTC).isoformat(),
         embedding_model=embedding_model,
-        **{k: v for k, v in extra.items() if hasattr(DocumentMetadata, k)},
+        **{k: v for k, v in extra.items() if k in DocumentMetadata.model_fields},
     )
 
 
@@ -137,7 +137,11 @@ class DocumentIngestor:
         self._chunk_size = chunk_size
         self._chunk_overlap = chunk_overlap
 
-    async def ingest_directory(self, corpus_dir: Path) -> IngestionReport:
+    async def ingest_directory(
+        self,
+        corpus_dir: Path,
+        force_reingest: bool = False,
+    ) -> IngestionReport:
         """
         Ingests all supported documents in corpus_dir.
         Returns a detailed IngestionReport.
@@ -146,9 +150,31 @@ class DocumentIngestor:
         files = discover_documents(corpus_dir)
         report.documents_discovered = len(files)
 
+        stored_model, stored_dim = self._store.get_index_embedding_info()
+        if stored_dim is not None and (
+            stored_dim != self._embedding_provider.dimension
+            or (stored_model and stored_model != self._embedding_provider.model_name)
+        ):
+            if force_reingest:
+                logger.info(
+                    "Clearing incompatible RAG index (%s, %sd) before re-ingesting with %s (%sd).",
+                    stored_model,
+                    stored_dim,
+                    self._embedding_provider.model_name,
+                    self._embedding_provider.dimension,
+                )
+                self._store.backup_database()
+                self._store.clear_all()
+            else:
+                raise RuntimeError(
+                    f"Incompatible vector index: stored '{stored_model}' ({stored_dim}d), "
+                    f"active '{self._embedding_provider.model_name}' "
+                    f"({self._embedding_provider.dimension}d). Re-ingest with --force."
+                )
+
         for path in files:
             try:
-                await self._ingest_file(path, report)
+                await self._ingest_file(path, report, force_reingest=force_reingest)
             except Exception as exc:  # noqa: BLE001
                 report.documents_failed += 1
                 report.add_error(f"{path.name}: {exc}")
@@ -156,12 +182,16 @@ class DocumentIngestor:
 
         return report
 
-    async def ingest_file(self, path: Path) -> IngestionReport:
+    async def ingest_file(
+        self,
+        path: Path,
+        force_reingest: bool = False,
+    ) -> IngestionReport:
         """Ingests a single file. Returns a one-document IngestionReport."""
         report = IngestionReport()
         report.documents_discovered = 1
         try:
-            await self._ingest_file(path, report)
+            await self._ingest_file(path, report, force_reingest=force_reingest)
         except Exception as exc:  # noqa: BLE001
             report.documents_failed += 1
             report.add_error(f"{path.name}: {exc}")
@@ -198,9 +228,143 @@ class DocumentIngestor:
             report.add_error(f"{document_id}: {exc}")
         return report
 
+    async def ingest_extracted_pages(
+        self,
+        *,
+        document_id: str,
+        title: str,
+        pages: list[dict[str, Any]],
+        classification: dict[str, Any],
+        source_sha256: str,
+        force_reingest: bool = False,
+    ) -> IngestionReport:
+        """Index extracted PDF pages only after strict classification/permission checks."""
+        from app.core.legal_inventory import is_pakistani_corpus_eligible
+
+        if not is_pakistani_corpus_eligible(classification):
+            raise ValueError(
+                "Document is not eligible for Pakistani-law retrieval: verify Pakistan "
+                "jurisdiction, source classification, copyright status, ingestion permission, and review."
+            )
+        if not pages or any(not isinstance(page.get("page_number"), int) for page in pages):
+            raise ValueError("Extracted pages must include original integer page numbers.")
+
+        report = IngestionReport(documents_discovered=1)
+        content_hash = source_sha256
+        if self._store.get_document_hash(document_id) == content_hash and not force_reingest:
+            report.documents_skipped = 1
+            report.duplicates_detected = 1
+            report.documents.append({"id": document_id, "title": title, "status": "skipped_duplicate"})
+            return report
+
+        category = classification["source_category"]
+        primary = category in {
+            "PAKISTANI_LEGISLATION", "PAKISTANI_RULES_REGULATIONS", "PAKISTANI_CASE_LAW"
+        }
+        source_type = SourceType.PRIMARY_AUTHORITY if primary else SourceType.SECONDARY_EDUCATIONAL
+        authority_map = {
+            "PRIMARY_AUTHORITY": AuthorityLevel.BINDING,
+            "SECONDARY_SOURCE": AuthorityLevel.SECONDARY,
+            "EDUCATIONAL_MATERIAL": AuthorityLevel.SECONDARY,
+            "UNVERIFIED": None,
+        }
+        authority = authority_map.get(classification.get("authority_level"))
+        if authority is None:
+            raise ValueError("A reviewed authority level is required before ingestion.")
+        metadata = DocumentMetadata(
+            document_id=document_id,
+            title=title,
+            description="Locally extracted legal PDF; page-level source references retained.",
+            domain="contract_law",
+            jurisdiction="Pakistan",
+            source_type=source_type,
+            authority_level=authority,
+            is_synthetic=False,
+            synthetic_disclaimer="",
+            document_type=classification.get("document_type", "UNKNOWN"),
+            issuing_authority=classification.get("issuing_authority", "UNKNOWN"),
+            source_url=classification.get("source_url", ""),
+            verification_status="VERIFIED",
+            ingestion_permission="VERIFIED",
+            classification_notes=classification.get("classification_notes", ""),
+            document_hash=content_hash,
+            ingestion_timestamp=datetime.now(UTC).isoformat(),
+            embedding_model=self._embedding_provider.model_name,
+        )
+
+        chunks = []
+        sequence = 0
+        for page in pages:
+            page_text = str(page.get("text", ""))
+            page_number = page["page_number"]
+            page_metadata = metadata.model_copy(update={"page_number": page_number})
+            for chunk in chunk_document(
+                page_text,
+                page_metadata,
+                chunk_size=self._chunk_size,
+                chunk_overlap=self._chunk_overlap,
+            ):
+                chunk.sequence = sequence
+                chunk.chunk_id = _make_chunk_id(document_id, sequence)
+                chunk.metadata.page_number = page_number
+                chunks.append(chunk)
+                sequence += 1
+        if not chunks:
+            report.documents_skipped = 1
+            report.add_error(f"{document_id}: extraction produced no non-empty chunks.")
+            return report
+
+        vectors = await self._embedding_provider.embed_documents([chunk.text for chunk in chunks])
+        if len(vectors) != len(chunks):
+            raise RuntimeError("Embedding count mismatch for extracted PDF pages.")
+        stored_model, stored_dim = self._store.get_index_embedding_info()
+        if stored_dim is not None and (
+            stored_dim != self._embedding_provider.dimension
+            or (stored_model and stored_model != self._embedding_provider.model_name)
+        ):
+            if not force_reingest:
+                raise RuntimeError(
+                    f"Incompatible vector index: stored '{stored_model}' ({stored_dim}d), "
+                    "active provider differs; use a backed-up forced re-index."
+                )
+            self._store.backup_database()
+            self._store.clear_all()
+
+        self._store.upsert_document(metadata)
+        created = 0
+        updated = 0
+        for chunk, vector in zip(chunks, vectors):
+            if self._store.upsert_chunk(chunk, vector):
+                created += 1
+            else:
+                updated += 1
+        self._store.delete_chunks_after_sequence(document_id, len(chunks) - 1)
+        self._store.set_index_metadata(
+            provider=self._embedding_provider.provider_name,
+            model=self._embedding_provider.model_name,
+            dimension=self._embedding_provider.dimension,
+            model_identity=self._embedding_provider.model_identity,
+        )
+        report.documents_processed = 1
+        report.chunks_created = created
+        report.chunks_updated = updated
+        report.documents.append({
+            "id": document_id,
+            "title": title,
+            "status": "ingested",
+            "chunks": len(chunks),
+            "pages": len({chunk.metadata.page_number for chunk in chunks}),
+        })
+        return report
+
     # ── Internal ──────────────────────────────────────────────────────────
 
-    async def _ingest_file(self, path: Path, report: IngestionReport) -> None:
+    async def _ingest_file(
+        self,
+        path: Path,
+        report: IngestionReport,
+        force_reingest: bool = False,
+    ) -> None:
         raw = load_document_text(path)
         if raw is None:
             report.documents_skipped += 1
@@ -218,6 +382,7 @@ class DocumentIngestor:
             description=f"Loaded from {path.name}",
             domain="contract_law",
             report=report,
+            force_reingest=force_reingest,
         )
 
     async def _ingest_string(
@@ -265,7 +430,7 @@ class DocumentIngestor:
 
         # 5. Generate embeddings in a single batch
         try:
-            vectors = await self._embedding_provider.embed([c.text for c in chunks])
+            vectors = await self._embedding_provider.embed_documents([c.text for c in chunks])
         except EmbeddingError as exc:
             raise RuntimeError(f"Embedding failed for {document_id}: {exc}") from exc
 
@@ -275,7 +440,23 @@ class DocumentIngestor:
                 f"expected {len(chunks)}, got {len(vectors)}."
             )
 
-        # 6. Persist document and chunks
+        # 6. Check index compatibility before persisting document metadata
+        stored_model, stored_dim = self._store.get_index_embedding_info()
+        if stored_dim is not None and (
+            stored_dim != self._embedding_provider.dimension
+            or (stored_model and stored_model != self._embedding_provider.model_name)
+        ):
+            if force_reingest:
+                self._store.backup_database()
+                self._store.clear_all()
+            else:
+                raise RuntimeError(
+                    f"Incompatible vector index: stored '{stored_model}' ({stored_dim}d), "
+                    f"active '{self._embedding_provider.model_name}' "
+                    f"({self._embedding_provider.dimension}d). Re-ingest with --force."
+                )
+
+        # 7. Persist document, chunks, and index metadata
         self._store.upsert_document(metadata)
 
         new_chunks = 0
@@ -286,6 +467,14 @@ class DocumentIngestor:
                 new_chunks += 1
             else:
                 updated_chunks += 1
+        self._store.delete_chunks_after_sequence(document_id, len(chunks) - 1)
+
+        self._store.set_index_metadata(
+            provider=self._embedding_provider.provider_name,
+            model=self._embedding_provider.model_name,
+            dimension=self._embedding_provider.dimension,
+            model_identity=self._embedding_provider.model_identity,
+        )
 
         report.documents_processed += 1
         report.chunks_created += new_chunks

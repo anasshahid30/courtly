@@ -1,79 +1,81 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Search,
   Sparkles,
-  Send,
   FileText,
-  CheckCircle2,
-  ExternalLink,
   Copy,
   Bookmark,
   ShieldCheck,
-  Layers,
-  ArrowRight,
-  Filter,
   Save,
   Trash2,
-  Clock,
-  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockDocuments } from '@/data/mock-data';
 import { researchService } from '@/services';
+import { httpResearchService } from '@/services/http/research';
+import type { BackendRAGStatus } from '@/services/http/research';
+import { getAuthToken } from '@/services/http';
+import type { LegalDocument } from '@/types';
 import { toast } from 'sonner';
 
-interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number }[]; timestamp: string; }
+interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number; summaryText?: string; jurisdiction?: string }[]; timestamp: string; }
+
+const IS_REAL_MODE = process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
 
 export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<'library' | 'research' | 'materials'>('library');
-  const [selectedDoc, setSelectedDoc] = useState(mockDocuments[0]);
+  const [libraryDocs, setLibraryDocs] = useState<LegalDocument[]>([]);
+  const [selectedDoc, setSelectedDoc] = useState<LegalDocument | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDomainFilter, setSelectedDomainFilter] = useState('all');
+  const [ragStatus, setRagStatus] = useState<BackendRAGStatus | null>(null);
 
   // Research State
   const [researchQuery, setResearchQuery] = useState('');
   const [isQuerying, setIsQuerying] = useState(false);
-  const [researchResults, setResearchResults] = useState<ResearchResult[]>([
-    {
-      id: 'res-1',
-      question: 'What are the implied terms of satisfactory quality and fitness for purpose under English commercial law?',
-      answer:
-        'Under Section 14(2) of the Sale of Goods Act 1979 (as amended), where a seller sells goods in the course of a business, there is an implied term that the goods supplied under the contract are of satisfactory quality. Furthermore, under Section 14(3), where the buyer makes known any particular purpose for which the goods are being bought, there is an implied condition that the goods are reasonably fit for that purpose, regardless of whether that is a purpose for which such goods are commonly supplied.',
-      citations: [
-        {
-          title: 'Sale of Goods Act 1979, s 14(2)–(3)',
-          citationString: 'UK Public General Acts 1979 c. 54',
-          relevanceScore: 0.98,
-        },
-        {
-          title: 'Hadley v Baxendale [1854] EWHC J70',
-          citationString: '(1854) 9 Exch 341',
-          relevanceScore: 0.91,
-        },
-      ],
-      timestamp: '2026-03-08 14:20',
-    },
-  ]);
+  const [researchResults, setResearchResults] = useState<ResearchResult[]>([]);
 
   // My Materials State
   const [caseNotes, setCaseNotes] = useState(
-    'Henderson v Caldwell Trading Ltd — Strategic Notes:\n\n1. Establish that the CNC precision lathe was purchased specifically for aerospace alloy tolerance work (not standard tooling).\n2. Cross-examine Witness Marcus Vance on email dated 14 May confirming delivery specs.\n3. Rebut claim of contributory modification by citing ISO calibration certificates (Exhibit C-3).'
+    IS_REAL_MODE
+      ? 'Nova Systems v. Solis Logistics — Preparation Notes:\n\n1. Review agreed facts on the 18-day delay and 1,200 damaged optical sensors.\n2. Confirm notice was delivered within 48 hours.\n3. Use Legal Research tab to inspect educational notes on Material Breach and Force Majeure.'
+      : 'Henderson v Caldwell Trading Ltd — Strategic Notes:\n\n1. Establish that the CNC precision lathe was purchased specifically for aerospace alloy tolerance work (not standard tooling).\n2. Cross-examine Witness Marcus Vance on email dated 14 May confirming delivery specs.\n3. Rebut claim of contributory modification by citing ISO calibration certificates (Exhibit C-3).'
   );
-  const [bookmarks, setBookmarks] = useState<string[]>([
-    'Sale of Goods Act 1979, s 14',
-    'Civil Procedure Rules CPR Part 32',
-    'Hadley v Baxendale [1854]',
-  ]);
+  const [bookmarks, setBookmarks] = useState<string[]>(
+    IS_REAL_MODE
+      ? ['[Educational Note] Material Breach', '[Educational Note] Contractual Notice Requirements']
+      : []
+  );
 
-  const filteredDocs = mockDocuments.filter((doc) => {
+  useEffect(() => {
+    if (!IS_REAL_MODE || !getAuthToken()) return;
+    let cancelled = false;
+    httpResearchService.getStatus().then((status) => {
+      if (!cancelled) setRagStatus(status);
+    }).catch(() => {
+      if (!cancelled) setRagStatus(null);
+    });
+    researchService
+      .getDocuments()
+      .then((docs) => {
+        if (!cancelled && docs.length > 0) {
+          setLibraryDocs(docs);
+          setSelectedDoc(docs[0]);
+        }
+      })
+      .catch(() => {
+        // Non-fatal if index empty or user unauthenticated
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredDocs = libraryDocs.filter((doc) => {
     const matchesSearch =
       doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (doc.summary || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -85,6 +87,11 @@ export default function WorkspacePage() {
     e.preventDefault();
     if (!researchQuery.trim() || isQuerying) return;
 
+    if (IS_REAL_MODE && !getAuthToken()) {
+      toast.error('Please sign in or start a guest session from the Dashboard before querying the Legal RAG service.');
+      return;
+    }
+
     setIsQuerying(true);
     try {
       const response = await researchService.queryAssistant('sess-workspace', researchQuery);
@@ -93,21 +100,20 @@ export default function WorkspacePage() {
           id: `res-${Date.now()}`,
           question: researchQuery,
           answer: response.content,
-          citations: response.citations || [
-            {
-              title: 'Sale of Goods Act 1979, s 14',
-              citationString: 'UK Public General Acts 1979 c. 54',
-              relevanceScore: 0.95,
-            },
-          ],
+          citations: response.citations || [],
           timestamp: 'Just now',
         },
         ...prev,
       ]);
       setResearchQuery('');
-      toast.success('Research query analyzed against Common Law corpus');
-    } catch (e) {
-      toast.error('Failed to query legal intelligence service');
+      toast.success(
+        IS_REAL_MODE
+          ? 'Retrieved passages from Courtly Legal RAG corpus'
+          : 'Research query completed against the configured index'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to query legal intelligence service';
+      toast.error(msg);
     } finally {
       setIsQuerying(false);
     }
@@ -141,7 +147,7 @@ export default function WorkspacePage() {
             <div>
               <h1 className="text-sm font-semibold text-foreground">Legal Research & Materials Workspace</h1>
               <p className="text-[11px] text-muted-foreground">
-                Common Law Statutory Corpus, Precedent Retrieval & Case Dossier Preparation
+                Source-labelled research and Courtly workspace materials
               </p>
             </div>
           </div>
@@ -201,109 +207,128 @@ export default function WorkspacePage() {
 
               <div className="space-y-2">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
-                  Primary Authorities ({filteredDocs.length})
+                  Indexed Sources ({filteredDocs.length})
                 </span>
 
                 <div className="space-y-2 max-h-[calc(100vh-16rem)] overflow-y-auto pr-1">
-                  {filteredDocs.map((doc) => {
-                    const isSelected = selectedDoc.id === doc.id;
-                    return (
-                      <button
-                        key={doc.id}
-                        type="button"
-                        onClick={() => setSelectedDoc(doc)}
-                        className={`w-full p-3 rounded-xl border text-left transition-all text-xs space-y-1.5 ${
-                          isSelected
-                            ? 'border-primary bg-primary/5 shadow-xs'
-                            : 'border-border/60 bg-card hover:border-border hover:bg-muted/30'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <Badge variant={isSelected ? 'default' : 'outline'} className="text-[9px] capitalize">
-                            {doc.sourceType.replace('_', ' ')}
-                          </Badge>
-                          <span className="text-[10px] text-muted-foreground font-mono">{doc.jurisdiction}</span>
-                        </div>
-                        <p className="font-semibold text-foreground line-clamp-1">{doc.title}</p>
-                        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                          {doc.summary}
-                        </p>
-                      </button>
-                    );
-                  })}
+                  {filteredDocs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground px-1 py-4">
+                      {IS_REAL_MODE
+                        ? 'No indexed sources are available. Sign in or launch a guest session, then check the index status in Legal Research.'
+                        : 'No matching indexed sources found.'}
+                    </p>
+                  ) : (
+                    filteredDocs.map((doc) => {
+                      const isSelected = selectedDoc?.id === doc.id;
+                      return (
+                        <button
+                          key={doc.id}
+                          type="button"
+                          onClick={() => setSelectedDoc(doc)}
+                          className={`w-full p-3 rounded-xl border text-left transition-all text-xs space-y-1.5 ${
+                            isSelected
+                              ? 'border-primary bg-primary/5 shadow-xs'
+                              : 'border-border/60 bg-card hover:border-border hover:bg-muted/30'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <Badge variant={isSelected ? 'default' : 'outline'} className="text-[9px] capitalize">
+                              {doc.sourceType.replace('_', ' ')}
+                            </Badge>
+                            <span className="text-[10px] text-muted-foreground font-mono">{doc.jurisdiction}</span>
+                          </div>
+                          <p className="font-semibold text-foreground line-clamp-1">{doc.title}</p>
+                          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                            {doc.summary}
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Right: Full Document Viewer */}
             <div className="lg:col-span-2 rounded-2xl border border-border/80 bg-card p-6 sm:p-8 space-y-6">
-              
-              {/* Document Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[10px] font-mono">{selectedDoc.jurisdiction}</Badge>
-                    <span className="text-xs text-muted-foreground font-mono">{selectedDoc.citation}</span>
+              {!selectedDoc ? (
+                <div className="py-16 text-center space-y-2 text-xs text-muted-foreground">
+                  <BookOpen className="w-8 h-8 mx-auto text-muted-foreground/50" />
+                  <p className="font-medium text-foreground">No Corpus Document Selected</p>
+                  <p>
+                    {IS_REAL_MODE
+                      ? 'Launch a guest or student session to browse the indexed Courtly RAG corpus, or switch to Legal Research.'
+                      : 'No verified source documents are bundled in the demo. Check the Legal Research tab for current index status.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Document Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] font-mono">{selectedDoc.jurisdiction}</Badge>
+                        <span className="text-xs text-muted-foreground font-mono">{selectedDoc.citation}</span>
+                      </div>
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-foreground">
+                        {selectedDoc.title}
+                      </h2>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (selectedDoc.citation) {
+                            navigator.clipboard.writeText(selectedDoc.citation);
+                            toast.success('Citation copied to clipboard');
+                          }
+                        }}
+                        className="text-xs h-8"
+                      >
+                        <Copy className="w-3.5 h-3.5 mr-1.5" />
+                        Copy Citation
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleBookmark(selectedDoc.title)}
+                        className="text-xs h-8"
+                      >
+                        <Bookmark
+                          className={`w-3.5 h-3.5 mr-1.5 ${
+                            bookmarks.includes(selectedDoc.title) ? 'fill-primary text-primary' : ''
+                          }`}
+                        />
+                        {bookmarks.includes(selectedDoc.title) ? 'Saved' : 'Bookmark'}
+                      </Button>
+                    </div>
                   </div>
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold text-foreground">
-                    {selectedDoc.title}
-                  </h2>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (selectedDoc.citation) {
-                        navigator.clipboard.writeText(selectedDoc.citation);
-                        toast.success('Citation copied to clipboard');
-                      }
-                    }}
-                    className="text-xs h-8"
-                  >
-                    <Copy className="w-3.5 h-3.5 mr-1.5" />
-                    Copy Citation
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleToggleBookmark(selectedDoc.title)}
-                    className="text-xs h-8"
-                  >
-                    <Bookmark
-                      className={`w-3.5 h-3.5 mr-1.5 ${
-                        bookmarks.includes(selectedDoc.title) ? 'fill-primary text-primary' : ''
-                      }`}
-                    />
-                    {bookmarks.includes(selectedDoc.title) ? 'Saved' : 'Bookmark'}
-                  </Button>
-                </div>
-              </div>
+                  {/* Document Content Body */}
+                  <div className="prose prose-sm dark:prose-invert max-w-none text-xs sm:text-sm text-muted-foreground leading-relaxed space-y-4">
+                    <div className="p-4 rounded-xl bg-muted/30 border border-border/40 space-y-1">
+                      <span className="text-[11px] font-semibold text-foreground uppercase tracking-wider">
+                        {IS_REAL_MODE ? 'Indexed Source Classification & Summary' : 'Executive Statutory Summary'}
+                      </span>
+                      <p className="text-xs text-muted-foreground">{selectedDoc.summary}</p>
+                    </div>
 
-              {/* Document Content Body */}
-              <div className="prose prose-sm dark:prose-invert max-w-none text-xs sm:text-sm text-muted-foreground leading-relaxed space-y-4">
-                <div className="p-4 rounded-xl bg-muted/30 border border-border/40 space-y-1">
-                  <span className="text-[11px] font-semibold text-foreground uppercase tracking-wider">
-                    Executive Statutory Summary
-                  </span>
-                  <p className="text-xs text-muted-foreground">{selectedDoc.summary}</p>
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <h3 className="font-serif text-base font-semibold text-foreground">
-                    Text of Provisions & Commentary
-                  </h3>
-                  <p>
-                    {selectedDoc.content ||
-                      'Section 14(2): Where the seller sells goods in the course of a business, there is an implied term that the goods supplied under the contract are of satisfactory quality. Goods are of satisfactory quality if they meet the standard that a reasonable person would regard as satisfactory, taking account of any description of the goods, the price (if relevant) and all the other relevant circumstances.'}
-                  </p>
-                  <p>
-                    Section 14(3): Where the seller sells goods in the course of a business and the buyer, expressly or by implication, makes known to the seller any particular purpose for which the goods are being bought, there is an implied term that the goods supplied under the contract are reasonably fit for that purpose, whether or not that is a purpose for which such goods are commonly supplied.
-                  </p>
-                </div>
-              </div>
-
+                    <div className="space-y-3 pt-2">
+                      <h3 className="font-serif text-base font-semibold text-foreground">
+                        {IS_REAL_MODE ? 'Source Details' : 'Text of Provisions & Commentary'}
+                      </h3>
+                      <p>
+                        {selectedDoc.content ||
+                          (IS_REAL_MODE
+                            ? 'Use the Legal Research tab to retrieve specific indexed passages and relevance scores from this document.'
+                            : 'Section 14(2): Where the seller sells goods in the course of a business, there is an implied term that the goods supplied under the contract are of satisfactory quality.')}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
           </div>
@@ -314,19 +339,36 @@ export default function WorkspacePage() {
            ══════════════════════════════════════════════════════════ */}
         {activeTab === 'research' && (
           <div className="max-w-4xl mx-auto space-y-6">
+            {ragStatus && (
+              <div className="rounded-xl border border-border/70 bg-card px-4 py-3 text-xs text-muted-foreground">
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <span><strong className="text-foreground">Mode:</strong> {ragStatus.rag_mode}{ragStatus.is_mock ? ' (mock; not semantic)' : ''}</span>
+                  <span><strong className="text-foreground">Embedding:</strong> {ragStatus.embedding_provider} / {ragStatus.embedding_model} ({ragStatus.embedding_dimension}d)</span>
+                  <span><strong className="text-foreground">Index:</strong> {ragStatus.index_compatible ? 'compatible' : 'incompatible'} ? {ragStatus.document_count} documents ? {ragStatus.chunk_count} passages</span>
+                </div>
+                {ragStatus.unavailable_reason && <p className="mt-1 text-amber-700">{ragStatus.unavailable_reason}</p>}
+                {ragStatus.is_mock && <p className="mt-1">Mock embeddings support deterministic testing only; they do not provide semantic similarity.</p>}
+              </div>
+            )}
             
             {/* Research Question Input Card */}
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 space-y-4 shadow-xs">
               <div className="space-y-1">
                 <h2 className="text-sm font-semibold text-foreground">Source-Grounded Legal Research</h2>
                 <p className="text-xs text-muted-foreground">
-                  Pose questions regarding statutory interpretation, burden of proof, or evidentiary admissibility under English Common Law.
+                  {IS_REAL_MODE
+                    ? 'Search Courtly’s Legal RAG corpus for educational contract and evidence concepts with traceable passage references.'
+                    : 'Search indexed sources. Results carry jurisdiction, verification status, page references, and relevance where available.'}
                 </p>
               </div>
 
               <form onSubmit={handleExecuteResearch} className="space-y-3">
                 <Textarea
-                  placeholder="e.g. Under what circumstances can a buyer reject goods for breach of s.14(2) without losing the right to claim consequential damages?"
+                  placeholder={
+                    IS_REAL_MODE
+                      ? 'e.g. What happens when a party fails to perform an important contractual obligation?'
+                      : 'e.g. What source passages address a party?s failure to perform a contractual obligation?'
+                  }
                   value={researchQuery}
                   onChange={(e) => setResearchQuery(e.target.value)}
                   rows={3}
@@ -335,11 +377,13 @@ export default function WorkspacePage() {
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] text-muted-foreground">
-                    Verified against Common Law authorities & statutes
+                    {IS_REAL_MODE
+                      ? 'Grounded in indexed synthetic educational material (not binding legal authority)'
+                      : 'Source verification is shown with each retrieved passage.'}
                   </span>
                   <Button type="submit" disabled={isQuerying} size="sm" className="text-xs font-semibold">
                     <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-                    {isQuerying ? 'Analyzing Precedents...' : 'Analyze Legal Issue'}
+                    {isQuerying ? 'Retrieving Passages...' : 'Search Legal Corpus'}
                   </Button>
                 </div>
               </form>
@@ -348,7 +392,7 @@ export default function WorkspacePage() {
             {/* Research Results Stream */}
             <div className="space-y-4">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Research Inquiries & Grounded Answers
+                Research Inquiries & Grounded Passages
               </span>
 
               {researchResults.map((res) => (
@@ -364,26 +408,33 @@ export default function WorkspacePage() {
                     <span className="text-[10px] text-muted-foreground shrink-0">{res.timestamp}</span>
                   </div>
 
-                  <div className="p-4 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground leading-relaxed">
+                  <div className="p-4 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
                     {res.answer}
                   </div>
 
                   {/* Pinpoint Citations */}
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[11px] font-semibold text-foreground">Primary Supporting Authorities:</span>
-                    <div className="flex flex-wrap gap-2">
-                      {res.citations.map((cit: { title: string; citationString: string; relevanceScore: number }, i: number) => (
-                        <div
-                          key={i}
-                          className="px-2.5 py-1 rounded-md bg-muted text-[11px] text-foreground border border-border/50 flex items-center gap-1.5"
-                        >
-                          <ShieldCheck className="w-3 h-3 text-primary" />
-                          <span className="font-medium">{cit.title}</span>
-                          <span className="text-muted-foreground font-mono">({cit.citationString})</span>
-                        </div>
-                      ))}
+                  {res.citations.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <span className="text-[11px] font-semibold text-foreground">
+                        Retrieved Source References:
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {res.citations.map((cit, i) => (
+                          <div
+                            key={i}
+                            className="px-2.5 py-1 rounded-md bg-muted text-[11px] text-foreground border border-border/50 flex items-center gap-1.5"
+                          >
+                            <ShieldCheck className="w-3 h-3 text-primary" />
+                            <span className="font-medium">{cit.title}</span>
+                            <span className="text-muted-foreground font-mono">({cit.citationString})</span>
+                            <Badge variant="outline" className="text-[9px] font-mono">
+                              {(cit.relevanceScore * 100).toFixed(0)}%
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>

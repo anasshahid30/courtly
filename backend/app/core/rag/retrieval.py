@@ -12,11 +12,12 @@ store directly — they only call LegalRetrievalService.search().
 from __future__ import annotations
 
 import logging
+import json
 
 from app.core.rag.config import RAGSettings, get_rag_settings
 from app.core.rag.embeddings import EmbeddingError, EmbeddingProvider, get_embedding_provider
 from app.core.rag.models import RetrievalResponse, RetrievalResult
-from app.core.rag.store import SQLiteVectorStore, get_vector_store
+from app.core.rag.store import SQLiteVectorStore, VectorStoreError, get_vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +36,13 @@ class LegalRetrievalService:
         settings: RAGSettings | None = None,
     ) -> None:
         self._settings = settings or get_rag_settings()
-        self._store = store or get_vector_store()
-        self._provider = embedding_provider or get_embedding_provider(self._settings)
+        self._store = store or get_vector_store(self._settings.VECTOR_STORE_PATH)
+        self._provider = embedding_provider
+
+    def _get_provider(self) -> EmbeddingProvider:
+        if self._provider is None:
+            self._provider = get_embedding_provider(self._settings)
+        return self._provider
 
     async def search(
         self,
@@ -48,6 +54,10 @@ class LegalRetrievalService:
         jurisdiction: str | None = None,
         source_type: str | None = None,
         authority_level: str | None = None,
+        document_id: str | None = None,
+        document_type: str | None = None,
+        verification_status: str | None = None,
+        deduplicate_by_document: bool = False,
     ) -> RetrievalResponse:
         """
         Retrieves relevant passages for the given query.
@@ -56,19 +66,25 @@ class LegalRetrievalService:
             query: Natural-language search query.
             top_k: Maximum results (defaults to RAG_TOP_K setting).
             score_threshold: Minimum similarity (defaults to RAG_SCORE_THRESHOLD).
-            domain / jurisdiction / source_type / authority_level: Optional filters.
+            domain / jurisdiction / source_type / authority_level / document_id: Optional filters.
+            deduplicate_by_document: Keep at most one highest-scoring chunk per document.
 
         Returns:
             RetrievalResponse with ranked results and source metadata.
             If RAG is unavailable, returns an empty response with rag_available=False.
         """
         # Safety checks
+        mode = self._settings.rag_mode
+        is_mock = mode == "mock"
+
         if not query or not query.strip():
             return RetrievalResponse(
                 query=query,
                 results=[],
                 total_retrieved=0,
                 rag_available=False,
+                rag_mode=mode,
+                is_mock=is_mock,
                 unavailable_reason="Empty query provided.",
             )
 
@@ -79,7 +95,56 @@ class LegalRetrievalService:
                 results=[],
                 total_retrieved=0,
                 rag_available=False,
+                rag_mode=mode,
+                is_mock=is_mock,
                 unavailable_reason=reason,
+            )
+
+        try:
+            provider = self._get_provider()
+        except EmbeddingError as exc:
+            logger.warning("RAG embedding provider unavailable: %s", exc)
+            return RetrievalResponse(
+                query=query,
+                results=[],
+                total_retrieved=0,
+                rag_available=False,
+                rag_mode="unavailable",
+                is_mock=is_mock,
+                unavailable_reason=str(exc),
+            )
+
+        # Detect incompatible existing index (embedding model or vector dimension mismatch)
+        try:
+            stored_model, stored_dim = self._store.get_index_embedding_info()
+        except (VectorStoreError, Exception) as exc:  # noqa: BLE001
+            logger.warning("RAG vector store inspection failed: %s", exc)
+            return RetrievalResponse(
+                query=query,
+                results=[],
+                total_retrieved=0,
+                rag_available=False,
+                rag_mode="unavailable",
+                is_mock=is_mock,
+                unavailable_reason=f"Vector store unavailable: {exc}",
+            )
+
+        if stored_dim is not None and (
+            stored_dim != provider.dimension
+            or (stored_model and stored_model != provider.model_name)
+        ):
+            return RetrievalResponse(
+                query=query,
+                results=[],
+                total_retrieved=0,
+                rag_available=False,
+                rag_mode="unavailable",
+                is_mock=is_mock,
+                unavailable_reason=(
+                    f"Incompatible vector index: stored embeddings use '{stored_model}' "
+                    f"({stored_dim}d), expected '{provider.model_name}' ({provider.dimension}d). "
+                    "Re-ingest the corpus with --force."
+                ),
             )
 
         effective_top_k = top_k if top_k is not None else self._settings.RAG_TOP_K
@@ -89,7 +154,7 @@ class LegalRetrievalService:
 
         # Generate query embedding
         try:
-            vectors = await self._provider.embed([query.strip()])
+            vectors = await provider.embed_queries([query.strip()])
         except EmbeddingError as exc:
             logger.warning("RAG embedding failed for query: %s", exc)
             return RetrievalResponse(
@@ -97,30 +162,57 @@ class LegalRetrievalService:
                 results=[],
                 total_retrieved=0,
                 rag_available=False,
+                rag_mode="unavailable",
+                is_mock=is_mock,
                 unavailable_reason=f"Embedding generation failed: {exc}",
             )
 
         query_vector = vectors[0]
 
         # Search vector store
-        raw_results = self._store.search(
-            query_vector=query_vector,
-            top_k=effective_top_k,
-            score_threshold=effective_threshold,
-            domain=domain,
-            jurisdiction=jurisdiction,
-            source_type=source_type,
-            authority_level=authority_level,
-        )
+        try:
+            raw_results = self._store.search(
+                query_vector=query_vector,
+                top_k=effective_top_k,
+                score_threshold=effective_threshold,
+                domain=domain,
+                jurisdiction=jurisdiction,
+                source_type=source_type,
+                authority_level=authority_level,
+                document_id=document_id,
+                document_type=document_type,
+                verification_status=verification_status,
+                verified_pakistani_sources_only=bool(
+                    jurisdiction and jurisdiction.strip().casefold() == "pakistan"
+                ),
+                query_text=query.strip(),
+                hybrid=self._settings.RAG_HYBRID_ENABLED,
+                deduplicate_by_document=deduplicate_by_document,
+            )
+        except (VectorStoreError, Exception) as exc:  # noqa: BLE001
+            logger.warning("RAG vector search failed: %s", exc)
+            return RetrievalResponse(
+                query=query,
+                results=[],
+                total_retrieved=0,
+                rag_available=False,
+                unavailable_reason=f"Vector store search failed: {exc}",
+            )
 
         results: list[RetrievalResult] = []
         for row in raw_results:
+            try:
+                extra = json.loads(row.get("doc_extra") or "{}")
+            except (json.JSONDecodeError, TypeError):
+                extra = {}
             source_ref = _build_source_reference(
                 title=row.get("title", "Unknown"),
                 section=row.get("section"),
                 chunk_id=row["chunk_id"],
                 is_synthetic=bool(row.get("is_synthetic", 1)),
-            )
+            ) + f" (doc:{row['document_id']}" + (
+                f", p.{row['page_number']}" if row.get("page_number") else ""
+            ) + f", score:{row['similarity_score']:.4f})"
             results.append(
                 RetrievalResult(
                     chunk_id=row["chunk_id"],
@@ -130,12 +222,18 @@ class LegalRetrievalService:
                     section=row.get("section"),
                     page_number=row.get("page_number"),
                     jurisdiction=row.get("jurisdiction", "educational_synthetic"),
+                    document_type=extra.get("document_type", "synthetic_educational" if row.get("is_synthetic", 1) else "unknown"),
+                    issuing_authority=extra.get("issuing_authority", ""),
+                    source_url=extra.get("source_url", ""),
+                    verification_status=extra.get("verification_status", "SYNTHETIC" if row.get("is_synthetic", 1) else "UNVERIFIED"),
+                    ingestion_permission=extra.get("ingestion_permission", "UNVERIFIED"),
                     domain=row.get("domain", "contract_law"),
                     source_type=row.get("source_type", "synthetic_educational"),
                     authority_level=row.get("authority_level", "non_authoritative"),
                     is_synthetic=bool(row.get("is_synthetic", 1)),
                     synthetic_disclaimer=(
                         "SYNTHETIC EDUCATIONAL MATERIAL — NOT AN ACTUAL LEGAL AUTHORITY."
+                        if bool(row.get("is_synthetic", 1)) else ""
                     ),
                     similarity_score=row["similarity_score"],
                     source_reference=source_ref,
@@ -147,6 +245,12 @@ class LegalRetrievalService:
             results=results,
             total_retrieved=len(results),
             rag_available=True,
+            rag_mode=(
+                "mock" if provider.provider_name == "mock"
+                else "local" if provider.provider_name == "local_onnx"
+                else provider.provider_name
+            ),
+            is_mock=provider.provider_name == "mock",
         )
 
     async def search_for_courtroom_context(
