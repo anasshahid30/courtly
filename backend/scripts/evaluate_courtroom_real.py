@@ -107,7 +107,7 @@ def _blocked_result(dataset: dict[str, Any], settings, reason: str) -> dict[str,
         "real_model_tested": False,
         "api_key_value_recorded": False,
         "api_key_configured": bool((settings.LLM_API_KEY or "").strip()) and "replace-with" not in (settings.LLM_API_KEY or "").casefold(),
-        "status": "BENCHMARK_PARTIAL â€” CONTRACT_OR_EXECUTION_FAILURE",
+        "status": "BENCHMARK_PARTIAL — LIVE_MODEL_BLOCKED",
         "blocker": reason,
         "scenarios_requested": len(rows),
         "scenarios_executed": 0,
@@ -119,8 +119,9 @@ def _blocked_result(dataset: dict[str, Any], settings, reason: str) -> dict[str,
 
 
 async def _run_live(dataset: dict[str, Any], settings) -> dict[str, Any]:
-    from app.core.llm.factory import get_llm_client
     from scripts.evaluate_courtroom import _run_isolated
+
+    from app.core.llm.factory import get_llm_client
 
     previous = {key: os.environ.get(key) for key in ("DATABASE_URL", "COURTLY_ENV", "RAG_ENABLED", "EMBEDDING_PROVIDER")}
     with tempfile.TemporaryDirectory(prefix=".courtly-phase10-4-", dir=ROOT) as temp_dir:

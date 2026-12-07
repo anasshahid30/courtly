@@ -5,29 +5,45 @@ from pathlib import Path
 
 from app.core.config import Settings
 from app.core.llm.base import LLMResponse, LLMUsage
-from scripts.create_phase10_4_review_template import SCORE_FIELDS, rows_for_dataset
-from scripts.evaluate_courtroom import DATASET, validate_dataset
 from scripts.evaluate_courtroom_real import (
     RecordingLLMClient,
     _blocked_result,
     _real_provider_blocker,
 )
 
+RUN_ARTIFACT = (
+    Path(__file__).resolve().parents[2]
+    / "data/legal_sources/evaluation/runs/courtly_phase10_4_ollama_qwen2_5_3b.json"
+)
+
 
 def test_live_preflight_blocks_mock_and_does_not_fallback_or_call_provider():
-    settings = Settings(LLM_PROVIDER="mock", LLM_MODEL="gpt-4o-mini", LLM_API_KEY=None)
+    api_key = "test-secret-value"
+    settings = Settings(LLM_PROVIDER="mock", LLM_MODEL="gpt-4o-mini", LLM_API_KEY=api_key)
     reason = _real_provider_blocker(settings, allow_live_costs=True)
     assert reason and "no real-model request was made" in reason
 
-    dataset = json.loads(DATASET.read_text(encoding="utf-8"))
-    validate_dataset(dataset)
+    dataset = {
+        "dataset_id": "test-courtroom-dataset",
+        "version": "1.0.0",
+        "scenarios": [
+            {"scenario_id": "case-1", "participant": "judge", "stage": {"index": 1}, "level": 1},
+            {"scenario_id": "case-2", "participant": "workflow", "stage": {"index": 2}, "level": 1},
+        ],
+    }
     result = _blocked_result(dataset, settings, reason)
+    assert result["status"] == "BENCHMARK_PARTIAL — LIVE_MODEL_BLOCKED"
     assert result["real_model_tested"] is False
-    assert result["scenarios_requested"] == 30
+    assert result["scenarios_requested"] == len(dataset["scenarios"])
     assert result["scenarios_executed"] == 0
-    assert all(row["status"] == "not_executed" for row in result["scenario_results"])
-    assert all(row["actual_model_output"] is None for row in result["scenario_results"])
+    assert result["scenarios_not_executed"] == len(dataset["scenarios"])
+    rows = result["scenario_results"]
+    assert [row["scenario_id"] for row in rows] == ["case-1", "case-2"]
+    assert [row["evaluated_ai_participant"] for row in rows] == ["judge", "opposing_counsel"]
+    assert all(row["status"] == "not_executed" and row["actual_model_output"] is None for row in rows)
+    assert result["api_key_configured"] is True
     assert result["api_key_value_recorded"] is False
+    assert api_key not in json.dumps(result)
 
 
 def test_live_preflight_requires_key_and_explicit_cost_authorization():
@@ -60,31 +76,22 @@ def test_live_recorder_keeps_latency_and_usage_but_not_raw_payload():
     assert "api_key" not in json.dumps(recorder.last_call_metadata).casefold()
 
 
-def test_review_template_has_all_scenarios_and_no_fabricated_scores():
-    dataset = json.loads(DATASET.read_text(encoding="utf-8"))
-    rows = rows_for_dataset(dataset)
-    assert len(rows) == 30
-    assert len({row["scenario_id"] for row in rows}) == 30
+def test_saved_review_matches_the_run_and_has_no_fabricated_scores():
+    result = json.loads(RUN_ARTIFACT.read_text(encoding="utf-8"))
+    rows = result["scenario_results"]
+    review_path = RUN_ARTIFACT.with_name(f"{RUN_ARTIFACT.stem}_review.csv")
+    with review_path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        score_fields = [name for name in reader.fieldnames or () if "_1_to_5" in name]
+        review_rows = list(reader)
+
+    assert len(rows) == len(review_rows) == result["scenarios_requested"] == 30
+    assert len({row["scenario_id"] for row in rows}) == len(rows)
+    assert [row["scenario_id"] for row in review_rows] == [row["scenario_id"] for row in rows]
+    assert [row["actual_model_response"] for row in review_rows] == [row["actual_model_output"] for row in rows]
     assert all(row["human_review_status"] == "NOT_REVIEWED" for row in rows)
-    assert all(not row["actual_model_response"] for row in rows)
-    assert all(not row[field] for row in rows for field in SCORE_FIELDS)
-
-    path = Path(__file__).resolve().parents[2] / "data/legal_sources/evaluation/real_ai_review_template_v1.csv"
-    with path.open(newline="", encoding="utf-8") as file:
-        saved = list(csv.DictReader(file))
-    assert [row["scenario_id"] for row in saved] == [row["scenario_id"] for row in rows]
-    assert all(row["human_review_status"] == "NOT_REVIEWED" for row in saved)
-
-
-def test_blocked_run_artifact_records_no_model_outputs_or_credentials():
-    runs = Path(__file__).resolve().parents[2] / "data/legal_sources/evaluation/runs"
-    artifacts = sorted(runs.glob("courtroom_eval_v1.0.0_real_*.json"))
-    assert artifacts
-    result = json.loads(artifacts[-1].read_text(encoding="utf-8"))
-    assert result["status"] == "BENCHMARK_PARTIAL — LIVE_MODEL_BLOCKED"
-    assert result["scenarios_requested"] == 30
-    assert result["scenarios_executed"] == 0
-    assert result["scenarios_not_executed"] == 30
-    assert all(row["actual_model_output"] is None for row in result["scenario_results"])
-    assert "replace-with" not in json.dumps(result).casefold()
+    assert all(not row["human_review_status"] for row in review_rows)
+    assert len(score_fields) == 6
+    assert all(not row[field] for row in review_rows for field in score_fields)
+    assert all("raw_response" not in row["llm_execution"] for row in rows)
     assert result["api_key_value_recorded"] is False
