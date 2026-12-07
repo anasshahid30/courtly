@@ -29,7 +29,7 @@ from app.core.llm import (
 
 def test_settings_llm_defaults():
     """Settings class must provide sensible offline defaults without requiring an API key."""
-    settings = Settings()
+    settings = Settings(_env_file=None)
     assert settings.LLM_PROVIDER == "mock"
     assert settings.LLM_API_KEY is None
     assert settings.LLM_BASE_URL == "https://api.openai.com/v1"
@@ -135,6 +135,17 @@ def test_factory_returns_mock_client_by_default():
     assert isinstance(client, MockLLMClient)
 
 
+def test_factory_rejects_mock_llm_in_production():
+    """Production must never silently fall back to the mock language model."""
+    settings = Settings(
+        COURTLY_ENV="production",
+        JWT_SECRET="test-production-secret-that-is-not-the-default",
+        LLM_PROVIDER="mock",
+    )
+    with pytest.raises(LLMConfigurationError, match="unavailable when COURTLY_ENV is 'production'"):
+        get_llm_client(settings)
+
+
 def test_factory_returns_httpx_client_for_openai():
     """Factory selects HTTPXLLMClient when LLM_PROVIDER is 'openai' and key is provided."""
     settings = Settings(
@@ -145,6 +156,27 @@ def test_factory_returns_httpx_client_for_openai():
     client = get_llm_client(settings)
     assert isinstance(client, HTTPXLLMClient)
     assert client.model == "gpt-4o"
+
+
+def test_factory_selects_ollama_httpx_configuration():
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama",
+        LLM_BASE_URL="http://localhost:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_TIMEOUT_SECONDS=120.0,
+    )
+    client = get_llm_client(settings)
+    assert isinstance(client, HTTPXLLMClient)
+    assert client.base_url == "http://localhost:11434/v1"
+    assert client.model == "qwen2.5:3b"
+    assert client.default_timeout_seconds == 120.0
+
+
+def test_factory_rejects_missing_ollama_without_mock_fallback():
+    settings = Settings(LLM_PROVIDER="ollama", LLM_API_KEY=None)
+    with pytest.raises(LLMConfigurationError, match="LLM_API_KEY is not configured"):
+        get_llm_client(settings)
 
 
 def test_factory_unsupported_provider_raises_error():
@@ -237,6 +269,30 @@ def test_httpx_client_successful_response():
     assert response.usage.prompt_tokens == 42
     assert response.usage.completion_tokens == 14
     assert response.usage.total_tokens == 56
+
+
+def test_ollama_compatible_request_and_response():
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url == "http://localhost:11434/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer ollama"
+        body = httpx.Response(200, content=request.content).json()
+        assert body["model"] == "qwen2.5:3b"
+        assert body["messages"] == [{"role": "user", "content": "Return valid JSON."}]
+        return httpx.Response(200, json={
+            "model": "qwen2.5:3b",
+            "choices": [{"message": {"role": "assistant", "content": '{"ok": true}'}}],
+        })
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_handler))
+    client = HTTPXLLMClient(
+        api_key="ollama",
+        base_url="http://localhost:11434/v1",
+        model="qwen2.5:3b",
+        http_client=http_client,
+    )
+    response = asyncio.run(client.complete([LLMMessage(role="user", content="Return valid JSON.")]))
+    assert response.text == '{"ok": true}'
+    assert response.model == "qwen2.5:3b"
 
 
 # ---------------------------------------------------------------------------

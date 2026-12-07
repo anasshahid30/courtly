@@ -16,7 +16,7 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
     Factory function returning the configured LLM client.
 
     If LLM_PROVIDER is 'mock', returns MockLLMClient.
-    If LLM_PROVIDER is 'openai' or 'openai_compatible', validates that LLM_API_KEY
+    If LLM_PROVIDER is 'openai', 'openai_compatible', or 'ollama', validates that LLM_API_KEY
     is present and returns an HTTPXLLMClient.
     Raises LLMConfigurationError if configuration is missing or provider is unsupported.
     """
@@ -24,9 +24,14 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
     provider = (cfg.LLM_PROVIDER or "mock").strip().lower()
 
     if provider in ("mock", "test", "offline"):
+        if cfg.COURTLY_ENV.strip().lower() == "production":
+            raise LLMConfigurationError(
+                "Mock LLM providers are unavailable when COURTLY_ENV is 'production'. "
+                "Configure a supported hosted provider or disable production startup."
+            )
         return MockLLMClient(model=cfg.LLM_MODEL)
 
-    if provider in ("openai", "openai_compatible", "openai-compatible"):
+    if provider in ("openai", "openai_compatible", "openai-compatible", "ollama"):
         if not cfg.LLM_API_KEY or not cfg.LLM_API_KEY.strip():
             raise LLMConfigurationError(
                 f"LLM_PROVIDER is set to '{provider}', but LLM_API_KEY is not configured. "
@@ -42,5 +47,5 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
         )
 
     raise LLMConfigurationError(
-        f"Unsupported LLM_PROVIDER '{provider}'. Supported providers are: 'mock', 'openai'."
+        f"Unsupported LLM_PROVIDER '{provider}'. Supported providers are: 'mock', 'openai', 'ollama'."
     )
