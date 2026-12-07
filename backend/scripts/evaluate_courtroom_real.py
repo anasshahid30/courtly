@@ -1,7 +1,7 @@
 ﻿"""Run Phase 10.3 scenarios against the configured real provider, fail closed.
 
-The command never falls back to MockLLM. A live run requires a supported real
-provider, a non-placeholder credential, and an explicit --allow-live-costs flag.
+The command never falls back to MockLLM. Local Ollama uses a direct loopback
+connection. Hosted providers require a credential and --allow-live-costs.
 """
 
 from __future__ import annotations
@@ -14,14 +14,21 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 DATASET = ROOT / "data/legal_sources/evaluation/courtroom_simulation_v1.json"
 RUNS_DIR = ROOT / "data/legal_sources/evaluation/runs"
+OLLAMA_LOOPBACK_REQUIRED = (
+    "Ollama provider is not configured with a loopback local URL; no request was made."
+)
 
 
 def _configured_settings():
@@ -30,13 +37,32 @@ def _configured_settings():
     return Settings(_env_file=ROOT / "backend" / ".env")
 
 
+def _ollama_loopback_url(value: str) -> str | None:
+    if any(delimiter in value for delimiter in ("?", "#", "\\")):
+        return None
+    try:
+        url = httpx.URL(value)
+        if url.scheme != "http" or url.userinfo or "%" in url.host:
+            return None
+        if url.port is not None and not 1 <= url.port <= 65535:
+            return None
+        if url.host == "localhost":
+            # Pin the actual destination instead of relying on name resolution.
+            return str(url.copy_with(host="127.0.0.1"))
+        if ip_address(url.host).is_loopback:
+            return str(url)
+    except (httpx.InvalidURL, ValueError):
+        return None
+    return None
+
+
 def _real_provider_blocker(settings, allow_live_costs: bool) -> str | None:
     provider = (settings.LLM_PROVIDER or "mock").strip().casefold()
     if provider in {"mock", "test", "offline"}:
         return f"Configured provider is '{provider}'; no real-model request was made."
     if provider == "ollama":
-        if not settings.LLM_BASE_URL.casefold().startswith(("http://localhost", "http://127.0.0.1")):
-            return "Ollama provider is not configured with a loopback local URL; no request was made."
+        if _ollama_loopback_url(settings.LLM_BASE_URL) is None:
+            return OLLAMA_LOOPBACK_REQUIRED
         return None
     if provider not in {"openai", "openai_compatible", "openai-compatible"}:
         return "Configured provider is unsupported for a real benchmark; no request was made."
@@ -81,6 +107,40 @@ class RecordingLLMClient:
         return response
 
 
+@asynccontextmanager
+async def _recording_client_factory(settings, allow_live_costs: bool):
+    if settings.LLM_PROVIDER.strip().casefold() != "ollama":
+        blocker = _real_provider_blocker(settings, allow_live_costs)
+        if blocker:
+            raise ValueError(blocker)
+
+        from app.core.llm.factory import get_llm_client
+
+        yield lambda: RecordingLLMClient(get_llm_client(settings))
+        return
+
+    from app.core.llm.httpx_client import HTTPXLLMClient
+
+    base_url = _ollama_loopback_url(settings.LLM_BASE_URL)
+    if base_url is None:
+        raise ValueError(OLLAMA_LOOPBACK_REQUIRED)
+
+    async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as http_client:
+        def factory():
+            client = HTTPXLLMClient(
+                api_key=(settings.LLM_API_KEY or "").strip() or "ollama",
+                base_url=base_url,
+                model=settings.LLM_MODEL,
+                default_temperature=settings.LLM_TEMPERATURE,
+                default_max_tokens=settings.LLM_MAX_TOKENS,
+                default_timeout_seconds=settings.LLM_TIMEOUT_SECONDS,
+                http_client=http_client,
+            )
+            return RecordingLLMClient(client)
+
+        yield factory
+
+
 def _blocked_result(dataset: dict[str, Any], settings, reason: str) -> dict[str, Any]:
     rows = [
         {
@@ -107,7 +167,7 @@ def _blocked_result(dataset: dict[str, Any], settings, reason: str) -> dict[str,
         "real_model_tested": False,
         "api_key_value_recorded": False,
         "api_key_configured": bool((settings.LLM_API_KEY or "").strip()) and "replace-with" not in (settings.LLM_API_KEY or "").casefold(),
-        "status": "BENCHMARK_PARTIAL â€” CONTRACT_OR_EXECUTION_FAILURE",
+        "status": "BENCHMARK_PARTIAL — LIVE_MODEL_BLOCKED",
         "blocker": reason,
         "scenarios_requested": len(rows),
         "scenarios_executed": 0,
@@ -118,8 +178,7 @@ def _blocked_result(dataset: dict[str, Any], settings, reason: str) -> dict[str,
     }
 
 
-async def _run_live(dataset: dict[str, Any], settings) -> dict[str, Any]:
-    from app.core.llm.factory import get_llm_client
+async def _run_live(dataset: dict[str, Any], settings, allow_live_costs: bool) -> dict[str, Any]:
     from scripts.evaluate_courtroom import _run_isolated
 
     previous = {key: os.environ.get(key) for key in ("DATABASE_URL", "COURTLY_ENV", "RAG_ENABLED", "EMBEDDING_PROVIDER")}
@@ -129,15 +188,15 @@ async def _run_live(dataset: dict[str, Any], settings) -> dict[str, Any]:
         os.environ["COURTLY_ENV"] = "test"
         os.environ["RAG_ENABLED"] = "false"
         os.environ["EMBEDDING_PROVIDER"] = "mock"
-        factory = lambda: RecordingLLMClient(get_llm_client(settings))
         try:
-            rows = await _run_isolated(
-                dataset,
-                db_path,
-                llm_client_factory=factory,
-                use_mock_responses=False,
-                include_workflow_ai=True,
-            )
+            async with _recording_client_factory(settings, allow_live_costs) as factory:
+                rows = await _run_isolated(
+                    dataset,
+                    db_path,
+                    llm_client_factory=factory,
+                    use_mock_responses=False,
+                    include_workflow_ai=True,
+                )
         finally:
             for key, value in previous.items():
                 if value is None:
@@ -195,18 +254,23 @@ def main() -> int:
     parser.add_argument("--allow-live-costs", action="store_true", help="Explicitly authorize requests to the already configured provider, which may incur provider charges.")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+
+    required_inputs = (ROOT / "backend/scripts/evaluate_courtroom.py", DATASET)
+    missing = [str(path.relative_to(ROOT)) for path in required_inputs if not path.is_file()]
+    if missing:
+        parser.error("Missing original benchmark inputs: " + ", ".join(missing))
+
     settings = _configured_settings()
-    from scripts.evaluate_courtroom import DATASET as DEFAULT_DATASET
     from scripts.evaluate_courtroom import validate_dataset
 
-    dataset_bytes = DEFAULT_DATASET.read_bytes()
+    dataset_bytes = DATASET.read_bytes()
     dataset = json.loads(dataset_bytes)
     validate_dataset(dataset)
     blocker = _real_provider_blocker(settings, args.allow_live_costs)
     if blocker:
         report = _blocked_result(dataset, settings, blocker)
     else:
-        report = asyncio.run(_run_live(dataset, settings))
+        report = asyncio.run(_run_live(dataset, settings, args.allow_live_costs))
     report["dataset_sha256"] = __import__("hashlib").sha256(dataset_bytes).hexdigest()
     output = args.output or RUNS_DIR / f"courtroom_eval_v{dataset['version']}_real_{report['run_id'].split('-', 3)[-1]}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
