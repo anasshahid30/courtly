@@ -46,6 +46,12 @@ const OBJECTION_TYPES = [
     description: 'The witness is being asked to guess or offer opinion testimony outside their personal knowledge.',
   },
   {
+    code: 'lack_of_foundation',
+    type: 'Lack of Foundation',
+    rule: 'Authentication & Personal Knowledge',
+    description: 'Counsel has not established a factual foundation or personal knowledge before questioning on this point.',
+  },
+  {
     code: 'argumentative',
     type: 'Argumentative / Badgering',
     rule: 'Advocacy Ethics',
@@ -106,15 +112,10 @@ export function ObjectionModal() {
         return;
       }
 
-      // Find the latest persisted numeric turn ID from the transcript
+      // Find the latest persisted numeric turn ID from the transcript if available
       const persistedTurns = liveTranscript.filter((entry) => /^\d+$/.test(entry.id));
       const latestTurn = persistedTurns[persistedTurns.length - 1];
-      if (!latestTurn) {
-        const msg = 'Submit at least one courtroom turn to the record before raising an objection.';
-        setSubmitError(msg);
-        toast.error(msg);
-        return;
-      }
+      const turnIdToSend = latestTurn ? Number(latestTurn.id) : undefined;
 
       setIsSubmitting(true);
       setSubmitError(null);
@@ -124,13 +125,53 @@ export function ObjectionModal() {
           activeBackendSessionId,
           selectedOption.code,
           trimmedGrounds,
-          Number(latestTurn.id)
+          turnIdToSend
         );
-        addRecordedObjection(recorded);
-        setRecentRuling(recorded);
-        setGrounds('');
-        closeObjectionModal();
-        toast.success(`Objection (${selectedOption.type}) recorded — status: pending.`);
+
+        try {
+          const evaluated = await httpCourtroomService.evaluateObjection(
+            activeBackendSessionId,
+            recorded.objectionId || recorded.id
+          );
+
+          const finalRuling = {
+            ...recorded,
+            ruling: evaluated.ruling,
+            reasoning: evaluated.reasoning || recorded.reasoning,
+          };
+          addRecordedObjection(finalRuling);
+          setRecentRuling(finalRuling);
+          setActiveSpeaker('part-judge');
+
+          addTranscriptEntry({
+            id: `judge-ruling-${evaluated.judge_turn_id}`,
+            speakerId: 'part-judge',
+            speakerName: 'Presiding Judge',
+            speakerRole: 'Presiding Judge',
+            text: evaluated.judge_spoken_text,
+            timestamp: new Date().toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }),
+            isKeyMoment: true,
+          });
+
+          setGrounds('');
+          closeObjectionModal();
+          toast.success(`Objection ${evaluated.ruling.toUpperCase()} by Presiding Judge.`);
+        } catch (evalErr: unknown) {
+          // Objection was persisted as pending, even if Judge evaluation failed
+          addRecordedObjection(recorded);
+          setRecentRuling(recorded);
+          setGrounds('');
+          closeObjectionModal();
+          const evalMsg =
+            evalErr instanceof Error
+              ? evalErr.message
+              : 'Judicial ruling timed out; objection saved as pending.';
+          toast.warning(`Objection recorded as pending, but ruling failed: ${evalMsg}`);
+        }
       } catch (err: unknown) {
         const rawMsg = err instanceof Error ? err.message : 'Failed to record objection.';
         let friendlyMsg = rawMsg;
@@ -139,9 +180,16 @@ export function ObjectionModal() {
         } else if (rawMsg.includes('HTTP 403') || rawMsg.includes('HTTP 404')) {
           friendlyMsg = 'Session not found or not authorized for your current token.';
         } else if (rawMsg.includes('HTTP 409')) {
-          friendlyMsg = 'This trial session is already completed and cannot accept objections.';
+          const lower = rawMsg.toLowerCase();
+          if (lower.includes('pending') || lower.includes('awaiting') || lower.includes('already')) {
+            friendlyMsg = 'An objection is already awaiting a judicial ruling in this session.';
+          } else {
+            friendlyMsg = 'This trial session is already completed and cannot accept objections.';
+          }
         } else if (rawMsg.includes('HTTP 422')) {
-          friendlyMsg = 'Invalid objection details or target turn.';
+          friendlyMsg = rawMsg.toLowerCase().includes('no turns exist')
+            ? 'Submit at least one courtroom turn to the record before raising an objection.'
+            : 'Invalid objection details or target turn.';
         }
         setSubmitError(friendlyMsg);
         toast.error(friendlyMsg);

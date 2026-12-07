@@ -57,6 +57,7 @@ export default function DashboardPage() {
     setActiveCaseFile,
     setActiveSession,
     setGuestSession,
+    setGuestMode,
     resetCourtroomSession,
   } = useAppStore();
 
@@ -71,6 +72,7 @@ export default function DashboardPage() {
   const [progressData, setProgressData] = useState<BackendUserProgress | null>(null);
   const [isLoadingProgress, setIsLoadingProgress] = useState<boolean>(true);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const [isLaunching, setIsLaunching] = useState<boolean>(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -117,15 +119,17 @@ export default function DashboardPage() {
   }).slice(0, 3);
 
   const handleLaunchSimulation = async (simId?: string) => {
-    if (isGuestMode) {
+    if (isGuestMode || !isAuthenticated) {
       if (isLaunchingGuest) return;
       setIsLaunchingGuest(true);
       try {
         if (!getAuthToken() || !guestSession?.id) {
           const { session } = await httpAuthService.loginAsGuest();
+          setGuestMode(true);
           setActiveSession(session);
           setGuestSession(session);
         } else {
+          setGuestMode(true);
           setActiveSession(guestSession);
         }
         setActiveCaseFile(null);
@@ -139,6 +143,7 @@ export default function DashboardPage() {
       }
       return;
     }
+
     const targetSim = mockSimulations.find((s) => s.id === simId) || mockSimulations[0];
     setActiveSimulation(targetSim);
     startCourtroomSession(targetSim.id);
@@ -147,11 +152,11 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      
+
       {/* ── Dashboard Sub-Header ── */}
       <div className="border-b border-border/40 bg-card/40 backdrop-blur-xs sticky top-16 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          
+
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
               <LayoutDashboard className="w-4 h-4" />
@@ -162,8 +167,8 @@ export default function DashboardPage() {
                   {currentUser?.role === 'administrator'
                     ? 'Administrator Management Portal'
                     : isGuestMode || !isAuthenticated
-                    ? 'Guest Practice Dashboard'
-                    : `${currentUser?.fullName}'s Dashboard`}
+                      ? 'Guest Practice Dashboard'
+                      : `${currentUser?.fullName}'s Dashboard`}
                 </h1>
                 {isGuestMode && (
                   <Badge variant="outline" className="text-[10px] text-primary border-primary/30 bg-primary/5">
@@ -234,7 +239,7 @@ export default function DashboardPage() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
-        
+
         {/* ══════════════════════════════════════════════════════════
             TAB: OVERVIEW (GUEST vs REGISTERED)
            ══════════════════════════════════════════════════════════ */}
@@ -243,7 +248,7 @@ export default function DashboardPage() {
             {/* ── GUEST DASHBOARD VIEW ── */}
             {isGuestMode || !isAuthenticated ? (
               <div className="space-y-8">
-                
+
                 {/* Guest Welcome Banner */}
                 <div className="p-6 sm:p-8 rounded-2xl border border-border/80 bg-gradient-to-r from-card via-card to-muted/20 space-y-4">
                   <div className="max-w-2xl space-y-2">
@@ -261,10 +266,20 @@ export default function DashboardPage() {
                   <div className="pt-2 flex flex-wrap items-center gap-3">
                     <Button
                       onClick={() => handleLaunchSimulation()}
+                      disabled={isLaunching || isLaunchingGuest}
                       className="text-xs font-semibold shadow-xs bg-primary text-primary-foreground hover:bg-primary/90 px-5 py-2.5 h-auto"
                     >
-                      <Play className="w-3.5 h-3.5 mr-2 fill-current" />
-                      Start Courtroom Simulation
+                      {isLaunching || isLaunchingGuest ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                          Starting Simulation...
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 mr-2 fill-current" />
+                          Start Courtroom Simulation
+                        </>
+                      )}
                     </Button>
                     <Button
                       variant="outline"
@@ -330,9 +345,14 @@ export default function DashboardPage() {
                           <Button
                             size="sm"
                             onClick={() => handleLaunchSimulation(sim.id)}
+                            disabled={isLaunching}
                             className="text-xs h-8 px-3"
                           >
-                            <Play className="w-3 h-3 mr-1.5 fill-current" />
+                            {isLaunching ? (
+                              <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />
+                            ) : (
+                              <Play className="w-3 h-3 mr-1.5 fill-current" />
+                            )}
                             Enter Courtroom
                           </Button>
                         </div>
@@ -408,7 +428,7 @@ export default function DashboardPage() {
             ) : (
               /* ── REGISTERED STUDENT DASHBOARD VIEW ── */
               <div className="space-y-8">
-                
+
                 {/* 1. Welcome & Level Progress Banner */}
                 <div className="p-6 sm:p-8 rounded-2xl border border-border/80 bg-gradient-to-r from-card via-card to-muted/20 space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -436,8 +456,8 @@ export default function DashboardPage() {
                           {progressData?.overall?.levels_passed != null
                             ? `${progressData.overall.levels_passed} of 5 levels passed`
                             : currentUser?.currentLevel != null
-                            ? `Level ${currentUser.currentLevel} of 5`
-                            : 'Not available yet'}
+                              ? `Level ${currentUser.currentLevel} of 5`
+                              : 'Not available yet'}
                         </p>
                       </div>
                     </div>
@@ -529,7 +549,7 @@ export default function DashboardPage() {
 
                 {/* 4. Continue Practicing & Recommended Simulations */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  
+
                   {/* Last Unfinished / Priority Simulation */}
                   <div className="lg:col-span-1 p-5 rounded-xl border border-primary/30 bg-primary/5 space-y-4 flex flex-col justify-between">
                     <div className="space-y-2">
@@ -602,7 +622,7 @@ export default function DashboardPage() {
 
                 {/* 5. Recent Sessions Table & Performance Preview */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  
+
                   {/* Recent Sessions List */}
                   <div className="lg:col-span-2 rounded-xl border border-border/70 bg-card p-5 space-y-4">
                     <div className="flex items-center justify-between">

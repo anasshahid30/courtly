@@ -58,7 +58,7 @@ export default function PerformancePage() {
     guestPerformance || mockPerformanceReports[0]
   );
 
-  const radarData = (selectedReport.skillScores || selectedReport.skills || []).map((s: any) => ({
+  const radarData = (selectedReport.skillScores || selectedReport.skills || []).map((s: { skillCategory?: string; name?: string; score: number; maxScore?: number }) => ({
     skill: s.skillCategory || s.name || 'Advocacy',
     score: s.score,
     maxScore: s.maxScore || 100,
@@ -411,7 +411,7 @@ export default function PerformancePage() {
             <h2 className="text-sm font-semibold text-foreground">Detailed 5-Competency Rubric Scoring</h2>
 
             <div className="space-y-4">
-              {(selectedReport.skillScores || selectedReport.skills || []).map((score: any, i: number) => (
+              {(selectedReport.skillScores || selectedReport.skills || []).map((score: { skillCategory?: string; name?: string; score: number; maxScore?: number; feedback?: string }, i: number) => (
                 <div key={i} className="p-5 rounded-xl border border-border/70 bg-card space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-foreground text-sm">{score.skillCategory || score.name}</span>

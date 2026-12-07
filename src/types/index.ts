@@ -361,6 +361,7 @@ export interface LegalDocument {
   id: string;
   title: string;
   sourceType: LegalDocumentType;
+  documentType?: string;
   jurisdiction: string;
   legalDomain: string;
   domainId?: string;
@@ -388,7 +389,7 @@ export interface LegalCitation {
   title: string;
   sourceName: string;
   jurisdiction: string;
-  year: number;
+  year?: number;
   citationString: string;
   relevanceScore: number;
   summaryText: string;

@@ -1,6 +1,16 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -76,6 +86,9 @@ class SessionScore(Base):
 
 class Turn(Base):
     __tablename__ = "turns"
+    __table_args__ = (
+        UniqueConstraint("session_id", "sequence_no", name="uq_session_turn_seq"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
@@ -91,6 +104,15 @@ class Turn(Base):
 
 class Objection(Base):
     __tablename__ = "objections"
+    __table_args__ = (
+        Index(
+            "uq_session_pending_objection",
+            "session_id",
+            unique=True,
+            sqlite_where=text("ruling = 'pending'"),
+            postgresql_where=text("ruling = 'pending'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)

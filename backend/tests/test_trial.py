@@ -565,3 +565,392 @@ def test_guest_objection_session_binding():
         headers={"Authorization": f"Bearer {token_a}"},
     )
     assert get_res.status_code == 403
+
+
+# ===========================================================================
+# Task 4C: Backend-Controlled Stage Management Tests
+# ===========================================================================
+
+
+def test_advance_on_completed_session_returns_409():
+    """Advancing stage on a COMPLETED trial session returns HTTP 409 Conflict."""
+    token, _ = register_and_login("completed_stage_advocate")
+    session_id = create_session(token)
+
+    # Complete the session
+    passing_criteria = [
+        {"criterion_code": c, "score": 88.0, "explanation": "Adequate"}
+        for c in REQUIRED_CRITERIA
+    ]
+    comp_res = client.post(
+        f"/api/v1/sessions/{session_id}/complete",
+        headers={"Authorization": f"Bearer {token}"},
+        json=passing_criteria,
+    )
+    assert comp_res.status_code == 200
+
+    # Advance must be rejected
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_id}/advance",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert adv_res.status_code == 409
+    assert "Cannot advance stage on a completed or inactive session" in adv_res.json()["detail"]
+
+
+def test_guest_can_advance_own_session_and_retrieve_persisted_stage():
+    """A guest session advances its stage in SQLite and GET /sessions/{id} returns the new current_stage."""
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest").json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    # Initial session retrieval: current_stage is 0
+    init_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert init_res.status_code == 200
+    assert init_res.json()["current_stage"] == 0
+
+    # Advance stage to 1
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_id}/advance",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert adv_res.status_code == 200
+    assert adv_res.json()["current_stage"] == 1
+    assert adv_res.json()["stage"] == 1
+
+    # Persisted check: retrieve session again and confirm current_stage == 1
+    after_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert after_res.status_code == 200
+    assert after_res.json()["current_stage"] == 1
+
+
+def test_guest_cannot_advance_unbound_session_of_same_guest_user():
+    """A guest JWT bound to session A is rejected (HTTP 403) when attempting to advance session B, even if session B was created by the same guest identity."""
+    from app.seed import seed
+
+    seed()
+    guest_a = client.post("/api/v1/auth/guest").json()
+    token_a = guest_a["access_token"]
+    session_a = guest_a["session_id"]
+
+    # Guest user creates a second session B
+    sess_b = client.post(
+        "/api/v1/sessions",
+        headers={"Authorization": f"Bearer {token_a}"},
+        json={"case_slug": "contract_breach_demo"},
+    ).json()
+    session_b = sess_b["id"]
+    assert session_b != session_a
+
+    # Advancing session B with token_a must be rejected with 403 Forbidden
+    adv_res = client.post(
+        f"/api/v1/sessions/{session_b}/advance",
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+    assert adv_res.status_code == 403
+    assert "Guest token is not authorized for this session" in adv_res.json()["detail"]
+
+
+def test_registered_learner_can_advance_and_read_persisted_stage():
+    """Registered learners can advance their session multiple stages and retrieve the persisted stage."""
+    token, _ = register_and_login("learner_stage_flow")
+    session_id = create_session(token)
+
+    # Advance stage 0 -> 1 -> 2
+    for s in (1, 2):
+        adv = client.post(
+            f"/api/v1/sessions/{session_id}/advance",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert adv.status_code == 200
+        assert adv.json()["current_stage"] == s
+
+    # Session retrieval reflects stage 2
+    get_res = client.get(
+        f"/api/v1/sessions/{session_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert get_res.status_code == 200
+    assert get_res.json()["current_stage"] == 2
+
+
+# ===========================================================================
+# Task 4D: Real Evidence and Objection Operations Tests
+# ===========================================================================
+
+
+def test_evidence_on_completed_session_returns_409():
+    """Presenting evidence on a completed session must return 409 Conflict."""
+    token, _ = register_and_login("completed_ev_advocate")
+    session_id = create_session(token)
+
+    passing_criteria = [
+        {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
+        for c in REQUIRED_CRITERIA
+    ]
+    comp = client.post(
+        f"/api/v1/sessions/{session_id}/complete",
+        headers={"Authorization": f"Bearer {token}"},
+        json=passing_criteria,
+    )
+    assert comp.status_code == 200
+
+    res = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert res.status_code == 409
+    assert "not in progress" in res.json()["detail"].lower()
+
+
+def test_evidence_empty_id_returns_422():
+    """Presenting evidence with empty or whitespace-only evidence_id returns 422."""
+    token, _ = register_and_login("empty_ev_advocate")
+    session_id = create_session(token)
+
+    res = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "   "},
+    )
+    assert res.status_code == 422
+
+
+def test_unauthorized_user_cannot_list_evidence():
+    """A user cannot list presented evidence from another user's session (returns 404)."""
+    token_owner, _ = register_and_login("ev_owner_user")
+    token_stranger, _ = register_and_login("ev_stranger_user")
+    session_id = create_session(token_owner)
+
+    # Owner presents doc-1
+    pres = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert pres.status_code == 201
+
+    # Stranger tries to read evidence
+    res = client.get(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token_stranger}"},
+    )
+    assert res.status_code == 404
+
+
+def test_objection_without_turn_id_resolves_to_latest_turn():
+    """When turn_id is omitted, objection automatically attaches to the latest turn in session."""
+    token, _ = register_and_login("auto_turn_obj_user")
+    session_id = create_session(token)
+
+    # Add turn 1
+    t1 = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "First dialogue utterance."},
+    ).json()
+
+    # Add turn 2
+    t2 = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Second dialogue utterance with improper question."},
+    ).json()
+
+    # Submit objection without specifying turn_id
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "objection_type": "leading",
+            "grounds": "Opposing counsel is leading the witness on a crucial issue.",
+        },
+    )
+    assert obj_res.status_code == 201
+    data = obj_res.json()
+    assert data["turn_id"] == t2["id"]
+    assert data["turn_id"] != t1["id"]
+    assert data["objection_type"] == "leading"
+    assert data["ruling"] == "pending"
+
+
+def test_objection_with_no_turns_in_session_returns_422():
+    """Submitting an objection when no turns exist in the session returns 422."""
+    token, _ = register_and_login("no_turn_obj_user")
+    session_id = create_session(token)
+
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "objection_type": "relevance",
+            "grounds": "Premature objection before any dialogue.",
+        },
+    )
+    assert obj_res.status_code == 422
+    assert "no turns exist" in obj_res.json()["detail"].lower()
+
+
+def test_unauthorized_user_cannot_list_objections():
+    """A user cannot list recorded objections from another user's session (returns 404)."""
+    token_owner, _ = register_and_login("obj_owner_user")
+    token_stranger, _ = register_and_login("obj_stranger_user")
+    session_id = create_session(token_owner)
+
+    # Owner adds turn and objection
+    t = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"text": "Dialogue turn for objection."},
+    ).json()
+
+    client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token_owner}"},
+        json={"turn_id": t["id"], "objection_type": "hearsay", "grounds": "Hearsay."},
+    )
+
+    # Stranger tries to read objections
+    res = client.get(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token_stranger}"},
+    )
+    assert res.status_code == 404
+
+
+def test_lack_of_foundation_objection_and_stage5_student_turn_guard():
+    """
+    Task 6J regression checks:
+    - lack_of_foundation is accepted as a valid objection type and ruled upon.
+    - Student turns are rejected in Stage 5 (Judicial Determination), where only the Judge speaks.
+    """
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest", json={"case_slug": "contract_breach_demo"}).json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    t_res = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Exhibit doc-2 establishes moisture damage at arrival."},
+    )
+    assert t_res.status_code == 201
+    turn_id = t_res.json()["id"]
+
+    obj_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "turn_id": turn_id,
+            "objection_type": "lack_of_foundation",
+            "grounds": "Exhibit has not been authenticated on the record.",
+        },
+    )
+    assert obj_res.status_code == 201
+    assert obj_res.json()["objection_type"] == "lack_of_foundation"
+
+    eval_res = client.post(
+        f"/api/v1/sessions/{session_id}/objections/{obj_res.json()['id']}/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert eval_res.status_code == 200
+    assert eval_res.json()["ruling"] == "sustained"
+    assert "sustained" in eval_res.json()["judge_spoken_text"].lower()
+
+    # Advance to Stage 5 (Judicial Determination)
+    for _ in range(5):
+        adv = client.post(
+            f"/api/v1/sessions/{session_id}/advance",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert adv.status_code == 200
+
+    # Student turn at Stage 5 must be rejected
+    s5_turn = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": "Attempting unauthorized advocacy during judicial determination."},
+    )
+    assert s5_turn.status_code == 409
+    assert "Stage 5" in s5_turn.json()["detail"]
+
+
+def test_mock_llm_distinct_participant_personas_and_witness_boundaries():
+    """
+    Verifies offline MockLLMClient produces distinct role-appropriate dialogue for
+    Opposing Counsel, Witness Elena Rostova, Witness Marcus Vance, and Judge Stage 5 judgment.
+    """
+    from app.seed import seed
+
+    seed()
+    guest = client.post("/api/v1/auth/guest", json={"case_slug": "contract_breach_demo"}).json()
+    token = guest["access_token"]
+    session_id = guest["session_id"]
+
+    # Stage 0 -> Opposing Counsel
+    oc_res = client.post(
+        f"/api/v1/sessions/{session_id}/opposing-counsel/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"user_prompt": "Claimant seeks damages."},
+    )
+    assert oc_res.status_code == 200
+    assert "Defendant disputes" in oc_res.json()["text"]
+
+    # Advance to Stage 2 -> Witness Elena Rostova (in-bounds and out-of-bounds)
+    for _ in range(2):
+        client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+
+    elena_ok = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-1", "user_prompt": "What did you observe on the container seals?"},
+    )
+    assert elena_ok.status_code == 200
+    assert "moisture ingress" in elena_ok.json()["text"]
+
+    elena_oob = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-1", "user_prompt": "Who handled fleet dispatch and weather routing?"},
+    )
+    assert elena_oob.status_code == 200
+    assert "I do not know" in elena_oob.json()["text"]
+    assert elena_oob.json()["knowledge_source"] == "outside_knowledge"
+
+    # Advance to Stage 3 -> Witness Marcus Vance
+    client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+    marcus_ok = client.post(
+        f"/api/v1/sessions/{session_id}/witness/respond",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"witness_id": "wit-2", "user_prompt": "Why was shipment SL-884 delayed?"},
+    )
+    assert marcus_ok.status_code == 200
+    assert "regional weather" in marcus_ok.json()["text"]
+
+    # Advance to Stage 5 -> Final Judicial Determination
+    for _ in range(2):
+        client.post(f"/api/v1/sessions/{session_id}/advance", headers={"Authorization": f"Bearer {token}"})
+    orch5 = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={},
+    )
+    assert orch5.status_code == 200
+    data5 = orch5.json()
+    assert data5["session_completed"] is True
+    assert "Nova Systems v. Solis Logistics" in data5["turns_generated"][0]["text"]
+
+
+

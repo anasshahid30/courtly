@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import uuid
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -74,7 +75,7 @@ def test_manage_py_make_admin_cli():
 
     # 1. Promote existing user via subprocess CLI
     res = subprocess.run(
-        [sys.executable, "app/manage.py", "make-admin", email],
+        [sys.executable, str(Path(__file__).resolve().parents[1] / "app" / "manage.py"), "make-admin", email],
         capture_output=True,
         text=True,
         check=False,
@@ -89,7 +90,7 @@ def test_manage_py_make_admin_cli():
     # 2. Try promoting non-existent user
     non_existent = f"ghost_{uuid.uuid4().hex[:8]}@courtly.dev"
     res_fail = subprocess.run(
-        [sys.executable, "app/manage.py", "make-admin", non_existent],
+        [sys.executable, str(Path(__file__).resolve().parents[1] / "app" / "manage.py"), "make-admin", non_existent],
         capture_output=True,
         text=True,
         check=False,

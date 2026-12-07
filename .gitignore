@@ -23,6 +23,8 @@
 # misc
 .DS_Store
 *.pem
+__pycache__/
+*.py[cod]
 
 # debug
 npm-debug.log*
@@ -32,6 +34,32 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+
+# Legal source PDFs and extracted/generated legal data
+/data/legal_sources/raw/**/*.pdf
+/data/legal_sources/processed/**
+/data/legal_sources/**/*.csv
+/data/legal_sources/**/*.json
+!/data/legal_sources/inventory.csv
+!/data/legal_sources/inventory_report.json
+!/data/legal_sources/ocr_review/review_checklist.csv
+
+# Existing local legal source collection
+/src/data/raw/**/*.pdf
+
+# Downloaded local embedding model weights and runtime cache
+/backend/.phase9-model-cache/**
+/backend/models/multilingual-e5-small/**
+/backend/.phase9a-test-scratch/**
+
+# Local databases and credentials
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pem
+*.key
 
 # vercel
 .vercel

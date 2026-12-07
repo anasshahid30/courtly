@@ -3,18 +3,51 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
+from app.core.context import CourtroomContext, CourtroomContextService
+from app.core.judge import (
+    JudgeObjectionRulingOut,
+    JudgeRespondIn,
+    JudgeResponseOut,
+    JudgeService,
+)
+from app.core.opposing_counsel import (
+    OpposingCounselRespondIn,
+    OpposingCounselResponseOut,
+    OpposingCounselService,
+)
+from app.core.orchestration import (
+    CourtroomOrchestratorService,
+    OrchestrationResultOut,
+    OrchestrationStepIn,
+)
 from app.core.trial import (
     RULING_PENDING,
     SPEAKER_LEARNER,
     VALID_OBJECTION_TYPES,
     advance_stage,
+    create_turn_atomically,
+)
+from app.core.trial import (
+    get_owned_session as _get_owned_session,
+)
+from app.core.witness import (
+    WitnessRespondIn,
+    WitnessResponseOut,
+    WitnessService,
 )
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import (
+    get_context_service,
+    get_current_user,
+    get_judge_service,
+    get_opposing_counsel_service,
+    get_orchestrator_service,
+    get_witness_service,
+)
 from app.models import Case, Objection, PresentedEvidence, Turn, User
-from app.models import Session as SessionModel
 
 router = APIRouter(prefix="/api/v1/sessions", tags=["trial"])
 
@@ -40,7 +73,7 @@ class TurnOut(BaseModel):
 
 
 class ObjectionCreateIn(BaseModel):
-    turn_id: int
+    turn_id: int | None = None
     objection_type: str
     grounds: str = Field(..., min_length=1, description="Grounds justifying the objection")
 
@@ -78,33 +111,6 @@ class PresentedEvidenceOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Ownership Helper
-# ---------------------------------------------------------------------------
-
-def _get_owned_session(session_id: int, current_user: User, db: DbSession) -> SessionModel:
-    """
-    Retrieves the session ensuring it belongs to the authenticated user and,
-    for guest JWTs, that the token's bound `session_id` matches.
-    Returns 404 if the session does not exist or belongs to another user,
-    or 403 if a guest token attempts to access a different session.
-    """
-    session = db.get(SessionModel, session_id)
-    if not session or session.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found",
-        )
-    claims = getattr(current_user, "_jwt_claims", {})
-    bound_session_id = claims.get("session_id")
-    if bound_session_id is not None and int(bound_session_id) != session.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Guest token is not authorized for this session.",
-        )
-    return session
-
-
-# ---------------------------------------------------------------------------
 # Trial Proceeding Routes
 # ---------------------------------------------------------------------------
 
@@ -127,6 +133,12 @@ def add_turn(
             detail="Cannot add turns to a session that is not in progress.",
         )
 
+    if session.current_stage >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Student submissions are not permitted during Stage 5 (Judicial Determination).",
+        )
+
     cleaned_text = data.text.strip()
     if not cleaned_text:
         raise HTTPException(
@@ -134,25 +146,13 @@ def add_turn(
             detail="Turn text cannot be empty or whitespace-only.",
         )
 
-    # Determine sequence number for the next turn
-    last_turn = (
-        db.query(Turn)
-        .filter(Turn.session_id == session.id)
-        .order_by(Turn.sequence_no.desc())
-        .first()
-    )
-    next_seq = (last_turn.sequence_no + 1) if last_turn else 1
-
-    turn = Turn(
+    turn = create_turn_atomically(
+        db=db,
         session_id=session.id,
-        sequence_no=next_seq,
         speaker_type=SPEAKER_LEARNER,
         stage_index=session.current_stage,
         text=cleaned_text,
     )
-    db.add(turn)
-    db.commit()
-    db.refresh(turn)
 
     # =========================================================================
     # AI INTEGRATION POINT (Phase 6 / Future):
@@ -196,7 +196,6 @@ def raise_objection(
     The objection ruling is created strictly as 'pending' with no automatic AI ruling.
     """
     session = _get_owned_session(id, current_user, db)
-
     if session.status != "IN_PROGRESS":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -211,12 +210,25 @@ def raise_objection(
         )
 
     # The objected turn must exist and belong to this session
-    turn = db.get(Turn, data.turn_id)
-    if not turn or turn.session_id != session.id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Turn id {data.turn_id} does not belong to session {session.id}.",
+    if data.turn_id is not None:
+        turn = db.get(Turn, data.turn_id)
+        if not turn or turn.session_id != session.id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Turn id {data.turn_id} does not belong to session {session.id}.",
+            )
+    else:
+        turn = (
+            db.query(Turn)
+            .filter(Turn.session_id == session.id)
+            .order_by(Turn.sequence_no.desc())
+            .first()
         )
+        if not turn:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Cannot raise objection: no turns exist in this session to object to.",
+            )
 
     # Validate objection type against recognized legal evidentiary categories
     norm_type = data.objection_type.lower().strip()
@@ -224,6 +236,21 @@ def raise_objection(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid objection_type '{data.objection_type}'. Valid options: {sorted(VALID_OBJECTION_TYPES)}",
+        )
+
+    # Session-level pending objection prevention: at most one unresolved pending objection per session
+    existing_pending = (
+        db.query(Objection)
+        .filter(
+            Objection.session_id == session.id,
+            Objection.ruling == RULING_PENDING,
+        )
+        .first()
+    )
+    if existing_pending:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An objection is already pending judicial evaluation in this session.",
         )
 
     objection = Objection(
@@ -234,9 +261,16 @@ def raise_objection(
         ruling=RULING_PENDING,
         reasoning=None,
     )
-    db.add(objection)
-    db.commit()
-    db.refresh(objection)
+    try:
+        db.add(objection)
+        db.commit()
+        db.refresh(objection)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An objection is already pending judicial evaluation in this session.",
+        )
 
     # =========================================================================
     # AI INTEGRATION POINT (Phase 6 / Future):
@@ -292,7 +326,15 @@ def present_evidence(
             detail="evidence_id cannot be empty.",
         )
 
-    case = db.query(Case).filter(Case.slug == session.case_slug).first()
+    case = (
+        db.query(Case)
+        .filter(
+            (Case.slug == session.case_slug)
+            | (Case.slug == session.case_slug.replace("-", "_"))
+            | (Case.slug == session.case_slug.replace("_", "-"))
+        )
+        .first()
+    )
     if not case:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -334,9 +376,16 @@ def present_evidence(
         evidence_id=evidence_id,
         title=matched_doc.get("title", evidence_id),
     )
-    db.add(record)
-    db.commit()
-    db.refresh(record)
+    try:
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Evidence '{evidence_id}' has already been presented in this session.",
+        )
     return record
 
 
@@ -366,9 +415,15 @@ def advance_session_stage(
 ):
     """
     Advances the trial session to the next stage (0 to 5). Cannot exceed 5.
-    Returns the new current_stage.
+    Returns the new current_stage. Rejects advancing completed sessions with 409 Conflict.
     """
     session = _get_owned_session(id, current_user, db)
+
+    if session.status != "IN_PROGRESS":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot advance stage on a completed or inactive session.",
+        )
 
     session.current_stage = advance_stage(session.current_stage)
     db.commit()
@@ -378,3 +433,129 @@ def advance_session_stage(
         "current_stage": session.current_stage,
         "stage": session.current_stage,
     }
+
+
+@router.get("/{id}/context", response_model=CourtroomContext)
+def get_courtroom_context(
+    id: int,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    context_service: CourtroomContextService = Depends(get_context_service),
+):
+    """
+    Returns the assembled CourtroomContext for the session,
+    incorporating case facts, session state, chronological transcript,
+    evidence status, and objections.
+    """
+    return context_service.build_context(id, current_user, db)
+
+
+@router.post("/{id}/judge/respond", response_model=JudgeResponseOut)
+async def judge_respond(
+    id: int,
+    data: JudgeRespondIn | None = None,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    judge_service: JudgeService = Depends(get_judge_service),
+):
+    """
+    Triggers an authoritative, stage-appropriate AI Judge response to the active
+    session proceedings, recent student submission, or clarification request.
+    """
+    user_prompt = data.user_prompt if data else None
+    return await judge_service.respond(
+        session_id=id,
+        current_user=current_user,
+        db=db,
+        user_prompt=user_prompt,
+    )
+
+
+@router.post("/{id}/objections/{objection_id}/evaluate", response_model=JudgeObjectionRulingOut)
+async def evaluate_objection(
+    id: int,
+    objection_id: int,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    judge_service: JudgeService = Depends(get_judge_service),
+):
+    """
+    Evaluates a pending formal objection using the AI Judge persona,
+    recording the judicial ruling ('sustained' or 'overruled') and reasoning,
+    and persisting the Judge's spoken bench ruling to the transcript.
+    """
+    return await judge_service.evaluate_objection(
+        session_id=id,
+        objection_id=objection_id,
+        current_user=current_user,
+        db=db,
+    )
+
+
+@router.post("/{id}/opposing-counsel/respond", response_model=OpposingCounselResponseOut)
+async def opposing_counsel_respond(
+    id: int,
+    data: OpposingCounselRespondIn | None = None,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    opposing_counsel_service: OpposingCounselService = Depends(get_opposing_counsel_service),
+):
+    """
+    Triggers an intelligent, stage-appropriate AI Opposing Counsel response challenging
+    the student's arguments and defending the client's commercial position.
+    """
+    user_prompt = data.user_prompt if data else None
+    return await opposing_counsel_service.respond(
+        session_id=id,
+        current_user=current_user,
+        db=db,
+        user_prompt=user_prompt,
+    )
+
+
+@router.post("/{id}/witness/respond", response_model=WitnessResponseOut)
+async def witness_respond(
+    id: int,
+    data: WitnessRespondIn | None = None,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    witness_service: WitnessService = Depends(get_witness_service),
+):
+    """
+    Examines an authorized case witness under oath in the witness box,
+    generating sworn testimony strictly bounded by the witness's personal knowledge.
+    """
+    witness_id = data.witness_id if data else None
+    user_prompt = data.user_prompt if data else None
+    return await witness_service.respond(
+        session_id=id,
+        current_user=current_user,
+        db=db,
+        witness_id=witness_id,
+        user_prompt=user_prompt,
+    )
+
+
+@router.post("/{id}/orchestrate", response_model=OrchestrationResultOut)
+async def orchestrate_step(
+    id: int,
+    data: OrchestrationStepIn | None = None,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+    orchestrator_service: CourtroomOrchestratorService = Depends(get_orchestrator_service),
+):
+    """
+    Coordinates AI Judge, Opposing Counsel, and Witness participants into
+    a cohesive, stage-aware, deterministic courtroom simulation.
+    """
+    return await orchestrator_service.orchestrate_step(
+        session_id=id,
+        current_user=current_user,
+        db=db,
+        payload=data,
+    )
+
+
+
+
+

@@ -56,8 +56,66 @@ def reset_failed_logins(email: str) -> None:
     _failed_attempts.pop(normalized, None)
 
 
+_guest_creation_attempts: dict[str, list[datetime]] = defaultdict(list)
+MAX_GUEST_CREATION_ATTEMPTS = 5
+GUEST_LOCKOUT_WINDOW = timedelta(minutes=15)
+
+
+def check_guest_rate_limit(ip: str) -> None:
+    """
+    Checks if an IP has created 5 or more guest sessions within 15 minutes.
+    If so, raises HTTP 429.
+    """
+    now = datetime.now(UTC)
+    cutoff = now - GUEST_LOCKOUT_WINDOW
+    valid_attempts = [ts for ts in _guest_creation_attempts[ip] if ts > cutoff]
+    _guest_creation_attempts[ip] = valid_attempts
+
+    if len(valid_attempts) >= MAX_GUEST_CREATION_ATTEMPTS:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many guest session creation attempts. Please try again in 15 minutes.",
+        )
+
+
+def record_guest_creation(ip: str) -> None:
+    """
+    Records a guest session creation timestamp for an IP address.
+    """
+    now = datetime.now(UTC)
+    cutoff = now - GUEST_LOCKOUT_WINDOW
+    valid_attempts = [ts for ts in _guest_creation_attempts[ip] if ts > cutoff]
+    valid_attempts.append(now)
+    _guest_creation_attempts[ip] = valid_attempts
+
+
+_rag_search_attempts: dict[int, list[datetime]] = defaultdict(list)
+MAX_RAG_SEARCH_PER_MINUTE = 60
+RAG_SEARCH_WINDOW = timedelta(minutes=1)
+
+
+def check_rag_rate_limit(user_id: int) -> None:
+    """
+    Applies a reasonable per-minute rate limit to RAG search requests.
+    Raises HTTP 429 if exceeded.
+    """
+    now = datetime.now(UTC)
+    cutoff = now - RAG_SEARCH_WINDOW
+    valid_attempts = [ts for ts in _rag_search_attempts[user_id] if ts > cutoff]
+    if len(valid_attempts) >= MAX_RAG_SEARCH_PER_MINUTE:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many legal research queries. Please wait a moment and try again.",
+        )
+    valid_attempts.append(now)
+    _rag_search_attempts[user_id] = valid_attempts
+
+
 def clear_all_rate_limits() -> None:
     """
     Clears all recorded rate limits. Useful for test cleanup.
     """
     _failed_attempts.clear()
+    _guest_creation_attempts.clear()
+    _rag_search_attempts.clear()
+

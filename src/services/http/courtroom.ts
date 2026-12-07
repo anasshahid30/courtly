@@ -1,8 +1,10 @@
 // ============================================================
 // COURTLY — HTTP Courtroom Service
+// Phase 7: orchestrate() and advanceStage() accept optional ApiFetchOptions
+// so callers can pass a custom timeoutMs for long-running LLM requests.
 // ============================================================
 
-import { apiFetch } from './client';
+import { apiFetch, type ApiFetchOptions } from './client';
 import {
   adaptSessionToSimulationSession,
   adaptTurnToTranscriptEntry,
@@ -13,7 +15,12 @@ import {
   type BackendObjectionResponse,
   type BackendSessionReportResponse,
 } from './adapters';
-import type { CourtroomService } from '../interfaces';
+import type {
+  BackendObjectionRulingResponse,
+  BackendOrchestrationResult,
+  CourtroomService,
+  OrchestrationStepPayload,
+} from '../interfaces';
 import type {
   JudicialRuling,
   PerformanceReport,
@@ -77,23 +84,35 @@ export class HttpCourtroomService implements CourtroomService {
     grounds: string,
     turnId?: number
   ): Promise<JudicialRuling> {
-    if (!turnId) {
-      throw new Error('A persisted courtroom turn ID is required to raise an objection.');
+    const body: Record<string, unknown> = {
+      objection_type: objectionType,
+      grounds,
+    };
+    if (turnId !== undefined && turnId !== null) {
+      body.turn_id = turnId;
     }
 
     const data = await apiFetch<BackendObjectionResponse>(
       `/api/v1/sessions/${sessionId}/objections`,
       {
         method: 'POST',
-        body: JSON.stringify({
-          turn_id: turnId,
-          objection_type: objectionType,
-          grounds,
-        }),
+        body: JSON.stringify(body),
       }
     );
 
     return adaptObjectionToJudicialRuling(data);
+  }
+
+  async evaluateObjection(
+    sessionId: string,
+    objectionId: number | string
+  ): Promise<BackendObjectionRulingResponse> {
+    return apiFetch<BackendObjectionRulingResponse>(
+      `/api/v1/sessions/${sessionId}/objections/${objectionId}/evaluate`,
+      {
+        method: 'POST',
+      }
+    );
   }
 
   async getObjections(sessionId: string): Promise<JudicialRuling[]> {
@@ -106,6 +125,18 @@ export class HttpCourtroomService implements CourtroomService {
   async advanceStage(sessionId: string): Promise<BackendStageAdvanceResponse> {
     return apiFetch<BackendStageAdvanceResponse>(`/api/v1/sessions/${sessionId}/advance`, {
       method: 'POST',
+    });
+  }
+
+  async orchestrate(
+    sessionId: string,
+    payload?: OrchestrationStepPayload,
+    fetchOptions?: ApiFetchOptions,
+  ): Promise<BackendOrchestrationResult> {
+    return apiFetch<BackendOrchestrationResult>(`/api/v1/sessions/${sessionId}/orchestrate`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+      ...fetchOptions,
     });
   }
 

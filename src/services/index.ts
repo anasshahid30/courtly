@@ -25,11 +25,13 @@ import {
   HttpCourtroomService,
   HttpPerformanceService,
   HttpCertificateService,
+  HttpResearchService,
   httpAuthService,
   httpSimulationService,
   httpCourtroomService,
   httpPerformanceService,
   httpCertificateService,
+  httpResearchService,
   apiFetch,
   setAuthToken,
   getAuthToken,
@@ -53,6 +55,13 @@ export {
   HttpCourtroomService,
   HttpPerformanceService,
   HttpCertificateService,
+  HttpResearchService,
+  httpAuthService,
+  httpSimulationService,
+  httpCourtroomService,
+  httpPerformanceService,
+  httpCertificateService,
+  httpResearchService,
   apiFetch,
   setAuthToken,
   getAuthToken,
@@ -65,5 +74,5 @@ export const simulationService = useMocks ? mockSimulationService : httpSimulati
 export const courtroomService = useMocks ? mockCourtroomService : httpCourtroomService;
 export const performanceService = useMocks ? mockPerformanceService : httpPerformanceService;
 export const certificateService = useMocks ? mockCertificateService : httpCertificateService;
-export const researchService = mockResearchService;
+export const researchService = useMocks ? mockResearchService : httpResearchService;
 export const notificationService = mockNotificationService;

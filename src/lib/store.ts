@@ -24,6 +24,7 @@ interface AppState {
   isTransferModalOpen: boolean;
   openTransferModal: () => void;
   closeTransferModal: () => void;
+  setGuestSession: (session: SimulationSession | null) => void;
 
   setCurrentUser: (user: StudentProfile) => void;
   setAuthenticated: (status: boolean) => void;
@@ -90,7 +91,6 @@ interface AppState {
   setActiveSimulation: (sim: Simulation | null) => void;
   setActiveCaseFile: (caseFile: CaseFile | null) => void;
   setActiveSession: (session: SimulationSession | null) => void;
-  setGuestSession: (session: SimulationSession | null) => void;
   setLiveTranscript: (entries: TranscriptEntry[]) => void;
   setSelectedRole: (role: string) => void;
   setSelectedDifficulty: (difficulty: string) => void;
@@ -98,7 +98,7 @@ interface AppState {
   setMicMuted: (isMuted: boolean) => void;
   setSpeechSynthesisEnabled: (enabled: boolean) => void;
   
-  startCourtroomSession: (simId?: string) => void;
+  startCourtroomSession: (simId?: string, sessionData?: SimulationSession | null) => void;
   pauseCourtroomSession: () => void;
   resumeCourtroomSession: () => void;
   advanceStage: () => void;
@@ -128,6 +128,7 @@ export const useAppStore = create<AppState>()(
       isTransferModalOpen: false,
       openTransferModal: () => set({ isTransferModalOpen: true }),
       closeTransferModal: () => set({ isTransferModalOpen: false }),
+      setGuestSession: (session) => set({ guestSession: session }),
 
       setCurrentUser: (user) => set({ currentUser: user, isAuthenticated: true, isGuestMode: false }),
       setAuthenticated: (status) => set({ isAuthenticated: status, isGuestMode: !status }),
@@ -240,7 +241,6 @@ export const useAppStore = create<AppState>()(
       },
       setActiveCaseFile: (caseFile) => set({ activeCaseFile: caseFile }),
       setActiveSession: (session) => set({ activeSession: session }),
-      setGuestSession: (session) => set({ guestSession: session }),
       setLiveTranscript: (entries) => set({ liveTranscript: entries }),
       setSelectedRole: (role) => set({ selectedRole: role }),
       setSelectedDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),
@@ -248,24 +248,26 @@ export const useAppStore = create<AppState>()(
       setMicMuted: (isMuted) => set({ isMicMuted: isMuted }),
       setSpeechSynthesisEnabled: (enabled) => set({ speechSynthesisEnabled: enabled }),
 
-      startCourtroomSession: (simId) => {
+      startCourtroomSession: (simId, sessionData) => {
         const sim = simId ? mockSimulations.find((s) => s.id === simId) || mockSimulations[0] : get().activeSimulation || mockSimulations[0];
         // For guest / real-data sessions the activeCaseFile is already set by the courtroom page
         // before this is called. Only fall back to mock for non-guest demo flows.
         const existingCaseFile = get().activeCaseFile;
         const caseFile = existingCaseFile || mockCaseFiles.find((c) => c.simulationId === sim.id) || mockCaseFiles[0];
+        const isReal = get().isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
         set({
           activeSimulation: sim,
           activeCaseFile: caseFile,
+          ...(sessionData ? { activeSession: sessionData } : {}),
           isCourtroomActive: true,
           isCourtroomPaused: false,
-          courtroomStage: 0,
-          sessionTimerSeconds: 0,
+          courtroomStage: isReal ? get().courtroomStage : 0,
+          sessionTimerSeconds: isReal ? get().sessionTimerSeconds : 0,
           activeSpeakerId: 'part-judge',
-          liveTranscript: [],
-          admittedEvidenceIds: [],
-          recordedObjections: [],
-          recentRuling: null,
+          liveTranscript: isReal ? get().liveTranscript : [],
+          admittedEvidenceIds: isReal ? get().admittedEvidenceIds : [],
+          recordedObjections: isReal ? get().recordedObjections : [],
+          recentRuling: isReal ? get().recentRuling : null,
         });
       },
 
@@ -286,8 +288,13 @@ export const useAppStore = create<AppState>()(
             ? state.admittedEvidenceIds
             : [...state.admittedEvidenceIds, evidenceId],
         })),
-      setAdmittedEvidenceIds: (ids) => set({ admittedEvidenceIds: ids }),
-      setRecordedObjections: (objections) => set({ recordedObjections: objections }),
+      setAdmittedEvidenceIds: (ids) => set({ admittedEvidenceIds: Array.from(new Set(ids)) }),
+      setRecordedObjections: (objections) =>
+        set({
+          recordedObjections: objections.filter(
+            (obj, idx, arr) => arr.findIndex((o) => o.id === obj.id) === idx
+          ),
+        }),
       addRecordedObjection: (objection) =>
         set((state) => ({
           recordedObjections: state.recordedObjections.some((o) => o.id === objection.id)

@@ -9,3 +9,4 @@ export * from './simulation';
 export * from './performance';
 export * from './courtroom';
 export * from './certificate';
+export * from './research';

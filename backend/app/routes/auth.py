@@ -5,13 +5,15 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy.orm import Session
 
 from app.core.rate_limit import (
+    check_guest_rate_limit,
     check_login_rate_limit,
     record_failed_login,
+    record_guest_creation,
     reset_failed_logins,
 )
 from app.core.roles import ROLE_GUEST
@@ -23,6 +25,7 @@ from app.models import Session as SessionModel
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 ph = PasswordHasher()
+
 
 
 class RegisterIn(BaseModel):
@@ -94,24 +97,68 @@ def read_me(current_user: User = Depends(get_current_user)):
     }
 
 
-@router.post("/guest", status_code=201)
-def create_guest_session(db: Session = Depends(get_db)):
+FOUNDATION_CASE_SLUG = "contract_breach_demo"
+
+
+class GuestAuthIn(BaseModel):
+    case_slug: str = FOUNDATION_CASE_SLUG
+
+
+class GuestUserOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: str
+
+
+class GuestAuthOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    session_id: int
+    case_slug: str
+    level_number: int
+    level: int
+    status: str
+    current_stage: int
+    user: GuestUserOut
+    guest_id: int
+    guest_user: GuestUserOut
+
+
+@router.post("/guest", response_model=GuestAuthOut, status_code=status.HTTP_201_CREATED)
+def create_guest_session(
+    request: Request,
+    data: GuestAuthIn | None = None,
+    db: Session = Depends(get_db),
+):
     """
     Creates an isolated guest user and Foundation-only (level 1) trial session
     for `contract_breach_demo`, returning a 2-hour JWT bound to that session.
     """
+    client_ip = request.client.host if request.client else "unknown"
+    check_guest_rate_limit(client_ip)
+
+    requested_slug = data.case_slug if (data and data.case_slug) else FOUNDATION_CASE_SLUG
+
+    if requested_slug != FOUNDATION_CASE_SLUG:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Guest access is strictly restricted to the Foundation case '{FOUNDATION_CASE_SLUG}'.",
+        )
+
     case = (
         db.query(Case)
-        .filter(Case.slug == "contract_breach_demo")
+        .filter(Case.slug == FOUNDATION_CASE_SLUG)
         .first()
     )
     if not case:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Foundation simulation case 'contract_breach_demo' is not available.",
         )
 
-    guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.courtly.local"
+    guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.courtly.internal"
     guest_user = User(
         email=guest_email,
         password_hash=ph.hash(secrets.token_urlsafe(32)),
@@ -119,29 +166,40 @@ def create_guest_session(db: Session = Depends(get_db)):
         role=ROLE_GUEST,
     )
     db.add(guest_user)
-    db.flush()
+    db.commit()
+    db.refresh(guest_user)
 
     guest_session = SessionModel(
         user_id=guest_user.id,
         case_slug=case.slug,
         level_number=case.level_number,
         status="IN_PROGRESS",
+        current_stage=0,
         created_at=datetime.now(UTC),
     )
     db.add(guest_session)
     db.commit()
-    db.refresh(guest_user)
     db.refresh(guest_session)
 
-    expires_in_seconds = 2 * 60 * 60
+    record_guest_creation(client_ip)
+
+    expires_in_seconds = 7200
     payload = {
         "sub": str(guest_user.id),
         "role": ROLE_GUEST,
         "is_guest": True,
         "session_id": guest_session.id,
+        "case_slug": guest_session.case_slug,
         "exp": datetime.now(UTC) + timedelta(seconds=expires_in_seconds),
     }
     token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+    user_info = {
+        "id": guest_user.id,
+        "email": guest_user.email,
+        "full_name": guest_user.full_name,
+        "role": guest_user.role,
+    }
 
     return {
         "access_token": token,
@@ -150,11 +208,10 @@ def create_guest_session(db: Session = Depends(get_db)):
         "session_id": guest_session.id,
         "case_slug": guest_session.case_slug,
         "level_number": guest_session.level_number,
-        "user": {
-            "id": guest_user.id,
-            "email": guest_user.email,
-            "full_name": guest_user.full_name,
-            "role": guest_user.role,
-        },
+        "level": guest_session.level_number,
+        "status": guest_session.status,
+        "current_stage": guest_session.current_stage,
+        "user": user_info,
+        "guest_id": guest_user.id,
+        "guest_user": user_info,
     }
-

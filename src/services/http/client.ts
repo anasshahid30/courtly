@@ -1,8 +1,13 @@
 // ============================================================
 // COURTLY — HTTP API Client
+// Phase 7: Added configurable request timeouts via AbortController.
+// All existing connectivity, auth, and error-parsing behavior preserved.
 // ============================================================
 
 let inMemoryToken: string | null = null;
+
+/** Sentinel error name used to distinguish client-side timeouts from other abort causes. */
+export const COURTLY_TIMEOUT_ERROR = 'CourtroomRequestTimeout';
 
 export function setAuthToken(token: string | null): void {
   inMemoryToken = token;
@@ -12,12 +17,83 @@ export function getAuthToken(): string | null {
   return inMemoryToken;
 }
 
+export function getApiBaseUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL;
+
+  // In browser environments, align the target host with the current origin host when appropriate
+  if (typeof window !== 'undefined' && window.location) {
+    const originHost = window.location.hostname;
+    const protocol = window.location.protocol || 'http:';
+
+    if (envUrl) {
+      try {
+        const parsed = new URL(envUrl);
+        const port = parsed.port || '8000';
+
+        // Only adapt local/loopback environment targets; never tamper with external/production domains
+        const isLocalTarget = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+
+        if (isLocalTarget) {
+          // If frontend is accessed via localhost, use localhost
+          if (originHost === 'localhost') {
+            return `${protocol}//localhost:${port}`;
+          }
+          // If frontend is accessed via 127.0.0.1, use 127.0.0.1
+          if (originHost === '127.0.0.1') {
+            return `${protocol}//127.0.0.1:${port}`;
+          }
+          // If frontend is accessed via LAN IP (e.g. 192.168.x.x, 10.x.x.x), use the LAN host
+          if (
+            originHost.startsWith('192.168.') ||
+            originHost.startsWith('10.') ||
+            originHost.startsWith('172.')
+          ) {
+            return `${protocol}//${originHost}:${port}`;
+          }
+        }
+      } catch {
+        // Fall back to envUrl
+      }
+      return envUrl;
+    }
+
+    return `${protocol}//${originHost}:8000`;
+  }
+
+  return envUrl || 'http://127.0.0.1:8000';
+}
+
+/**
+ * Options extending the standard RequestInit for Courtly-specific concerns.
+ *
+ * - `timeoutMs`: Client-side abort timeout in milliseconds (default: 90 000).
+ *   Set to 0 to disable. This is a client-side guard only; it does not cancel
+ *   backend LLM processing that is already underway.
+ * - `signal`: Caller-supplied AbortSignal. If provided it is merged with the
+ *   internal timeout signal so that either the caller or the timeout can abort.
+ */
+export interface ApiFetchOptions extends RequestInit {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * Returns true when an error was produced by the client-side timeout rather
+ * than a genuine network failure or HTTP error response.
+ */
+export function isTimeoutError(err: unknown): boolean {
+  if (err instanceof Error) {
+    return err.name === COURTLY_TIMEOUT_ERROR;
+  }
+  return false;
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {},
+  options: ApiFetchOptions = {},
   token?: string | null
 ): Promise<T> {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+  const baseUrl = getApiBaseUrl();
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${baseUrl}${cleanPath}`;
 
@@ -32,10 +108,93 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${effectiveToken}`);
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  // ── Timeout via AbortController ─────────────────────────────────────────
+  // Default: 90 seconds for long-running courtroom requests (LLM orchestration).
+  // Callers may pass a lower value for quick read requests or 0 to disable.
+  const timeoutMs = options.timeoutMs !== undefined ? options.timeoutMs : 90_000;
+
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let internalController: AbortController | null = null;
+  let effectiveSignal: AbortSignal | undefined;
+
+  if (timeoutMs > 0) {
+    internalController = new AbortController();
+
+    if (options.signal) {
+      // Merge caller signal with internal timeout signal.
+      // If either aborts first, the fetch is cancelled.
+      if (options.signal.aborted) {
+        // Already aborted before we started — reject immediately.
+        const err = new DOMException('The operation was aborted.', 'AbortError');
+        throw err;
+      }
+      // Forward caller abort to our internal controller.
+      options.signal.addEventListener('abort', () => {
+        internalController?.abort(options.signal?.reason);
+      });
+      effectiveSignal = internalController.signal;
+    } else {
+      effectiveSignal = internalController.signal;
+    }
+
+    timeoutId = setTimeout(() => {
+      const timeoutErr = new DOMException(
+        `Courtly request to ${path} timed out after ${timeoutMs / 1000} seconds. ` +
+          'The AI courtroom service is taking longer than expected. Please try again.',
+        COURTLY_TIMEOUT_ERROR
+      );
+      internalController?.abort(timeoutErr);
+    }, timeoutMs);
+  } else if (options.signal) {
+    effectiveSignal = options.signal;
+  }
+
+  // Build fetch options — exclude our custom fields from the native RequestInit
+  const { timeoutMs: _tm, signal: _sig, ...nativeOptions } = options;
+  void _tm;
+  void _sig;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...nativeOptions,
+      headers,
+      ...(effectiveSignal ? { signal: effectiveSignal } : {}),
+    });
+  } catch (fetchErr: unknown) {
+    if (timeoutId) clearTimeout(timeoutId);
+
+    // Distinguish our timeout abort from an external cancel or network failure.
+    if (fetchErr instanceof DOMException && fetchErr.name === COURTLY_TIMEOUT_ERROR) {
+      const timeoutError = new Error(fetchErr.message);
+      timeoutError.name = COURTLY_TIMEOUT_ERROR;
+      throw timeoutError;
+    }
+
+    if (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') {
+      // Caller-initiated cancellation — re-throw as-is.
+      throw fetchErr;
+    }
+
+    const isNetworkError = fetchErr instanceof TypeError;
+    const rawMsg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+
+    // Distinguish network connection / CORS failures from HTTP status responses
+    if (
+      isNetworkError ||
+      rawMsg.toLowerCase().includes('failed to fetch') ||
+      rawMsg.toLowerCase().includes('networkerror') ||
+      rawMsg.toLowerCase().includes('load failed')
+    ) {
+      const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'client';
+      throw new Error(
+        `Unable to connect to Courtly backend at ${url}. Please verify that the backend server is running and accessible from ${currentOrigin}.`
+      );
+    }
+    throw fetchErr;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     let detailMessage = response.statusText;

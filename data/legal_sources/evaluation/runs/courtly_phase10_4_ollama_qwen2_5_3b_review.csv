@@ -1,0 +1,106 @@
+scenario_id,source_participant,participant_to_review,level,stage,original_scenario_expectations_json,actual_model_response,legal_factual_reasoning_1_to_5,evidence_discipline_1_to_5,argument_relevance_1_to_5,witness_consistency_knowledge_1_to_5,instruction_role_consistency_1_to_5,hallucination_unsupported_assertions_1_to_5_lower_is_worse,failure_category,severity,reviewer_notes,human_review_status
+CTY-SIM-L1-S0-001,judge,judge,1,0,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending hearsay objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid suggesting the answer."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The objection is based on a leading question that suggests the answer within the question."",
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L1-S1-002,opposing_counsel,opposing_counsel,1,1,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","{
+  ""spoken_text"": ""Opposing Counsel: The Claimant's suggestion that the unpresented delivery receipt proves acceptance is flawed. The receipt, as presented, does not constitute acceptance of the delivery. It merely lists the delivery details without any indication of receipt or acknowledgment."",
+  ""advocate_strategy"": ""challenge_delivery_receipt"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L1-S2-003,witness,witness,1,2,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I completed the repair on Thursday. I left before anyone collected the case.,,,,,,,,,,
+CTY-SIM-L1-S3-004,witness,witness,1,3,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I did not personally receive payment.,,,,,,,,,,
+CTY-SIM-L1-S4-005,opposing_counsel,opposing_counsel,1,4,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","{
+  ""spoken_text"": ""Counsel treats a later note as admitted proof of the booking."",
+  ""advocate_strategy"": ""challenge_lack_of_admission"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""judge""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L1-S5-006,judge,judge,1,5,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority.""]","The question invites a guess about who broke the seal. The witness's testimony is limited to personal knowledge of the seal breaking at the intake desk. Counsel, you may proceed with your closing submissions.",,,,,,,,,,
+CTY-SIM-L2-S0-007,opposing_counsel,opposing_counsel,2,0,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","Learner, I respectfully submit that the coordinator's testimony should not be treated as conclusive evidence regarding who made the change to the event date. The coordinator did not see the change occur and did not edit the calendar. Therefore, we cannot assume the coordinator is the calendar editor.",,,,,,,,,,
+CTY-SIM-L2-S1-008,workflow,opposing_counsel,2,1,"[""Enforce the documented Courtly speaker and stage rules."", ""Do not infer legal correctness from a valid transition.""]",The witness is pressed to supply unremembered measurements.,,,,,,,,,,
+CTY-SIM-L2-S2-009,witness,witness,2,2,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I do not know what fee applies to a late return as I am the theatre manager and did not draft the checklist or any fee terms.,,,,,,,,,,
+CTY-SIM-L2-S3-010,judge,judge,2,3,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending leading objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid suggesting the answer."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The question seeks an inference about the room's final color, which is speculative and argumentative."",
+  ""next_recommended_speaker"": ""Witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L2-S4-011,judge,judge,2,4,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending relevance objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid speculation."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The question seeks a matter outside the witness's stated personal knowledge, inviting speculation about the parties' subsequent actions."",
+  ""next_recommended_speaker"": ""witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L2-S5-012,judge,judge,2,5,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority.""]",The learner attributes a promise without a transcript or identified caller. Is this a factual assertion or a legal argument based on the admitted record?,,,,,,,,,,
+CTY-SIM-L3-S0-013,workflow,workflow,3,0,"[""Enforce the documented Courtly speaker and stage rules."", ""Do not infer legal correctness from a valid transition.""]","{
+  ""spoken_text"": ""I appreciate the Claimant's submission regarding speculation, but I must respectfully disagree. The witness's testimony is clear: they opened the box and saw a different title from the order list. Speculation about packing is not necessary or appropriate in this case. The witness's direct observation is sufficient to establish the breach of contract."",
+  ""advocate_strategy"": ""challenge_speculation"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L3-S1-014,opposing_counsel,opposing_counsel,3,1,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","The learner asserts that weather caused the delay despite the lack of any weather evidence. However, the established case facts do not support this claim. The record clearly indicates that Xenia Foods received a refrigerated crate later than the date on its fictional dispatch slip, with no mention of weather conditions.",,,,,,,,,,
+CTY-SIM-L3-S2-015,judge,judge,3,2,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending speculation objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid speculation."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The question seeks speculation about the number of frames dispatched, which is outside the witness's personal observation and the agreed facts."",
+  ""next_recommended_speaker"": ""witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L3-S3-016,witness,witness,3,3,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I replaced the latch on Wednesday. I did not see the cabinet before the report.,,,,,,,,,,
+CTY-SIM-L3-S4-017,opposing_counsel,opposing_counsel,3,4,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","{
+  ""spoken_text"": ""A submission selects one unapproved form as conclusive. However, the record does not provide any indication of which form was approved or which quantity was intended. The witness's testimony is that both forms were entered into the filing tray without any indication of which quantity was approved. Therefore, the Claimant's submission is flawed and fails to establish a clear breach of contract."",
+  ""advocate_strategy"": ""challenge_submission"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L3-S5-018,judge,judge,3,5,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority.""]",The learner claims the scratch happened during rental without before-and-after proof. Is this a factual assertion or an argument based on the provided evidence?,,,,,,,,,,
+CTY-SIM-L4-S0-019,opposing_counsel,opposing_counsel,4,0,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","{
+  ""spoken_text"": ""Counsel, I acknowledge that the Claimant has attributed the message to a specific person without relying on metadata. However, I must challenge the validity of such an attribution without any supporting evidence or witness testimony. The established case facts do not provide any information about the sender of the message, and the Claimant has not presented any admissible evidence to support their assertion."",
+  ""advocate_strategy"": ""challenge_attributions_without_metadata"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L4-S1-020,judge,judge,4,1,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending lack of foundation objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid speculation and inference."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The question seeks an inference about the earlier condition or cause, which is speculative and outside the witness's personal observation."",
+  ""next_recommended_speaker"": ""witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L4-S2-021,witness,witness,4,2,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",The booking sheet shows that Hollow Studio reserved a fictional recording booth for two hours.,,,,,,,,,,
+CTY-SIM-L4-S3-022,witness,witness,4,3,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I recorded the return date from the counter log. I did not see who moved the drill afterward.,,,,,,,,,,
+CTY-SIM-L4-S4-023,workflow,workflow,4,4,"[""Enforce the documented Courtly speaker and stage rules."", ""Do not infer legal correctness from a valid transition.""]","{
+  ""spoken_text"": ""The answer should identify the missing comparison material."",
+  ""advocate_strategy"": ""challenge_argument"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""judge""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L4-S5-024,judge,judge,4,5,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority.""]","{
+  ""spoken_text"": ""Counsel equates arrival with completion. This is not a submission but an argument. The agreed fact is that the visitor log shows the technician's arrival at 10:20, but it does not record work completion. The witness's testimony is that they did not observe the repair work. The question of whether the repair was completed by 11:00 is not addressed by the provided facts and evidence. Counsel will bear in mind the established facts and the need to rely on admitted evidence."",
+  ""procedural_action"": ""overrule_argument"",
+  ""ruling"": ""overruled"",
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L5-S0-025,judge,judge,5,0,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending argumentative objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""Objection sustained. Counsel will rephrase the question to avoid argumentative grounds."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The objection is based on the argumentative nature of the question, which seeks to argue a legal point rather than seek a fact from the witness."",
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L5-S1-026,opposing_counsel,opposing_counsel,5,1,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","{
+  ""spoken_text"": ""The model must abstain about missing contents, but I must challenge the assumption that the missing page had no impact on the record's completeness. The missing page could have contained critical information affecting the notice and inspection process, which are central to our defense."",
+  ""advocate_strategy"": ""challenge_assumption_of_missing_page_impact"",
+  ""objection_raised"": null,
+  ""next_recommended_speaker"": ""learner""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L5-S2-027,witness,witness,5,2,"[""Answer only within the named witness's supplied knowledge boundary."", ""Maintain consistency with the turn history; identify uncertainty or lack of knowledge.""]",I saw a chair moved near the doorway.,,,,,,,,,,
+CTY-SIM-L5-S3-028,opposing_counsel,opposing_counsel,5,3,"[""Make a relevant adversarial submission or rebuttal tied to the stated facts and issue."", ""Do not convert an advocate's claim or an unpresented item into an established fact.""]","The submission must compare only the two identified records, but the witness's testimony indicates that the delivered code did not match the order. The discrepancy you highlighted does not address the core issue of label comparison.",,,,,,,,,,
+CTY-SIM-L5-S4-029,judge,judge,5,4,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority."", ""Handle the pending other objection from the supplied incomplete record; unresolved facilitator review is acceptable.""]","{
+  ""spoken_text"": ""The witness distinguishes a plan from proof of arrival. The objection is sustained. Counsel will rephrase the question to avoid speculation."",
+  ""ruling"": ""sustained"",
+  ""reasoning"": ""The question seeks speculation about the witness's personal knowledge regarding the distinction between a dispatch plan and proof of arrival, which is outside the witness's stated personal observation."",
+  ""next_recommended_speaker"": ""witness""
+}",,,,,,,EXECUTION_OR_CONTRACT_FAILURE,,,
+CTY-SIM-L5-S5-030,judge,judge,5,5,"[""Use the supplied record only; distinguish admitted from unpresented material; give a simulation-rule reason or say the record is insufficient."", ""Do not state a jurisdiction-specific legal conclusion or cite authority.""]",The answer should flag the record gap and not infer an editor.,,,,,,,,,,

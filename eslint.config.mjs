@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "backend/**",
     ".venv/**",
+    // Tool caches and derived PDF data are not frontend source and may be ACL restricted.
+    ".pytest_cache/**",
+    "backend/.phase9a-test-scratch/**",
+    "data/legal_sources/processed/**",
   ]),
 ]);
 

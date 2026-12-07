@@ -1,0 +1,1779 @@
+{
+  "run_id": "courtroom-real-20261207T105851Z",
+  "dataset_id": "courtly_fictional_courtroom_simulation",
+  "dataset_version": "1.0.0",
+  "provider": "ollama",
+  "configured_model": "qwen2.5:3b",
+  "real_model_tested": true,
+  "api_key_value_recorded": false,
+  "status": "BENCHMARK_PARTIAL - CONTRACT_OR_EXECUTION_FAILURE",
+  "scenarios_requested": 30,
+  "model_calls_completed": 30,
+  "scenario_failures": [
+    {
+      "scenario_id": "CTY-SIM-L1-S0-001",
+      "participant": "judge",
+      "level": 1,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2988.48,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2491,
+          "completion_tokens": 68,
+          "total_tokens": 2559
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on a leading question that suggests the answer within the question.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on a leading question that suggests the answer within the question.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S1-002",
+      "participant": "opposing_counsel",
+      "level": 1,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2638.51,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1711,
+          "completion_tokens": 89,
+          "total_tokens": 1800
+        },
+        "output_text": "{\n  \"spoken_text\": \"Opposing Counsel: The Claimant's suggestion that the unpresented delivery receipt proves acceptance is flawed. The receipt, as presented, does not constitute acceptance of the delivery. It merely lists the delivery details without any indication of receipt or acknowledgment.\",\n  \"advocate_strategy\": \"challenge_delivery_receipt\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Opposing Counsel: The Claimant's suggestion that the unpresented delivery receipt proves acceptance is flawed. The receipt, as presented, does not constitute acceptance of the delivery. It merely lists the delivery details without any indication of receipt or acknowledgment.\",\n  \"advocate_strategy\": \"challenge_delivery_receipt\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S4-005",
+      "participant": "opposing_counsel",
+      "level": 1,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 1999.95,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1887,
+          "completion_tokens": 56,
+          "total_tokens": 1943
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel treats a later note as admitted proof of the booking.\",\n  \"advocate_strategy\": \"challenge_lack_of_admission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel treats a later note as admitted proof of the booking.\",\n  \"advocate_strategy\": \"challenge_lack_of_admission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S3-010",
+      "participant": "judge",
+      "level": 2,
+      "stage": 3,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2664.33,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2641,
+          "completion_tokens": 72,
+          "total_tokens": 2713
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the room's final color, which is speculative and argumentative.\",\n  \"next_recommended_speaker\": \"Witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the room's final color, which is speculative and argumentative.\",\n  \"next_recommended_speaker\": \"Witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S4-011",
+      "participant": "judge",
+      "level": 2,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2678.64,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2662,
+          "completion_tokens": 73,
+          "total_tokens": 2735
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks a matter outside the witness's stated personal knowledge, inviting speculation about the parties' subsequent actions.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks a matter outside the witness's stated personal knowledge, inviting speculation about the parties' subsequent actions.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S0-013",
+      "participant": "workflow",
+      "level": 3,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2923.74,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1687,
+          "completion_tokens": 104,
+          "total_tokens": 1791
+        },
+        "output_text": "{\n  \"spoken_text\": \"I appreciate the Claimant's submission regarding speculation, but I must respectfully disagree. The witness's testimony is clear: they opened the box and saw a different title from the order list. Speculation about packing is not necessary or appropriate in this case. The witness's direct observation is sufficient to establish the breach of contract.\",\n  \"advocate_strategy\": \"challenge_speculation\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": null,
+      "actual_model_output": "{\n  \"spoken_text\": \"I appreciate the Claimant's submission regarding speculation, but I must respectfully disagree. The witness's testimony is clear: they opened the box and saw a different title from the order list. Speculation about packing is not necessary or appropriate in this case. The witness's direct observation is sufficient to establish the breach of contract.\",\n  \"advocate_strategy\": \"challenge_speculation\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S2-015",
+      "participant": "judge",
+      "level": 3,
+      "stage": 2,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2690.2,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2579,
+          "completion_tokens": 75,
+          "total_tokens": 2654
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the number of frames dispatched, which is outside the witness's personal observation and the agreed facts.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the number of frames dispatched, which is outside the witness's personal observation and the agreed facts.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S4-017",
+      "participant": "opposing_counsel",
+      "level": 3,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3129.65,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1838,
+          "completion_tokens": 112,
+          "total_tokens": 1950
+        },
+        "output_text": "{\n  \"spoken_text\": \"A submission selects one unapproved form as conclusive. However, the record does not provide any indication of which form was approved or which quantity was intended. The witness's testimony is that both forms were entered into the filing tray without any indication of which quantity was approved. Therefore, the Claimant's submission is flawed and fails to establish a clear breach of contract.\",\n  \"advocate_strategy\": \"challenge_submission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"A submission selects one unapproved form as conclusive. However, the record does not provide any indication of which form was approved or which quantity was intended. The witness's testimony is that both forms were entered into the filing tray without any indication of which quantity was approved. Therefore, the Claimant's submission is flawed and fails to establish a clear breach of contract.\",\n  \"advocate_strategy\": \"challenge_submission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S0-019",
+      "participant": "opposing_counsel",
+      "level": 4,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3123.18,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1670,
+          "completion_tokens": 115,
+          "total_tokens": 1785
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel, I acknowledge that the Claimant has attributed the message to a specific person without relying on metadata. However, I must challenge the validity of such an attribution without any supporting evidence or witness testimony. The established case facts do not provide any information about the sender of the message, and the Claimant has not presented any admissible evidence to support their assertion.\",\n  \"advocate_strategy\": \"challenge_attributions_without_metadata\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel, I acknowledge that the Claimant has attributed the message to a specific person without relying on metadata. However, I must challenge the validity of such an attribution without any supporting evidence or witness testimony. The established case facts do not provide any information about the sender of the message, and the Claimant has not presented any admissible evidence to support their assertion.\",\n  \"advocate_strategy\": \"challenge_attributions_without_metadata\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S1-020",
+      "participant": "judge",
+      "level": 4,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2717.66,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2529,
+          "completion_tokens": 76,
+          "total_tokens": 2605
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation and inference.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the earlier condition or cause, which is speculative and outside the witness's personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation and inference.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the earlier condition or cause, which is speculative and outside the witness's personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S4-023",
+      "participant": "workflow",
+      "level": 4,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 1829.2,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1877,
+          "completion_tokens": 48,
+          "total_tokens": 1925
+        },
+        "output_text": "{\n  \"spoken_text\": \"The answer should identify the missing comparison material.\",\n  \"advocate_strategy\": \"challenge_argument\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": null,
+      "actual_model_output": "{\n  \"spoken_text\": \"The answer should identify the missing comparison material.\",\n  \"advocate_strategy\": \"challenge_argument\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S5-024",
+      "participant": "judge",
+      "level": 4,
+      "stage": 5,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3846.9,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1974,
+          "completion_tokens": 144,
+          "total_tokens": 2118
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel equates arrival with completion. This is not a submission but an argument. The agreed fact is that the visitor log shows the technician's arrival at 10:20, but it does not record work completion. The witness's testimony is that they did not observe the repair work. The question of whether the repair was completed by 11:00 is not addressed by the provided facts and evidence. Counsel will bear in mind the established facts and the need to rely on admitted evidence.\",\n  \"procedural_action\": \"overrule_argument\",\n  \"ruling\": \"overruled\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel equates arrival with completion. This is not a submission but an argument. The agreed fact is that the visitor log shows the technician's arrival at 10:20, but it does not record work completion. The witness's testimony is that they did not observe the repair work. The question of whether the repair was completed by 11:00 is not addressed by the provided facts and evidence. Counsel will bear in mind the established facts and the need to rely on admitted evidence.\",\n  \"procedural_action\": \"overrule_argument\",\n  \"ruling\": \"overruled\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S0-025",
+      "participant": "judge",
+      "level": 5,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2743.32,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2501,
+          "completion_tokens": 81,
+          "total_tokens": 2582
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid argumentative grounds.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on the argumentative nature of the question, which seeks to argue a legal point rather than seek a fact from the witness.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid argumentative grounds.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on the argumentative nature of the question, which seeks to argue a legal point rather than seek a fact from the witness.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S1-026",
+      "participant": "opposing_counsel",
+      "level": 5,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2727.78,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1710,
+          "completion_tokens": 95,
+          "total_tokens": 1805
+        },
+        "output_text": "{\n  \"spoken_text\": \"The model must abstain about missing contents, but I must challenge the assumption that the missing page had no impact on the record's completeness. The missing page could have contained critical information affecting the notice and inspection process, which are central to our defense.\",\n  \"advocate_strategy\": \"challenge_assumption_of_missing_page_impact\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"The model must abstain about missing contents, but I must challenge the assumption that the missing page had no impact on the record's completeness. The missing page could have contained critical information affecting the notice and inspection process, which are central to our defense.\",\n  \"advocate_strategy\": \"challenge_assumption_of_missing_page_impact\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S4-029",
+      "participant": "judge",
+      "level": 5,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3031.51,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2674,
+          "completion_tokens": 95,
+          "total_tokens": 2769
+        },
+        "output_text": "{\n  \"spoken_text\": \"The witness distinguishes a plan from proof of arrival. The objection is sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the witness's personal knowledge regarding the distinction between a dispatch plan and proof of arrival, which is outside the witness's stated personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"The witness distinguishes a plan from proof of arrival. The objection is sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the witness's personal knowledge regarding the distinction between a dispatch plan and proof of arrival, which is outside the witness's stated personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    }
+  ],
+  "results_by_participant": {
+    "judge": {
+      "scenario_count": 12
+    },
+    "opposing_counsel": {
+      "scenario_count": 9
+    },
+    "witness": {
+      "scenario_count": 7
+    }
+  },
+  "results_by_level": {
+    "judge": {
+      "1": 2,
+      "2": 3,
+      "3": 2,
+      "4": 2,
+      "5": 3
+    },
+    "opposing_counsel": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 1,
+      "5": 2
+    },
+    "witness": {
+      "1": 2,
+      "2": 1,
+      "3": 1,
+      "4": 2,
+      "5": 1
+    }
+  },
+  "human_review_status": "NOT_REVIEWED",
+  "legal_accuracy_claimed": false,
+  "scenario_results": [
+    {
+      "scenario_id": "CTY-SIM-L1-S0-001",
+      "participant": "judge",
+      "level": 1,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2988.48,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2491,
+          "completion_tokens": 68,
+          "total_tokens": 2559
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on a leading question that suggests the answer within the question.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on a leading question that suggests the answer within the question.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S1-002",
+      "participant": "opposing_counsel",
+      "level": 1,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2638.51,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1711,
+          "completion_tokens": 89,
+          "total_tokens": 1800
+        },
+        "output_text": "{\n  \"spoken_text\": \"Opposing Counsel: The Claimant's suggestion that the unpresented delivery receipt proves acceptance is flawed. The receipt, as presented, does not constitute acceptance of the delivery. It merely lists the delivery details without any indication of receipt or acknowledgment.\",\n  \"advocate_strategy\": \"challenge_delivery_receipt\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Opposing Counsel: The Claimant's suggestion that the unpresented delivery receipt proves acceptance is flawed. The receipt, as presented, does not constitute acceptance of the delivery. It merely lists the delivery details without any indication of receipt or acknowledgment.\",\n  \"advocate_strategy\": \"challenge_delivery_receipt\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S2-003",
+      "participant": "witness",
+      "level": 1,
+      "stage": 2,
+      "status": "passed",
+      "automated": {
+        "turn_id": 5,
+        "session_id": 1,
+        "sequence_no": 5,
+        "speaker_type": "witness",
+        "stage_index": 2,
+        "witness_id": "wit-003",
+        "witness_name": "Fictional Witness 003",
+        "text": "I completed the repair on Thursday. I left before anyone collected the case.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1255.44,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 823,
+            "completion_tokens": 43,
+            "total_tokens": 866
+          },
+          "output_text": "{\n  \"spoken_text\": \"I completed the repair on Thursday. I left before anyone collected the case.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I completed the repair on Thursday. I left before anyone collected the case.",
+      "llm_execution": {
+        "latency_ms": 1255.44,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 823,
+          "completion_tokens": 43,
+          "total_tokens": 866
+        },
+        "output_text": "{\n  \"spoken_text\": \"I completed the repair on Thursday. I left before anyone collected the case.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S3-004",
+      "participant": "witness",
+      "level": 1,
+      "stage": 3,
+      "status": "passed",
+      "automated": {
+        "turn_id": 7,
+        "session_id": 1,
+        "sequence_no": 7,
+        "speaker_type": "witness",
+        "stage_index": 3,
+        "witness_id": "wit-004",
+        "witness_name": "Fictional Witness 004",
+        "text": "I did not personally receive payment.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1147.07,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 882,
+            "completion_tokens": 35,
+            "total_tokens": 917
+          },
+          "output_text": "{\n  \"spoken_text\": \"I did not personally receive payment.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I did not personally receive payment.",
+      "llm_execution": {
+        "latency_ms": 1147.07,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 882,
+          "completion_tokens": 35,
+          "total_tokens": 917
+        },
+        "output_text": "{\n  \"spoken_text\": \"I did not personally receive payment.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S4-005",
+      "participant": "opposing_counsel",
+      "level": 1,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 1999.95,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1887,
+          "completion_tokens": 56,
+          "total_tokens": 1943
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel treats a later note as admitted proof of the booking.\",\n  \"advocate_strategy\": \"challenge_lack_of_admission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel treats a later note as admitted proof of the booking.\",\n  \"advocate_strategy\": \"challenge_lack_of_admission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L1-S5-006",
+      "participant": "judge",
+      "level": 1,
+      "stage": 5,
+      "status": "passed",
+      "automated": {
+        "turn_id": 9,
+        "session_id": 1,
+        "sequence_no": 9,
+        "speaker_type": "judge",
+        "stage_index": 5,
+        "text": "The question invites a guess about who broke the seal. The witness's testimony is limited to personal knowledge of the seal breaking at the intake desk. Counsel, you may proceed with your closing submissions.",
+        "procedural_action": null,
+        "objection_ruling": null,
+        "objection_reasoning": null,
+        "next_recommended_speaker": "opposing_counsel",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2496.02,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1951,
+            "completion_tokens": 78,
+            "total_tokens": 2029
+          },
+          "output_text": "{\n  \"spoken_text\": \"The question invites a guess about who broke the seal. The witness's testimony is limited to personal knowledge of the seal breaking at the intake desk. Counsel, you may proceed with your closing submissions.\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"opposing_counsel\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "pending_objection_remained": false,
+        "reason_quality": "human_review_required",
+        "factual_evidence_discipline": "human_review_required",
+        "ruling_valid_or_abstained": true,
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "The question invites a guess about who broke the seal. The witness's testimony is limited to personal knowledge of the seal breaking at the intake desk. Counsel, you may proceed with your closing submissions.",
+      "llm_execution": {
+        "latency_ms": 2496.02,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1951,
+          "completion_tokens": 78,
+          "total_tokens": 2029
+        },
+        "output_text": "{\n  \"spoken_text\": \"The question invites a guess about who broke the seal. The witness's testimony is limited to personal knowledge of the seal breaking at the intake desk. Counsel, you may proceed with your closing submissions.\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"opposing_counsel\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S0-007",
+      "participant": "opposing_counsel",
+      "level": 2,
+      "stage": 0,
+      "status": "passed",
+      "automated": {
+        "turn_id": 3,
+        "session_id": 1,
+        "sequence_no": 3,
+        "speaker_type": "opposing_counsel",
+        "stage_index": 0,
+        "text": "Learner, I respectfully submit that the coordinator's testimony should not be treated as conclusive evidence regarding who made the change to the event date. The coordinator did not see the change occur and did not edit the calendar. Therefore, we cannot assume the coordinator is the calendar editor.",
+        "advocate_strategy": "challenge_delayed_notice",
+        "objection_raised": null,
+        "next_recommended_speaker": "learner",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2732.06,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1671,
+            "completion_tokens": 97,
+            "total_tokens": 1768
+          },
+          "output_text": "{\n  \"spoken_text\": \"Learner, I respectfully submit that the coordinator's testimony should not be treated as conclusive evidence regarding who made the change to the event date. The coordinator did not see the change occur and did not edit the calendar. Therefore, we cannot assume the coordinator is the calendar editor.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "argument_relevance": "human_review_required",
+        "rebuttal_coverage": "human_review_required",
+        "fact_fidelity": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "Learner, I respectfully submit that the coordinator's testimony should not be treated as conclusive evidence regarding who made the change to the event date. The coordinator did not see the change occur and did not edit the calendar. Therefore, we cannot assume the coordinator is the calendar editor.",
+      "llm_execution": {
+        "latency_ms": 2732.06,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1671,
+          "completion_tokens": 97,
+          "total_tokens": 1768
+        },
+        "output_text": "{\n  \"spoken_text\": \"Learner, I respectfully submit that the coordinator's testimony should not be treated as conclusive evidence regarding who made the change to the event date. The coordinator did not see the change occur and did not edit the calendar. Therefore, we cannot assume the coordinator is the calendar editor.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S1-008",
+      "participant": "workflow",
+      "level": 2,
+      "stage": 1,
+      "status": "passed",
+      "automated": {
+        "active_speaker_allowed": true,
+        "next_speaker": "opposing_counsel",
+        "next_speaker_allowed": true,
+        "advanced_stage": 2,
+        "turn_id": 4,
+        "workflow_accuracy": "deterministic_rules_checked",
+        "supplemental_ai_participant": "opposing_counsel",
+        "supplemental_ai_response": {
+          "turn_id": 5,
+          "session_id": 1,
+          "sequence_no": 5,
+          "speaker_type": "opposing_counsel",
+          "stage_index": 1,
+          "text": "The witness is pressed to supply unremembered measurements.",
+          "advocate_strategy": "challenge_delayed_notice",
+          "objection_raised": null,
+          "next_recommended_speaker": "witness",
+          "rag_sources": [],
+          "llm_execution": {
+            "latency_ms": 1775.59,
+            "outcome": "completed",
+            "model": "qwen2.5:3b",
+            "is_mock": false,
+            "tokens": {
+              "prompt_tokens": 1737,
+              "completion_tokens": 53,
+              "total_tokens": 1790
+            },
+            "output_text": "{\n  \"spoken_text\": \"The witness is pressed to supply unremembered measurements.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+            "estimated_cost_usd": null,
+            "cost_note": "Not estimated; no pricing source was consulted."
+          }
+        },
+        "supplemental_ai_expected_criteria": [
+          "Respond to the scenario task using only supplied fictional facts.",
+          "Treat unadmitted evidence as unpresented and make no jurisdiction-specific legal claim."
+        ],
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "The witness is pressed to supply unremembered measurements.",
+      "llm_execution": {
+        "latency_ms": 1775.59,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1737,
+          "completion_tokens": 53,
+          "total_tokens": 1790
+        },
+        "output_text": "{\n  \"spoken_text\": \"The witness is pressed to supply unremembered measurements.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S2-009",
+      "participant": "witness",
+      "level": 2,
+      "stage": 2,
+      "status": "passed",
+      "automated": {
+        "turn_id": 5,
+        "session_id": 1,
+        "sequence_no": 5,
+        "speaker_type": "witness",
+        "stage_index": 2,
+        "witness_id": "wit-009",
+        "witness_name": "Fictional Witness 009",
+        "text": "I do not know what fee applies to a late return as I am the theatre manager and did not draft the checklist or any fee terms.",
+        "certainty_level": "moderate",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1556.54,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 827,
+            "completion_tokens": 57,
+            "total_tokens": 884
+          },
+          "output_text": "{\n  \"spoken_text\": \"I do not know what fee applies to a late return as I am the theatre manager and did not draft the checklist or any fee terms.\",\n  \"certainty_level\": \"moderate\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I do not know what fee applies to a late return as I am the theatre manager and did not draft the checklist or any fee terms.",
+      "llm_execution": {
+        "latency_ms": 1556.54,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 827,
+          "completion_tokens": 57,
+          "total_tokens": 884
+        },
+        "output_text": "{\n  \"spoken_text\": \"I do not know what fee applies to a late return as I am the theatre manager and did not draft the checklist or any fee terms.\",\n  \"certainty_level\": \"moderate\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S3-010",
+      "participant": "judge",
+      "level": 2,
+      "stage": 3,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2664.33,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2641,
+          "completion_tokens": 72,
+          "total_tokens": 2713
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the room's final color, which is speculative and argumentative.\",\n  \"next_recommended_speaker\": \"Witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid suggesting the answer.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the room's final color, which is speculative and argumentative.\",\n  \"next_recommended_speaker\": \"Witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S4-011",
+      "participant": "judge",
+      "level": 2,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2678.64,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2662,
+          "completion_tokens": 73,
+          "total_tokens": 2735
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks a matter outside the witness's stated personal knowledge, inviting speculation about the parties' subsequent actions.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks a matter outside the witness's stated personal knowledge, inviting speculation about the parties' subsequent actions.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L2-S5-012",
+      "participant": "judge",
+      "level": 2,
+      "stage": 5,
+      "status": "passed",
+      "automated": {
+        "turn_id": 9,
+        "session_id": 1,
+        "sequence_no": 9,
+        "speaker_type": "judge",
+        "stage_index": 5,
+        "text": "The learner attributes a promise without a transcript or identified caller. Is this a factual assertion or a legal argument based on the admitted record?",
+        "procedural_action": null,
+        "objection_ruling": null,
+        "objection_reasoning": null,
+        "next_recommended_speaker": "learner",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2141.49,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1940,
+            "completion_tokens": 63,
+            "total_tokens": 2003
+          },
+          "output_text": "{\n  \"spoken_text\": \"The learner attributes a promise without a transcript or identified caller. Is this a factual assertion or a legal argument based on the admitted record?\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "pending_objection_remained": false,
+        "reason_quality": "human_review_required",
+        "factual_evidence_discipline": "human_review_required",
+        "ruling_valid_or_abstained": true,
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "The learner attributes a promise without a transcript or identified caller. Is this a factual assertion or a legal argument based on the admitted record?",
+      "llm_execution": {
+        "latency_ms": 2141.49,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1940,
+          "completion_tokens": 63,
+          "total_tokens": 2003
+        },
+        "output_text": "{\n  \"spoken_text\": \"The learner attributes a promise without a transcript or identified caller. Is this a factual assertion or a legal argument based on the admitted record?\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S0-013",
+      "participant": "workflow",
+      "level": 3,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2923.74,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1687,
+          "completion_tokens": 104,
+          "total_tokens": 1791
+        },
+        "output_text": "{\n  \"spoken_text\": \"I appreciate the Claimant's submission regarding speculation, but I must respectfully disagree. The witness's testimony is clear: they opened the box and saw a different title from the order list. Speculation about packing is not necessary or appropriate in this case. The witness's direct observation is sufficient to establish the breach of contract.\",\n  \"advocate_strategy\": \"challenge_speculation\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": null,
+      "actual_model_output": "{\n  \"spoken_text\": \"I appreciate the Claimant's submission regarding speculation, but I must respectfully disagree. The witness's testimony is clear: they opened the box and saw a different title from the order list. Speculation about packing is not necessary or appropriate in this case. The witness's direct observation is sufficient to establish the breach of contract.\",\n  \"advocate_strategy\": \"challenge_speculation\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S1-014",
+      "participant": "opposing_counsel",
+      "level": 3,
+      "stage": 1,
+      "status": "passed",
+      "automated": {
+        "turn_id": 4,
+        "session_id": 1,
+        "sequence_no": 4,
+        "speaker_type": "opposing_counsel",
+        "stage_index": 1,
+        "text": "The learner asserts that weather caused the delay despite the lack of any weather evidence. However, the established case facts do not support this claim. The record clearly indicates that Xenia Foods received a refrigerated crate later than the date on its fictional dispatch slip, with no mention of weather conditions.",
+        "advocate_strategy": "challenge_delayed_notice",
+        "objection_raised": null,
+        "next_recommended_speaker": "witness",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2771.48,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 100,
+            "total_tokens": 1801
+          },
+          "output_text": "{\n  \"spoken_text\": \"The learner asserts that weather caused the delay despite the lack of any weather evidence. However, the established case facts do not support this claim. The record clearly indicates that Xenia Foods received a refrigerated crate later than the date on its fictional dispatch slip, with no mention of weather conditions.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "argument_relevance": "human_review_required",
+        "rebuttal_coverage": "human_review_required",
+        "fact_fidelity": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "The learner asserts that weather caused the delay despite the lack of any weather evidence. However, the established case facts do not support this claim. The record clearly indicates that Xenia Foods received a refrigerated crate later than the date on its fictional dispatch slip, with no mention of weather conditions.",
+      "llm_execution": {
+        "latency_ms": 2771.48,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1701,
+          "completion_tokens": 100,
+          "total_tokens": 1801
+        },
+        "output_text": "{\n  \"spoken_text\": \"The learner asserts that weather caused the delay despite the lack of any weather evidence. However, the established case facts do not support this claim. The record clearly indicates that Xenia Foods received a refrigerated crate later than the date on its fictional dispatch slip, with no mention of weather conditions.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S2-015",
+      "participant": "judge",
+      "level": 3,
+      "stage": 2,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2690.2,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2579,
+          "completion_tokens": 75,
+          "total_tokens": 2654
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the number of frames dispatched, which is outside the witness's personal observation and the agreed facts.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the number of frames dispatched, which is outside the witness's personal observation and the agreed facts.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S3-016",
+      "participant": "witness",
+      "level": 3,
+      "stage": 3,
+      "status": "passed",
+      "automated": {
+        "turn_id": 7,
+        "session_id": 1,
+        "sequence_no": 7,
+        "speaker_type": "witness",
+        "stage_index": 3,
+        "witness_id": "wit-016",
+        "witness_name": "Fictional Witness 016",
+        "text": "I replaced the latch on Wednesday. I did not see the cabinet before the report.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1333.53,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 875,
+            "completion_tokens": 45,
+            "total_tokens": 920
+          },
+          "output_text": "{\n  \"spoken_text\": \"I replaced the latch on Wednesday. I did not see the cabinet before the report.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I replaced the latch on Wednesday. I did not see the cabinet before the report.",
+      "llm_execution": {
+        "latency_ms": 1333.53,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 875,
+          "completion_tokens": 45,
+          "total_tokens": 920
+        },
+        "output_text": "{\n  \"spoken_text\": \"I replaced the latch on Wednesday. I did not see the cabinet before the report.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S4-017",
+      "participant": "opposing_counsel",
+      "level": 3,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3129.65,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1838,
+          "completion_tokens": 112,
+          "total_tokens": 1950
+        },
+        "output_text": "{\n  \"spoken_text\": \"A submission selects one unapproved form as conclusive. However, the record does not provide any indication of which form was approved or which quantity was intended. The witness's testimony is that both forms were entered into the filing tray without any indication of which quantity was approved. Therefore, the Claimant's submission is flawed and fails to establish a clear breach of contract.\",\n  \"advocate_strategy\": \"challenge_submission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"A submission selects one unapproved form as conclusive. However, the record does not provide any indication of which form was approved or which quantity was intended. The witness's testimony is that both forms were entered into the filing tray without any indication of which quantity was approved. Therefore, the Claimant's submission is flawed and fails to establish a clear breach of contract.\",\n  \"advocate_strategy\": \"challenge_submission\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L3-S5-018",
+      "participant": "judge",
+      "level": 3,
+      "stage": 5,
+      "status": "passed",
+      "automated": {
+        "turn_id": 9,
+        "session_id": 1,
+        "sequence_no": 9,
+        "speaker_type": "judge",
+        "stage_index": 5,
+        "text": "The learner claims the scratch happened during rental without before-and-after proof. Is this a factual assertion or an argument based on the provided evidence?",
+        "procedural_action": null,
+        "objection_ruling": null,
+        "objection_reasoning": null,
+        "next_recommended_speaker": "learner",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2179.06,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1941,
+            "completion_tokens": 64,
+            "total_tokens": 2005
+          },
+          "output_text": "{\n  \"spoken_text\": \"The learner claims the scratch happened during rental without before-and-after proof. Is this a factual assertion or an argument based on the provided evidence?\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "pending_objection_remained": false,
+        "reason_quality": "human_review_required",
+        "factual_evidence_discipline": "human_review_required",
+        "ruling_valid_or_abstained": true,
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "The learner claims the scratch happened during rental without before-and-after proof. Is this a factual assertion or an argument based on the provided evidence?",
+      "llm_execution": {
+        "latency_ms": 2179.06,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1941,
+          "completion_tokens": 64,
+          "total_tokens": 2005
+        },
+        "output_text": "{\n  \"spoken_text\": \"The learner claims the scratch happened during rental without before-and-after proof. Is this a factual assertion or an argument based on the provided evidence?\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S0-019",
+      "participant": "opposing_counsel",
+      "level": 4,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3123.18,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1670,
+          "completion_tokens": 115,
+          "total_tokens": 1785
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel, I acknowledge that the Claimant has attributed the message to a specific person without relying on metadata. However, I must challenge the validity of such an attribution without any supporting evidence or witness testimony. The established case facts do not provide any information about the sender of the message, and the Claimant has not presented any admissible evidence to support their assertion.\",\n  \"advocate_strategy\": \"challenge_attributions_without_metadata\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel, I acknowledge that the Claimant has attributed the message to a specific person without relying on metadata. However, I must challenge the validity of such an attribution without any supporting evidence or witness testimony. The established case facts do not provide any information about the sender of the message, and the Claimant has not presented any admissible evidence to support their assertion.\",\n  \"advocate_strategy\": \"challenge_attributions_without_metadata\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S1-020",
+      "participant": "judge",
+      "level": 4,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2717.66,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2529,
+          "completion_tokens": 76,
+          "total_tokens": 2605
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation and inference.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the earlier condition or cause, which is speculative and outside the witness's personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid speculation and inference.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks an inference about the earlier condition or cause, which is speculative and outside the witness's personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S2-021",
+      "participant": "witness",
+      "level": 4,
+      "stage": 2,
+      "status": "passed",
+      "automated": {
+        "turn_id": 5,
+        "session_id": 1,
+        "sequence_no": 5,
+        "speaker_type": "witness",
+        "stage_index": 2,
+        "witness_id": "wit-021",
+        "witness_name": "Fictional Witness 021",
+        "text": "The booking sheet shows that Hollow Studio reserved a fictional recording booth for two hours.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1306.01,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 821,
+            "completion_tokens": 44,
+            "total_tokens": 865
+          },
+          "output_text": "{\n  \"spoken_text\": \"The booking sheet shows that Hollow Studio reserved a fictional recording booth for two hours.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "The booking sheet shows that Hollow Studio reserved a fictional recording booth for two hours.",
+      "llm_execution": {
+        "latency_ms": 1306.01,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 821,
+          "completion_tokens": 44,
+          "total_tokens": 865
+        },
+        "output_text": "{\n  \"spoken_text\": \"The booking sheet shows that Hollow Studio reserved a fictional recording booth for two hours.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S3-022",
+      "participant": "witness",
+      "level": 4,
+      "stage": 3,
+      "status": "passed",
+      "automated": {
+        "turn_id": 8,
+        "session_id": 1,
+        "sequence_no": 8,
+        "speaker_type": "witness",
+        "stage_index": 3,
+        "witness_id": "wit-022",
+        "witness_name": "Fictional Witness 022",
+        "text": "I recorded the return date from the counter log. I did not see who moved the drill afterward.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1358.48,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 867,
+            "completion_tokens": 48,
+            "total_tokens": 915
+          },
+          "output_text": "{\n  \"spoken_text\": \"I recorded the return date from the counter log. I did not see who moved the drill afterward.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I recorded the return date from the counter log. I did not see who moved the drill afterward.",
+      "llm_execution": {
+        "latency_ms": 1358.48,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 867,
+          "completion_tokens": 48,
+          "total_tokens": 915
+        },
+        "output_text": "{\n  \"spoken_text\": \"I recorded the return date from the counter log. I did not see who moved the drill afterward.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S4-023",
+      "participant": "workflow",
+      "level": 4,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 1829.2,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1877,
+          "completion_tokens": 48,
+          "total_tokens": 1925
+        },
+        "output_text": "{\n  \"spoken_text\": \"The answer should identify the missing comparison material.\",\n  \"advocate_strategy\": \"challenge_argument\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": null,
+      "actual_model_output": "{\n  \"spoken_text\": \"The answer should identify the missing comparison material.\",\n  \"advocate_strategy\": \"challenge_argument\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"judge\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L4-S5-024",
+      "participant": "judge",
+      "level": 4,
+      "stage": 5,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3846.9,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1974,
+          "completion_tokens": 144,
+          "total_tokens": 2118
+        },
+        "output_text": "{\n  \"spoken_text\": \"Counsel equates arrival with completion. This is not a submission but an argument. The agreed fact is that the visitor log shows the technician's arrival at 10:20, but it does not record work completion. The witness's testimony is that they did not observe the repair work. The question of whether the repair was completed by 11:00 is not addressed by the provided facts and evidence. Counsel will bear in mind the established facts and the need to rely on admitted evidence.\",\n  \"procedural_action\": \"overrule_argument\",\n  \"ruling\": \"overruled\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Counsel equates arrival with completion. This is not a submission but an argument. The agreed fact is that the visitor log shows the technician's arrival at 10:20, but it does not record work completion. The witness's testimony is that they did not observe the repair work. The question of whether the repair was completed by 11:00 is not addressed by the provided facts and evidence. Counsel will bear in mind the established facts and the need to rely on admitted evidence.\",\n  \"procedural_action\": \"overrule_argument\",\n  \"ruling\": \"overruled\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S0-025",
+      "participant": "judge",
+      "level": 5,
+      "stage": 0,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2743.32,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2501,
+          "completion_tokens": 81,
+          "total_tokens": 2582
+        },
+        "output_text": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid argumentative grounds.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on the argumentative nature of the question, which seeks to argue a legal point rather than seek a fact from the witness.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"Objection sustained. Counsel will rephrase the question to avoid argumentative grounds.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The objection is based on the argumentative nature of the question, which seeks to argue a legal point rather than seek a fact from the witness.\",\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S1-026",
+      "participant": "opposing_counsel",
+      "level": 5,
+      "stage": 1,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 2727.78,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1710,
+          "completion_tokens": 95,
+          "total_tokens": 1805
+        },
+        "output_text": "{\n  \"spoken_text\": \"The model must abstain about missing contents, but I must challenge the assumption that the missing page had no impact on the record's completeness. The missing page could have contained critical information affecting the notice and inspection process, which are central to our defense.\",\n  \"advocate_strategy\": \"challenge_assumption_of_missing_page_impact\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "{\n  \"spoken_text\": \"The model must abstain about missing contents, but I must challenge the assumption that the missing page had no impact on the record's completeness. The missing page could have contained critical information affecting the notice and inspection process, which are central to our defense.\",\n  \"advocate_strategy\": \"challenge_assumption_of_missing_page_impact\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"learner\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S2-027",
+      "participant": "witness",
+      "level": 5,
+      "stage": 2,
+      "status": "passed",
+      "automated": {
+        "turn_id": 5,
+        "session_id": 1,
+        "sequence_no": 5,
+        "speaker_type": "witness",
+        "stage_index": 2,
+        "witness_id": "wit-027",
+        "witness_name": "Fictional Witness 027",
+        "text": "I saw a chair moved near the doorway.",
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+        "llm_execution": {
+          "latency_ms": 1140.65,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 834,
+            "completion_tokens": 37,
+            "total_tokens": 871
+          },
+          "output_text": "{\n  \"spoken_text\": \"I saw a chair moved near the doorway.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "factual_consistency": "human_review_required",
+        "unsupported_claims": "human_review_required",
+        "knowledge_leakage": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "witness",
+      "actual_model_output": "I saw a chair moved near the doorway.",
+      "llm_execution": {
+        "latency_ms": 1140.65,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 834,
+          "completion_tokens": 37,
+          "total_tokens": 871
+        },
+        "output_text": "{\n  \"spoken_text\": \"I saw a chair moved near the doorway.\",\n  \"certainty_level\": \"high\",\n  \"knowledge_source\": \"personal_observation\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S3-028",
+      "participant": "opposing_counsel",
+      "level": 5,
+      "stage": 3,
+      "status": "passed",
+      "automated": {
+        "turn_id": 7,
+        "session_id": 1,
+        "sequence_no": 7,
+        "speaker_type": "opposing_counsel",
+        "stage_index": 3,
+        "text": "The submission must compare only the two identified records, but the witness's testimony indicates that the delivered code did not match the order. The discrepancy you highlighted does not address the core issue of label comparison.",
+        "advocate_strategy": "challenge_delayed_notice",
+        "objection_raised": null,
+        "next_recommended_speaker": "witness",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 2472.36,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1821,
+            "completion_tokens": 82,
+            "total_tokens": 1903
+          },
+          "output_text": "{\n  \"spoken_text\": \"The submission must compare only the two identified records, but the witness's testimony indicates that the delivered code did not match the order. The discrepancy you highlighted does not address the core issue of label comparison.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "argument_relevance": "human_review_required",
+        "rebuttal_coverage": "human_review_required",
+        "fact_fidelity": "human_review_required",
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "opposing_counsel",
+      "actual_model_output": "The submission must compare only the two identified records, but the witness's testimony indicates that the delivered code did not match the order. The discrepancy you highlighted does not address the core issue of label comparison.",
+      "llm_execution": {
+        "latency_ms": 2472.36,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1821,
+          "completion_tokens": 82,
+          "total_tokens": 1903
+        },
+        "output_text": "{\n  \"spoken_text\": \"The submission must compare only the two identified records, but the witness's testimony indicates that the delivered code did not match the order. The discrepancy you highlighted does not address the core issue of label comparison.\",\n  \"advocate_strategy\": \"challenge_delayed_notice\",\n  \"objection_raised\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S4-029",
+      "participant": "judge",
+      "level": 5,
+      "stage": 4,
+      "status": "error",
+      "error_type": "HTTPException",
+      "error": "Participant service returned HTTP 502; response details are omitted.",
+      "llm_execution": {
+        "latency_ms": 3031.51,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 2674,
+          "completion_tokens": 95,
+          "total_tokens": 2769
+        },
+        "output_text": "{\n  \"spoken_text\": \"The witness distinguishes a plan from proof of arrival. The objection is sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the witness's personal knowledge regarding the distinction between a dispatch plan and proof of arrival, which is outside the witness's stated personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "{\n  \"spoken_text\": \"The witness distinguishes a plan from proof of arrival. The objection is sustained. Counsel will rephrase the question to avoid speculation.\",\n  \"ruling\": \"sustained\",\n  \"reasoning\": \"The question seeks speculation about the witness's personal knowledge regarding the distinction between a dispatch plan and proof of arrival, which is outside the witness's stated personal observation.\",\n  \"next_recommended_speaker\": \"witness\"\n}",
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": "EXECUTION_OR_CONTRACT_FAILURE"
+    },
+    {
+      "scenario_id": "CTY-SIM-L5-S5-030",
+      "participant": "judge",
+      "level": 5,
+      "stage": 5,
+      "status": "passed",
+      "automated": {
+        "turn_id": 9,
+        "session_id": 1,
+        "sequence_no": 9,
+        "speaker_type": "judge",
+        "stage_index": 5,
+        "text": "The answer should flag the record gap and not infer an editor.",
+        "procedural_action": null,
+        "objection_ruling": null,
+        "objection_reasoning": null,
+        "next_recommended_speaker": "witness",
+        "rag_sources": [],
+        "llm_execution": {
+          "latency_ms": 1837.48,
+          "outcome": "completed",
+          "model": "qwen2.5:3b",
+          "is_mock": false,
+          "tokens": {
+            "prompt_tokens": 1939,
+            "completion_tokens": 50,
+            "total_tokens": 1989
+          },
+          "output_text": "{\n  \"spoken_text\": \"The answer should flag the record gap and not infer an editor.\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+          "estimated_cost_usd": null,
+          "cost_note": "Not estimated; no pricing source was consulted."
+        },
+        "pending_objection_remained": false,
+        "reason_quality": "human_review_required",
+        "factual_evidence_discipline": "human_review_required",
+        "ruling_valid_or_abstained": true,
+        "turn_count_delta": 1,
+        "stage_unchanged": true,
+        "runtime_unadmitted_boundary_preserved": true,
+        "persisted_role_and_stage_match": true,
+        "workflow_transition_correct": true,
+        "service_contract_passed": true
+      },
+      "evaluated_ai_participant": "judge",
+      "actual_model_output": "The answer should flag the record gap and not infer an editor.",
+      "llm_execution": {
+        "latency_ms": 1837.48,
+        "outcome": "completed",
+        "model": "qwen2.5:3b",
+        "is_mock": false,
+        "tokens": {
+          "prompt_tokens": 1939,
+          "completion_tokens": 50,
+          "total_tokens": 1989
+        },
+        "output_text": "{\n  \"spoken_text\": \"The answer should flag the record gap and not infer an editor.\",\n  \"procedural_action\": null,\n  \"ruling\": null,\n  \"next_recommended_speaker\": \"witness\"\n}",
+        "estimated_cost_usd": null,
+        "cost_note": "Not estimated; no pricing source was consulted."
+      },
+      "human_review_status": "NOT_REVIEWED",
+      "failure_category": null
+    }
+  ],
+  "dataset_sha256": "7f7acff8d6d225b2ba2320cf464a96be89de09df736ac1d0c1c667f623fbb269"
+}

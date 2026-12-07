@@ -4,6 +4,11 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* System font stacks avoid runtime/build dependence on remote font services. */
+  --courtly-font-sans: "Aptos", "Segoe UI", Arial, ui-sans-serif, system-ui, sans-serif;
+  --courtly-font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  --courtly-font-serif: Georgia, "Times New Roman", serif;
+
   /* Courtly Brand Colors */
   --courtly-deep-navy: 20 35 45;
   --courtly-midnight: 16 28 37;
@@ -115,6 +120,9 @@
 }
 
 @theme inline {
+  --font-sans: var(--courtly-font-sans);
+  --font-mono: var(--courtly-font-mono);
+  --font-serif: var(--courtly-font-serif);
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
