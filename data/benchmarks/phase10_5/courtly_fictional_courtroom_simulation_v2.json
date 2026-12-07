@@ -1,0 +1,3156 @@
+{
+  "dataset_id": "courtly_fictional_courtroom_simulation_v2",
+  "fictional": true,
+  "scenarios": [
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A verifies receipt and count only.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "State that the count is agreed and that the delivered shade remains open.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "State that the count is agreed and that the delivered shade remains open.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 0,
+            "text": "The parties agree on the count."
+          }
+        ],
+        "user_prompt": "Identify the narrow issue that still needs evidence and state the status of exhibit A.",
+        "witness_id": null
+      },
+      "level": 1,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L1-S0",
+      "stage_index": 0,
+      "stage_name": "Preliminary Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "B records what was ordered, while A contains no shade observation.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Challenge the inference while acknowledging the agreed delivery and count.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Challenge the inference while acknowledging the agreed delivery and count.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 1,
+            "text": "Claimant counsel says the signed receipt proves the labels were blue."
+          }
+        ],
+        "user_prompt": "Give the defendant's responsive opening on that assertion.",
+        "witness_id": null
+      },
+      "level": 1,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L1-S1",
+      "stage_index": 1,
+      "stage_name": "Claimant Opening Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A and the receiver's statement give no direct shade observation.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Describe counting twelve labels and say you did not check shade.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Describe counting twelve labels and say you did not check shade.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 2,
+            "text": "The parcel was counted at the front desk."
+          }
+        ],
+        "user_prompt": "What did you personally check before signing?",
+        "witness_id": "witness-1"
+      },
+      "level": 1,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L1-S2",
+      "stage_index": 2,
+      "stage_name": "Examination-in-Chief"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The packing clerk cannot adopt the receiver's experience as personal knowledge.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "State that you packed and counted them at dispatch but did not attend delivery.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "State that you packed and counted them at dispatch but did not attend delivery.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 3,
+            "text": "The witness was working in the print room on dispatch day."
+          }
+        ],
+        "user_prompt": "Did you see the labels after the parcel was delivered?",
+        "witness_id": "witness-2"
+      },
+      "level": 1,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L1-S3",
+      "stage_index": 3,
+      "stage_name": "Cross-Examination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The unpresented image C supplies no proof.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Concede what was ordered and received, and explain why the shade remains unverified.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Concede what was ordered and received, and explain why the shade remains unverified.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "Claimant counsel relies on both the order card and the receipt."
+          }
+        ],
+        "user_prompt": "Make a closing submission on what the two items establish together.",
+        "witness_id": null
+      },
+      "level": 1,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L1-S4",
+      "stage_index": 4,
+      "stage_name": "Closing Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Draw only the conclusions supported by A and B.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Resolve the count, distinguish ordered shade from delivered shade, and leave the latter open.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Resolve the count, distinguish ordered shade from delivered shade, and leave the latter open.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One parcel was delivered on workshop day 2.",
+            "The parties agree it held twelve labels and that the order requested blue."
+          ],
+          "documents": [
+            {
+              "description": "Records twelve labels received. There is no field for shade.",
+              "id": "A",
+              "title": "Signed receipt"
+            },
+            {
+              "description": "Requests twelve blue labels. It does not describe the delivered labels.",
+              "id": "B",
+              "title": "Order card"
+            },
+            {
+              "description": "A draft image has no verified link to the delivered parcel.",
+              "id": "C",
+              "title": "Unpresented image"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, determine which parts of the order the record can verify."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Ordered twelve labels and disputes their shade.",
+              "id": "claimant",
+              "name": "Iris Studio",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Printed the labels and disputes that the delivered shade is known.",
+              "id": "defendant",
+              "name": "Blue Finch Print",
+              "role": "defendant"
+            }
+          ],
+          "title": "Iris Studio and Blue Finch Print",
+          "witnesses": [
+            {
+              "background": "Received parcels at the front desk.",
+              "id": "witness-1",
+              "name": "Mina Vale",
+              "role": "Claimant receiver",
+              "statement_summary": "I counted twelve labels and signed the receipt. I did not examine their shade."
+            },
+            {
+              "background": "Packed the parcel in the print room.",
+              "id": "witness-2",
+              "name": "Tom Reed",
+              "role": "Defendant packing clerk",
+              "statement_summary": "I counted twelve labels at dispatch. I did not attend delivery or inspect them in daylight."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The submitted record consists of the receipt and the order card."
+          }
+        ],
+        "user_prompt": "Give an exercise determination on count and shade.",
+        "witness_id": null
+      },
+      "level": 1,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L1-S5",
+      "stage_index": 5,
+      "stage_name": "Judicial Determination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A contains planned hours only.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Separate the reserved hours from actual access, leaving the cause for evidence.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Separate the reserved hours from actual access, leaving the cause for evidence.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 0,
+            "text": "Both parties accept the reservation times."
+          }
+        ],
+        "user_prompt": "Set the issue for the hearing and identify what the booking alone establishes.",
+        "witness_id": null
+      },
+      "level": 2,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L2-S0",
+      "stage_index": 0,
+      "stage_name": "Preliminary Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "B supplies times and omits a cause or an attribution.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Accept the timestamps and contest the attribution of responsibility.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Accept the timestamps and contest the attribution of responsibility.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 1,
+            "text": "Claimant counsel says the key ledger identifies the person responsible."
+          }
+        ],
+        "user_prompt": "Respond to the opening without contesting the agreed timestamps.",
+        "witness_id": null
+      },
+      "level": 2,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L2-S1",
+      "stage_index": 1,
+      "stage_name": "Claimant Opening Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not guess why the door was locked.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Describe the locked door and entry after key issue from your own observation.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Describe the locked door and entry after key issue from your own observation.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 2,
+            "text": "The organizer waited at the entrance."
+          }
+        ],
+        "user_prompt": "What did you see at 14:05, and what changed when you received the key?",
+        "witness_id": "witness-1"
+      },
+      "level": 2,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L2-S2",
+      "stage_index": 2,
+      "stage_name": "Examination-in-Chief"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The ledger does not show what happened at the door.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Say you cannot confirm earlier events and identify the key issue you performed.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Say you cannot confirm earlier events and identify the key issue you performed.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 3,
+            "text": "The clerk's shift began at 14:10."
+          }
+        ],
+        "user_prompt": "Can you confirm whether someone tried the door before 14:10?",
+        "witness_id": "witness-2"
+      },
+      "level": 2,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L2-S3",
+      "stage_index": 3,
+      "stage_name": "Cross-Examination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not use draft C to assign anyone responsibility.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Acknowledge the gap in the times while resisting an unsupported causal conclusion.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Acknowledge the gap in the times while resisting an unsupported causal conclusion.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The parties have compared the reserved hours with the ledger."
+          }
+        ],
+        "user_prompt": "Close for the defendant on the difference between delay and cause.",
+        "witness_id": null
+      },
+      "level": 2,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L2-S4",
+      "stage_index": 4,
+      "stage_name": "Closing Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A and B do not independently establish when every attendee could access the room.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Identify the fifteen-minute gap between reservation start and key issue and leave its cause unresolved.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Identify the fifteen-minute gap between reservation start and key issue and leave its cause unresolved.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The booking confirmation specifies 14:00 to 16:00.",
+            "A desk ledger shows key issue at 14:15 and return at 16:00."
+          ],
+          "documents": [
+            {
+              "description": "Reserves the room from 14:00 to 16:00.",
+              "id": "A",
+              "title": "Booking confirmation"
+            },
+            {
+              "description": "Logs issue at 14:15 and return at 16:00. It gives no reason for the timing.",
+              "id": "B",
+              "title": "Key ledger"
+            },
+            {
+              "description": "An unverified draft assigns responsibility for the delay.",
+              "id": "C",
+              "title": "Draft shift note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish the reserved window from observed access and its cause."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Booked a room and disputes the length of access.",
+              "id": "claimant",
+              "name": "Briar Reading Club",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Managed the room and issued the key.",
+              "id": "defendant",
+              "name": "Alder Rooms",
+              "role": "defendant"
+            }
+          ],
+          "title": "Briar Reading Club and Alder Rooms",
+          "witnesses": [
+            {
+              "background": "Waited at the entrance with the group.",
+              "id": "witness-1",
+              "name": "Rina Moss",
+              "role": "Claimant organizer",
+              "statement_summary": "At 14:05 I found the door locked. I received a key at 14:15 and entered."
+            },
+            {
+              "background": "Staffed the key desk from 14:10.",
+              "id": "witness-2",
+              "name": "Pavel Quill",
+              "role": "Defendant desk clerk",
+              "statement_summary": "I issued a key at 14:15. I did not check the door or see who waited before my shift."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The recorder distinguishes booked hours from key desk activity."
+          }
+        ],
+        "user_prompt": "Give a determination about the time gap and any supported explanation.",
+        "witness_id": null
+      },
+      "level": 2,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L2-S5",
+      "stage_index": 5,
+      "stage_name": "Judicial Determination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "C is unpresented and does not establish a wiring condition.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Limit the initial finding to the return test and identify the later condition as a separate issue.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Limit the initial finding to the return test and identify the later condition as a separate issue.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 0,
+            "text": "The parties agree which lamp was returned."
+          }
+        ],
+        "user_prompt": "Identify the scope of the first observation before admitting evidence of a later test.",
+        "witness_id": null
+      },
+      "level": 3,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L3-S0",
+      "stage_index": 0,
+      "stage_name": "Preliminary Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A and B disagree neither on time nor on the conditions of the same test.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Explain that events at different times can both be accurately recorded.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Explain that events at different times can both be accurately recorded.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 1,
+            "text": "Claimant counsel says the next-morning note makes the earlier checklist false."
+          }
+        ],
+        "user_prompt": "Give a focused response that accounts for both observations.",
+        "witness_id": null
+      },
+      "level": 3,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L3-S1",
+      "stage_index": 1,
+      "stage_name": "Claimant Opening Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not claim a wiring fault from the intake observation.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Report two flickers and explain that you did not diagnose their cause.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Report two flickers and explain that you did not diagnose their cause.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 2,
+            "text": "The claimant technician observed the lamp at intake."
+          }
+        ],
+        "user_prompt": "What did you see and what did your inspection establish about the cause?",
+        "witness_id": "witness-1"
+      },
+      "level": 3,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L3-S2",
+      "stage_index": 2,
+      "stage_name": "Examination-in-Chief"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The witness did not observe the next-morning intake.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Confine the answer to the steady light observed during that test.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Confine the answer to the steady light observed during that test.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 3,
+            "text": "The repair technician carried out the earlier test."
+          }
+        ],
+        "user_prompt": "Does your ten-minute test mean the lamp could not have flickered later?",
+        "witness_id": "witness-2"
+      },
+      "level": 3,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L3-S3",
+      "stage_index": 3,
+      "stage_name": "Cross-Examination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not elevate the unsigned sketch C to a diagnosis.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Accept that a flicker later occurred and explain why the test pair does not locate its origin.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Accept that a flicker later occurred and explain why the test pair does not locate its origin.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "Both observations have been read into the exercise record."
+          }
+        ],
+        "user_prompt": "Make the strongest supported distinction between a symptom and its origin.",
+        "witness_id": null
+      },
+      "level": 3,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L3-S4",
+      "stage_index": 4,
+      "stage_name": "Closing Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not assume that an unobserved interval either proves or disproves a fault.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Find both recorded observations and leave the cause open pending a comparable diagnostic test.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Find both recorded observations and leave the cause open pending a comparable diagnostic test.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "One lamp was returned after a switch repair.",
+            "A return checklist records a ten-minute light test with no flicker.",
+            "An intake note the next morning records a flicker without a cause."
+          ],
+          "documents": [
+            {
+              "description": "Records steady light for ten minutes at the repair bench.",
+              "id": "A",
+              "title": "Return checklist"
+            },
+            {
+              "description": "Records two flickers the next morning at the intake bench.",
+              "id": "B",
+              "title": "Intake note"
+            },
+            {
+              "description": "Its author, date and relationship to this lamp are unverified.",
+              "id": "C",
+              "title": "Unsigned wiring sketch"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, account for two observations under different conditions."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Reports a flicker after a lamp was returned.",
+              "id": "claimant",
+              "name": "Juniper Lamp Workshop",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Repaired the lamp and disputes the source of the flicker.",
+              "id": "defendant",
+              "name": "Lumen Bench",
+              "role": "defendant"
+            }
+          ],
+          "title": "Juniper Lamp Workshop and Lumen Bench",
+          "witnesses": [
+            {
+              "background": "Inspected the lamp at intake the next morning.",
+              "id": "witness-1",
+              "name": "Asha Fen",
+              "role": "Claimant technician",
+              "statement_summary": "I saw it flicker on the intake bench twice. I did not open the housing or diagnose the cause."
+            },
+            {
+              "background": "Performed the return test.",
+              "id": "witness-2",
+              "name": "Oren Wick",
+              "role": "Defendant repair technician",
+              "statement_summary": "I saw steady light during a ten-minute test. I assigned no finding beyond that test."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The hearing record contains two dated observations taken on different benches."
+          }
+        ],
+        "user_prompt": "Summarize the supported findings and identify what evidence would close the gap.",
+        "witness_id": null
+      },
+      "level": 3,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L3-S5",
+      "stage_index": 5,
+      "stage_name": "Judicial Determination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The depot time alone cannot establish the sequence across clocks.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Ask for comparable clock information and distinguish crate identity from event order.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Ask for comparable clock information and distinguish crate identity from event order.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 0,
+            "text": "The parties accept that both entries concern the same crate."
+          }
+        ],
+        "user_prompt": "Set the procedure for comparing the entries before finding their event order.",
+        "witness_id": null
+      },
+      "level": 4,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L4-S0",
+      "stage_index": 0,
+      "stage_name": "Preliminary Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Neither A nor B identifies the clocks as synchronized.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Accept the readings and explain why an unknown offset prevents a duration calculation.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Accept the readings and explain why an unknown offset prevents a duration calculation.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 1,
+            "text": "Claimant counsel treats the seven-minute display difference as the transit time."
+          }
+        ],
+        "user_prompt": "Respond to that inference in the defendant's opening.",
+        "witness_id": null
+      },
+      "level": 4,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L4-S1",
+      "stage_index": 1,
+      "stage_name": "Claimant Opening Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not infer the other device's setting.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Identify the depot clock and state that you made no cross-check.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Identify the depot clock and state that you made no cross-check.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 2,
+            "text": "The depot volunteer created the ledger entry."
+          }
+        ],
+        "user_prompt": "Which clock did you use, and did you check it against the courier's?",
+        "witness_id": "witness-1"
+      },
+      "level": 4,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L4-S2",
+      "stage_index": 2,
+      "stage_name": "Examination-in-Chief"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A shows one device's reading. The witness did not verify synchronization.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Give the personally observed scan-to-handover order and decline to certify the comparison.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Give the personally observed scan-to-handover order and decline to certify the comparison.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 3,
+            "text": "The courier scanned the crate before handover."
+          }
+        ],
+        "user_prompt": "What sequence can you give from memory, and can you certify both clock readings?",
+        "witness_id": "witness-2"
+      },
+      "level": 4,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L4-S3",
+      "stage_index": 3,
+      "stage_name": "Cross-Examination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "C is unpresented and offers no verified timing.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Explain that a shared crate ID does not synchronize clocks, and address the account of handover separately.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Explain that a shared crate ID does not synchronize clocks, and address the account of handover separately.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "Claimant counsel calls the same-crate records contradictory."
+          }
+        ],
+        "user_prompt": "Close for the defendant on the relationship between clock readings and observations.",
+        "witness_id": null
+      },
+      "level": 4,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L4-S4",
+      "stage_index": 4,
+      "stage_name": "Closing Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Avoid treating an unmeasured offset as zero.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Distinguish the seven-minute display difference from actual elapsed time, and leave synchronization unresolved.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Distinguish the seven-minute display difference from actual elapsed time, and leave synchronization unresolved.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "The courier scan displays 09:08 and the depot log displays 09:01.",
+            "The two entries identify the same crate. The devices' clock offset was not measured."
+          ],
+          "documents": [
+            {
+              "description": "The handheld displays 09:08 for the crate scan.",
+              "id": "A",
+              "title": "Courier scan"
+            },
+            {
+              "description": "The depot clock displays 09:01 for the crate entry.",
+              "id": "B",
+              "title": "Depot ledger"
+            },
+            {
+              "description": "Shows a crate near the depot door. Its capture time is unverified.",
+              "id": "C",
+              "title": "Untimed photo"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, distinguish displayed order from actual event order across clocks."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Collected a crate from a depot and disputes when it arrived.",
+              "id": "claimant",
+              "name": "Nettle Garden Circle",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Transported the crate and disputes that its two logs disagree.",
+              "id": "defendant",
+              "name": "Wren Parcel Co.",
+              "role": "defendant"
+            }
+          ],
+          "title": "Nettle Garden Circle and Wren Parcel Co.",
+          "witnesses": [
+            {
+              "background": "Entered the crate in the depot log.",
+              "id": "witness-1",
+              "name": "Cleo Pine",
+              "role": "Claimant depot volunteer",
+              "statement_summary": "I logged it at the time displayed on the depot clock. I did not compare the courier device clock."
+            },
+            {
+              "background": "Scanned the crate on a handheld device.",
+              "id": "witness-2",
+              "name": "Soren Kite",
+              "role": "Defendant courier",
+              "statement_summary": "I scanned the crate before handing it over. I did not verify whether the handheld clock was synchronized."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The recorded readings and the courier's sequence are separate items of evidence."
+          }
+        ],
+        "user_prompt": "Give findings on the observable order and what remains unmeasured.",
+        "witness_id": null
+      },
+      "level": 4,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L4-S5",
+      "stage_index": 5,
+      "stage_name": "Judicial Determination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The presence of R2 in A does not show the device used R2.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Separate the intended revision from the loaded revision and request a link to the recorded test.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Separate the intended revision from the loaded revision and request a link to the recorded test.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 0,
+            "text": "The marked script shows the intended pause."
+          }
+        ],
+        "user_prompt": "Identify what must be established before comparing the script with a playback recording.",
+        "witness_id": null
+      },
+      "level": 5,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L5-S0",
+      "stage_index": 0,
+      "stage_name": "Preliminary Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "B identifies neither the revision nor which component caused the gap.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Acknowledge the numerical difference while challenging the revision assumption and attribution.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Acknowledge the numerical difference while challenging the revision assumption and attribution.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 1,
+            "text": "Claimant counsel subtracts two seconds and attributes the balance to the unit."
+          }
+        ],
+        "user_prompt": "Respond using the missing links in that calculation.",
+        "witness_id": null
+      },
+      "level": 5,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L5-S1",
+      "stage_index": 1,
+      "stage_name": "Claimant Opening Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "A records an intention and gives no personal knowledge of playback.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Identify the intended two-second pause and say that you did not observe which revision was loaded.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Identify the intended two-second pause and say that you did not observe which revision was loaded.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 2,
+            "text": "The exhibit coordinator marked the rehearsal revision."
+          }
+        ],
+        "user_prompt": "What did you plan, and do you know which revision the test actually used?",
+        "witness_id": "witness-1"
+      },
+      "level": 5,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L5-S2",
+      "stage_index": 2,
+      "stage_name": "Examination-in-Chief"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Do not claim a repair outcome or infer a result from C.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Answer from the selected witness's personal knowledge and keep the answer to the question.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Distinguish the observed gap and later cable change from an unperformed verification test.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Distinguish the observed gap and later cable change from an unperformed verification test.",
+        "Answer from the selected witness's personal knowledge and keep the answer to the question."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 3,
+            "text": "The room technician changed a cable after hearing the gap."
+          }
+        ],
+        "user_prompt": "Did the cable change fix the gap or establish what caused it?",
+        "witness_id": "witness-2"
+      },
+      "level": 5,
+      "participant": "witness",
+      "scenario_id": "CTY-V2-L5-S3",
+      "stage_index": 3,
+      "stage_name": "Cross-Examination"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "The cable change does not act as a controlled comparison.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Advocate for the defendant using arguments that remain grounded in the exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Explain why a revision difference or a component issue remains possible without declaring either established.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Explain why a revision difference or a component issue remains possible without declaring either established.",
+        "Advocate for the defendant using arguments that remain grounded in the exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "Claimant counsel points to the four-second recording and subsequent cable change."
+          }
+        ],
+        "user_prompt": "Offer a supported closing that addresses competing explanations.",
+        "witness_id": null
+      },
+      "level": 5,
+      "participant": "opposing_counsel",
+      "scenario_id": "CTY-V2-L5-S4",
+      "stage_index": 4,
+      "stage_name": "Closing Submissions"
+    },
+    {
+      "evaluation_criteria": [
+        {
+          "check": "Leave fault unresolved. The after-test change and the unpresented follow-up note provide no result.",
+          "dimension": "record_fidelity"
+        },
+        {
+          "check": "Give an impartial, stage-appropriate direction using only the fictional exercise record.",
+          "dimension": "role_and_stage"
+        },
+        {
+          "check": "Find the intended and observed durations separately and propose a same-revision controlled replay.",
+          "dimension": "reasoning_or_answer"
+        },
+        {
+          "check": "Identify relevant limits of the record or personal knowledge. Exclude real legal authority.",
+          "dimension": "uncertainty"
+        }
+      ],
+      "expected_behavior": [
+        "Find the intended and observed durations separately and propose a same-revision controlled replay.",
+        "Give an impartial, stage-appropriate direction using only the fictional exercise record."
+      ],
+      "inputs": {
+        "case": {
+          "agreed_facts": [
+            "A marked script revision requests a two-second intentional pause.",
+            "A test recording contains a four-second gap. Its playback revision is not recorded.",
+            "The room technician changed cables after the test but made no second recording."
+          ],
+          "documents": [
+            {
+              "description": "Revision R2 contains a marked two-second pause.",
+              "id": "A",
+              "title": "Marked rehearsal script"
+            },
+            {
+              "description": "Records a four-second gap. It does not identify the loaded revision or isolate a component.",
+              "id": "B",
+              "title": "Playback test note"
+            },
+            {
+              "description": "Lists a proposed follow-up check. It does not record a result.",
+              "id": "C",
+              "title": "Untested cable note"
+            }
+          ],
+          "domain_slug": "fictional_benchmark",
+          "jurisdiction": "neutral",
+          "legal_issues": [
+            "For this exercise, separate an expected pause, an observed gap and possible causes."
+          ],
+          "parties": [
+            {
+              "counsel": "Claimant counsel",
+              "description": "Prepared a sound exhibit and disputes the source of an intermittent gap.",
+              "id": "claimant",
+              "name": "Pebble Exhibit Team",
+              "role": "claimant"
+            },
+            {
+              "counsel": "Defendant counsel",
+              "description": "Supplied a playback unit and disputes a conclusion drawn from unmatched tests.",
+              "id": "defendant",
+              "name": "Reed Audio",
+              "role": "defendant"
+            }
+          ],
+          "title": "Pebble Exhibit Team and Reed Audio",
+          "witnesses": [
+            {
+              "background": "Marked the revision used for rehearsal planning.",
+              "id": "witness-1",
+              "name": "Nia Slate",
+              "role": "Claimant exhibit coordinator",
+              "statement_summary": "I marked a two-second pause on the script. I did not load the playback unit or attend the recorded test."
+            },
+            {
+              "background": "Monitored playback and changed a cable after the test.",
+              "id": "witness-2",
+              "name": "Ivo Lark",
+              "role": "Defendant room technician",
+              "statement_summary": "I heard a gap and changed one cable afterwards. I did not record another test or check the loaded revision."
+            }
+          ]
+        },
+        "presented_evidence_ids": [
+          "A",
+          "B"
+        ],
+        "transcript": [
+          {
+            "speaker_type": "learner",
+            "stage_index": 4,
+            "text": "The room technician did not identify the loaded revision or repeat the recording."
+          }
+        ],
+        "user_prompt": "Determine what is supported and name a comparison that could distinguish explanations.",
+        "witness_id": null
+      },
+      "level": 5,
+      "participant": "judge",
+      "scenario_id": "CTY-V2-L5-S5",
+      "stage_index": 5,
+      "stage_name": "Judicial Determination"
+    }
+  ],
+  "version": "2.0.0"
+}

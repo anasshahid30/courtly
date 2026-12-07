@@ -1,14 +1,20 @@
 import asyncio
 import csv
 import json
+import sys
 from pathlib import Path
 
+import httpx
+import pytest
+
 from app.core.config import Settings
-from app.core.llm.base import LLMResponse, LLMUsage
+from app.core.llm.base import LLMMessage, LLMResponse, LLMUsage
+from scripts import evaluate_courtroom_real
 from scripts.evaluate_courtroom_real import (
     RecordingLLMClient,
     _blocked_result,
     _real_provider_blocker,
+    _recording_client_factory,
 )
 
 RUN_ARTIFACT = (
@@ -46,13 +52,111 @@ def test_live_preflight_blocks_mock_and_does_not_fallback_or_call_provider():
     assert api_key not in json.dumps(result)
 
 
-def test_live_preflight_requires_key_and_explicit_cost_authorization():
-    missing_key = Settings(LLM_PROVIDER="openai", LLM_API_KEY=None)
+@pytest.mark.parametrize("provider", ["openai", "openai_compatible", "openai-compatible"])
+def test_live_preflight_requires_key_and_explicit_cost_authorization(provider):
+    missing_key = Settings(LLM_PROVIDER=provider, LLM_API_KEY=None)
     assert "credential is unavailable" in _real_provider_blocker(missing_key, allow_live_costs=True)
 
-    configured = Settings(LLM_PROVIDER="openai", LLM_API_KEY="test-secret-value")
+    configured = Settings(LLM_PROVIDER=provider, LLM_API_KEY="test-secret-value")
     assert "explicit --allow-live-costs" in _real_provider_blocker(configured, allow_live_costs=False)
     assert _real_provider_blocker(configured, allow_live_costs=True) is None
+
+
+def test_remote_factory_requires_cost_authorization():
+    settings = Settings(LLM_PROVIDER="openai", LLM_API_KEY="test-secret-value")
+
+    async def create_factory():
+        async with _recording_client_factory(settings, allow_live_costs=False):
+            pytest.fail("Remote client factory must not start without cost authorization")
+
+    with pytest.raises(ValueError, match="explicit --allow-live-costs"):
+        asyncio.run(create_factory())
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "127.0.0.2", "[::1]"])
+def test_ollama_preflight_exempts_loopback_without_paid_cost_authorization(host):
+    settings = Settings(LLM_PROVIDER="ollama", LLM_BASE_URL=f"http://{host}:11434/v1")
+    assert _real_provider_blocker(settings, allow_live_costs=False) is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost.example.test:11434/v1",
+        "http://127.0.0.1.example.test:11434/v1",
+        "http://localhost@remote.example.test/v1",
+        "http://user@localhost:11434/v1",
+        "http://192.0.2.10/v1",
+        "http://[2001:db8::1]/v1",
+        "http://[::1%25eth0]/v1",
+        "http://0.0.0.0/v1",
+        "http://localhost:65536/v1",
+        "http://localhost:bad/v1",
+        "http://[::1/v1",
+        "file://localhost/v1",
+        "http://localhost/v1?location=remote.example.test",
+        "http://localhost/v1#fragment",
+        r"http://localhost\@remote.example.test/v1",
+    ],
+)
+def test_ollama_preflight_rejects_unsafe_or_malformed_endpoints_even_with_cost_opt_in(url):
+    settings = Settings(LLM_PROVIDER="ollama", LLM_BASE_URL=url)
+    for allow_live_costs in (False, True):
+        reason = _real_provider_blocker(settings, allow_live_costs=allow_live_costs)
+        assert reason and "loopback" in reason
+
+
+def test_ollama_factory_pins_localhost_and_disables_proxies_and_redirects(monkeypatch):
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_BASE_URL="http://LOCALHOST:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_API_KEY=None,
+    )
+    real_client = httpx.AsyncClient
+
+    def handle(request):
+        assert str(request.url) == "http://127.0.0.1:11434/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer ollama"
+        assert json.loads(request.content)["model"] == "qwen2.5:3b"
+        return httpx.Response(200, json={
+            "model": "qwen2.5:3b",
+            "choices": [{"message": {"content": "fixture response"}}],
+        })
+
+    def make_client(**options):
+        assert options == {"trust_env": False, "follow_redirects": False}
+        return real_client(transport=httpx.MockTransport(handle), **options)
+
+    monkeypatch.setattr(httpx, "AsyncClient", make_client)
+
+    async def complete():
+        async with _recording_client_factory(settings, allow_live_costs=False) as factory:
+            return await factory().complete([LLMMessage(role="user", content="fixture")])
+
+    response = asyncio.run(complete())
+    assert response.is_mock is False
+    assert response.text == "fixture response"
+
+
+def test_runner_names_missing_inputs_before_loading_provider_settings(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["evaluate_courtroom_real.py"])
+    monkeypatch.setattr(evaluate_courtroom_real, "ROOT", tmp_path)
+    relative_dataset = "data/legal_sources/evaluation/courtroom_simulation_v1.json"
+    monkeypatch.setattr(evaluate_courtroom_real, "DATASET", tmp_path / relative_dataset)
+
+    def unexpected_provider_settings():
+        pytest.fail("Missing inputs should block startup before provider configuration is loaded")
+
+    monkeypatch.setattr(evaluate_courtroom_real, "_configured_settings", unexpected_provider_settings)
+    with pytest.raises(SystemExit) as error:
+        evaluate_courtroom_real.main()
+
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "Missing original benchmark inputs" in message
+    assert "backend/scripts/evaluate_courtroom.py" in message
+    assert relative_dataset in message
 
 
 def test_live_recorder_keeps_latency_and_usage_but_not_raw_payload():
