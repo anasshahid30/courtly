@@ -12,6 +12,8 @@ DATASET_PATH = ROOT / "data/legal_sources/evaluation/courtroom_simulation_v1.jso
 
 @pytest.fixture
 def dataset():
+    if not DATASET_PATH.is_file():
+        pytest.skip("Optional Phase 10.3 benchmark source is not included in source control")
     return json.loads(DATASET_PATH.read_text(encoding="utf-8"))
 
 
