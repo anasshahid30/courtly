@@ -267,14 +267,17 @@ def test_pending_objection_evaluation_endpoint():
     data = eval_res.json()
 
     assert data["objection_id"] == obj_id
-    assert data["ruling"] in (RULING_SUSTAINED, RULING_OVERRULED)
+    assert data["ruling"] == RULING_PENDING
+    assert data["facilitator_required"] is True
+    assert data["reasoning"].startswith("FACILITATOR_REQUIRED:")
     assert data["reasoning"] is not None
     assert len(data["judge_spoken_text"]) > 0
 
-    # 4. Verify objection in DB is no longer pending
+    # 4. The unresolved objection remains pending and is flagged for human review.
     with SessionLocal() as db:
         obj = db.get(Objection, obj_id)
-        assert obj.ruling != RULING_PENDING
+        assert obj.ruling == RULING_PENDING
+        assert obj.reasoning.startswith("FACILITATOR_REQUIRED:")
 
 
 # ===========================================================================
@@ -288,7 +291,7 @@ def test_sustained_objection_persistence():
 
     mock_llm = MockLLMClient()
     mock_llm.set_response(
-        '{"spoken_text": "Objection sustained. Counsel will not elicit out-of-court assertions for their truth.", "procedural_action": "sustain_objection", "ruling": "sustained", "reasoning": "Inadmissible hearsay without an exception."}'
+        '{"spoken_text": "Objection sustained. The warehouse clerk statement is an out-of-court assertion offered for its truth.", "procedural_action": "sustain_objection", "ruling": "sustained", "reasoning": "The warehouse clerk statement is an out-of-court assertion offered for its truth."}'
     )
     service = JudgeService(llm_client=mock_llm)
 
@@ -306,12 +309,12 @@ def test_sustained_objection_persistence():
         ruling_out = asyncio.run(service.evaluate_objection(session_id, obj.id, user, db))
 
         assert ruling_out.ruling == RULING_SUSTAINED
-        assert "Inadmissible hearsay" in ruling_out.reasoning
+        assert "warehouse clerk" in ruling_out.reasoning
 
         # Verify DB directly
         db.refresh(obj)
         assert obj.ruling == RULING_SUSTAINED
-        assert "Inadmissible hearsay" in obj.reasoning
+        assert "warehouse clerk" in obj.reasoning
 
 
 # ===========================================================================
@@ -325,7 +328,7 @@ def test_overruled_objection_persistence():
 
     mock_llm = MockLLMClient()
     mock_llm.set_response(
-        '{"spoken_text": "Objection overruled. The question addresses a matter directly put in issue by the pleadings.", "procedural_action": "overrule_objection", "ruling": "overruled", "reasoning": "The matter is directly relevant to delivery delays."}'
+        '{"spoken_text": "Objection overruled. The inspection timeline for the optical sensors bears on the delivery issue.", "procedural_action": "overrule_objection", "ruling": "overruled", "reasoning": "The inspection timeline for the optical sensors bears on the delivery issue."}'
     )
     service = JudgeService(llm_client=mock_llm)
 
@@ -343,11 +346,11 @@ def test_overruled_objection_persistence():
         ruling_out = asyncio.run(service.evaluate_objection(session_id, obj.id, user, db))
 
         assert ruling_out.ruling == RULING_OVERRULED
-        assert "directly relevant" in ruling_out.reasoning
+        assert "inspection timeline" in ruling_out.reasoning
 
         db.refresh(obj)
         assert obj.ruling == RULING_OVERRULED
-        assert "directly relevant" in obj.reasoning
+        assert "inspection timeline" in obj.reasoning
 
 
 # ===========================================================================

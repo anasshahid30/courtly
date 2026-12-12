@@ -24,7 +24,6 @@ from app.core.security import ALGORITHM, SECRET_KEY
 from app.core.trial import (
     OBJECTION_HEARSAY,
     OBJECTION_RELEVANCE,
-    RULING_OVERRULED,
     RULING_PENDING,
     RULING_SUSTAINED,
     SPEAKER_JUDGE,
@@ -250,13 +249,15 @@ def test_orchestration_pending_objection_resolution():
 
     assert data["objection"] is not None
     assert data["objection"]["id"] == obj_id
-    assert data["objection"]["ruling"] in (RULING_SUSTAINED, RULING_OVERRULED)
+    assert data["objection"]["ruling"] == RULING_PENDING
+    assert data["objection"]["facilitator_required"] is True
     assert data["active_speaker"] == SPEAKER_JUDGE
 
     # Objection in DB is now resolved
     with SessionLocal() as db:
         updated_obj = db.get(Objection, obj_id)
-        assert updated_obj.ruling != RULING_PENDING
+        assert updated_obj.ruling == RULING_PENDING
+        assert updated_obj.reasoning.startswith("FACILITATOR_REQUIRED:")
 
 
 # ===========================================================================
@@ -679,7 +680,8 @@ def test_orchestration_pending_objection_preserves_subsequent_student_turn():
     # Both the Judge's objection ruling AND the Witness's response to Turn 2 must be generated
     assert data["objection"] is not None
     assert data["objection"]["id"] == obj["id"]
-    assert data["objection"]["ruling"] in (RULING_SUSTAINED, RULING_OVERRULED)
+    assert data["objection"]["ruling"] == RULING_PENDING
+    assert data["objection"]["facilitator_required"] is True
     assert len(data["turns_generated"]) == 2
     assert data["turns_generated"][0]["speaker_type"] == SPEAKER_JUDGE
     assert data["turns_generated"][1]["speaker_type"] == SPEAKER_WITNESS
@@ -729,7 +731,7 @@ def test_orchestration_ai_raised_objection_flow():
             "spoken_text": "Objection sustained. Counsel will refrain from relying on unverified hearsay.",
             "procedural_action": "sustain_objection",
             "ruling": "sustained",
-            "reasoning": "The statement is an out-of-court assertion offered for its truth.",
+            "reasoning": "The unnamed warehouse clerk's out-of-court statement is offered for its truth.",
             "next_recommended_speaker": "learner",
         })
     )
@@ -807,7 +809,8 @@ def test_orchestration_failed_judge_evaluation_recoverable():
     )
     assert retry_res.status_code == 200
     data = retry_res.json()
-    assert data["objection"]["ruling"] in (RULING_SUSTAINED, RULING_OVERRULED)
+    assert data["objection"]["ruling"] == RULING_PENDING
+    assert data["objection"]["facilitator_required"] is True
     assert len(data["turns_generated"]) == 2
 
 

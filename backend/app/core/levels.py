@@ -1,17 +1,28 @@
+import json
 from collections.abc import Iterable
+from pathlib import Path
 
-PASS_THRESHOLD = 85
-CERTIFICATE_THRESHOLD = 90
-FINAL_LEVEL = 5
+_LEVEL_CONFIG_PATH = Path(__file__).resolve().parents[3] / "shared" / "learning_levels.json"
+_LEVEL_CONFIG = json.loads(_LEVEL_CONFIG_PATH.read_text(encoding="utf-8"))
+LEVEL_PASS_THRESHOLDS = {int(k): int(v) for k, v in _LEVEL_CONFIG["pass_thresholds"].items()}
+PASS_THRESHOLD = LEVEL_PASS_THRESHOLDS[5]  # Backward-compatible name for the final-level threshold.
+CERTIFICATE_THRESHOLD = int(_LEVEL_CONFIG["certificate_threshold"])
+FINAL_LEVEL = int(_LEVEL_CONFIG["final_level"])
+LEVEL_GUIDANCE = {int(k): v for k, v in _LEVEL_CONFIG["guidance"].items()}
 
 
-def level_passed(score: float | None) -> bool:
+def level_passed(score: float | None, level_number: int = FINAL_LEVEL) -> bool:
     """
-    Check if a given score passes a level threshold (>= 85).
+    Check a score against the shared progression threshold for its level.
     """
     if score is None:
         return False
-    return score >= PASS_THRESHOLD
+    return score >= LEVEL_PASS_THRESHOLDS.get(level_number, PASS_THRESHOLD)
+
+
+def level_guidance(level_number: int) -> str:
+    """Return explicit, accuracy-preserving participant guidance for a level."""
+    return LEVEL_GUIDANCE.get(level_number, LEVEL_GUIDANCE[FINAL_LEVEL])
 
 
 def certificate_eligible(

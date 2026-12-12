@@ -394,6 +394,7 @@ export interface LegalCitation {
   relevanceScore: number;
   summaryText: string;
   url?: string;
+  verificationStatus?: VerificationStatus;
 }
 
 export interface ResearchMessage {

@@ -866,8 +866,9 @@ def test_lack_of_foundation_objection_and_stage5_student_turn_guard():
         headers={"Authorization": f"Bearer {token}"},
     )
     assert eval_res.status_code == 200
-    assert eval_res.json()["ruling"] == "sustained"
-    assert "sustained" in eval_res.json()["judge_spoken_text"].lower()
+    assert eval_res.json()["ruling"] == "pending"
+    assert eval_res.json()["facilitator_required"] is True
+    assert "facilitator review is required" in eval_res.json()["judge_spoken_text"].lower()
 
     # Advance to Stage 5 (Judicial Determination)
     for _ in range(5):

@@ -25,6 +25,8 @@ def ensure_db_seeded():
 def test_core_levels_constants_and_logic():
     """Verify core levels definitions and helper functions for Phase 2A."""
     assert PASS_THRESHOLD == 85
+    assert [level_passed(score, level) for level, score in enumerate([65, 70, 75, 80, 85], start=1)] == [True] * 5
+    assert [level_passed(score - 0.1, level) for level, score in enumerate([65, 70, 75, 80, 85], start=1)] == [False] * 5
     assert CERTIFICATE_THRESHOLD == 90
     assert FINAL_LEVEL == 5
 
@@ -133,7 +135,7 @@ def test_levels_with_valid_token_returns_five_levels_with_status():
     for i, lvl in enumerate(levels, start=1):
         assert lvl["number"] == i
         assert "title" in lvl
-        assert lvl["pass_threshold"] == 85
+        assert lvl["pass_threshold"] == {1: 65, 2: 70, 3: 75, 4: 80, 5: 85}[i]
         assert lvl["status"] in ["NOT_STARTED", "IN_PROGRESS", "PASSED"]
         assert "best_score" in lvl
         assert "attempts" in lvl

@@ -345,10 +345,10 @@ def get_embedding_provider(settings: RAGSettings | None = None) -> EmbeddingProv
     provider = cfg.EMBEDDING_PROVIDER
 
     if provider in ("mock", "test", "offline"):
-        if cfg.is_production and not cfg.RAG_ALLOW_MOCK_IN_PRODUCTION:
+        if cfg.is_production:
             raise EmbeddingConfigError(
-                "Mock embedding provider is disallowed in production unless "
-                "RAG_ALLOW_MOCK_IN_PRODUCTION=true is explicitly set."
+                "Mock embedding provider is disallowed in production. "
+                "Configure the verified local embedding provider or a supported hosted provider."
             )
         return MockEmbeddingProvider()
 

@@ -54,6 +54,7 @@ class OrchestrationObjectionOut(BaseModel):
     ruling: str
     reasoning: str | None = None
     created_at: datetime
+    facilitator_required: bool = False
 
 
 class OrchestrationResultOut(BaseModel):

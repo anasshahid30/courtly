@@ -191,21 +191,14 @@ class MockLLMClient(LLMClient):
         """Generates a judicial direction, objection ruling, or Stage 5 determination."""
         ref = self._extract_first_rag_reference(user_msg)
         if "=== pending objection requiring bench ruling ===" in user_msg:
-            type_match = re.search(r"objection type:\s*([a-z_]+)", user_msg)
-            obj_type = type_match.group(1) if type_match else "other"
-            sustained_types = {"hearsay", "leading", "speculation", "lack_of_foundation", "argumentative"}
-            ruling = "sustained" if obj_type in sustained_types else "overruled"
-            reasoning = (
-                f"Objection on grounds of {obj_type.replace('_', ' ')} is {ruling} under the applicable "
-                "simulation evidentiary rules."
-            )
-            spoken = (
-                f"Objection {ruling}. {reasoning} Counsel will proceed accordingly."
-            )
+            # The generic offline fixture lacks enough case-specific evidence to rule.
+            ruling = None
+            reasoning = None
+            spoken = "The mock record does not establish the facts needed to rule. Facilitator review is required."
             return json.dumps(
                 {
                     "spoken_text": spoken,
-                    "procedural_action": f"{ruling}_objection",
+                    "procedural_action": None,
                     "ruling": ruling,
                     "reasoning": reasoning,
                     "next_recommended_speaker": "learner",
@@ -233,6 +226,7 @@ class MockLLMClient(LLMClient):
                 }
             )
 
+        spoken = "The Court notes Counsel's submission. Proceed with your advocacy."
         if ref:
-            return f"The Court notes Counsel's submission and the relevant educational framing ({ref}). Proceed with your advocacy."
-        return "The Court notes Counsel's submission. Proceed with your advocacy."
+            spoken = f"The Court notes Counsel's submission and the relevant educational framing ({ref}). Proceed with your advocacy."
+        return json.dumps({"spoken_text": spoken, "procedural_action": "direct_counsel_to_proceed", "ruling": None, "reasoning": None, "next_recommended_speaker": "learner"})

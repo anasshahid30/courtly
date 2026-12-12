@@ -152,6 +152,20 @@ def has_rag_context(response: RetrievalResponse) -> bool:
     return response.rag_available and len(response.results) > 0
 
 
+def has_unresolved_source_references(text: str, retrieved_references: list[str]) -> bool:
+    """Detect explicit citation labels in generated text that do not resolve to retrieval output."""
+    candidates = re.findall(
+        r"(?i)(?:\[Reference:\s*([^\]]+)\]|\[Source:\s*([^\]]+)\])",
+        text,
+    )
+    refs = [reference.strip().casefold() for reference in retrieved_references]
+    for groups in candidates:
+        candidate = next((item.strip().casefold() for item in groups if item), "")
+        if not candidate or candidate not in refs:
+            return True
+    return bool(re.search(r"(?i)\(See\s+", text) and not any(ref and ref in text.casefold() for ref in refs))
+
+
 _NEUTRAL_JURISDICTIONS = {"", "demo jurisdiction", "undecided", "none", "neutral"}
 
 
@@ -194,5 +208,11 @@ async def retrieve_prompt_rag_context(
         return "", []
 
     prompt_section = build_rag_prompt_section(response, max_results=top_k)
-    sources = [r.source_reference for r in response.results[:top_k]]
+    # Expose only actual, non-empty retrieval references; a reference is provenance,
+    # not proof that any generated proposition is correct.
+    sources = list(dict.fromkeys(
+        result.source_reference.strip()
+        for result in response.results[:top_k]
+        if result.source_reference and result.source_reference.strip()
+    ))
     return prompt_section, sources

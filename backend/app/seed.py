@@ -3,7 +3,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.core.levels import PASS_THRESHOLD
+from app.core.levels import LEVEL_PASS_THRESHOLDS
 from app.db import Base, SessionLocal, engine
 from app.models import Case, Level, LevelProgress
 
@@ -11,31 +11,31 @@ DEFAULT_LEVELS = [
     {
         "number": 1,
         "title": "Foundation",
-        "pass_threshold": PASS_THRESHOLD,
+        "pass_threshold": LEVEL_PASS_THRESHOLDS[1],
         "certificate_threshold": None,
     },
     {
         "number": 2,
         "title": "Developing Advocate",
-        "pass_threshold": PASS_THRESHOLD,
+        "pass_threshold": LEVEL_PASS_THRESHOLDS[2],
         "certificate_threshold": None,
     },
     {
         "number": 3,
         "title": "Practicing Advocate",
-        "pass_threshold": PASS_THRESHOLD,
+        "pass_threshold": LEVEL_PASS_THRESHOLDS[3],
         "certificate_threshold": None,
     },
     {
         "number": 4,
         "title": "Advanced Advocate",
-        "pass_threshold": PASS_THRESHOLD,
+        "pass_threshold": LEVEL_PASS_THRESHOLDS[4],
         "certificate_threshold": None,
     },
     {
         "number": 5,
         "title": "Courtroom Proficiency",
-        "pass_threshold": PASS_THRESHOLD,
+        "pass_threshold": LEVEL_PASS_THRESHOLDS[5],
         "certificate_threshold": None,
     },
 ]

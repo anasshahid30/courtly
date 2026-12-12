@@ -1,0 +1,12 @@
+{
+  "final_level": 5,
+  "certificate_threshold": 90,
+  "pass_thresholds": {"1": 65, "2": 70, "3": 75, "4": 80, "5": 85},
+  "guidance": {
+    "1": "Use plain language, explain one concept at a time, and provide clear procedural prompts. Do not lower factual or legal accuracy standards.",
+    "2": "Use concise explanations and moderate scaffolding; identify the next procedural step while expecting the learner to connect facts to the issue.",
+    "3": "Expect structured arguments and evidence-based answers; give limited prompts and ask the learner to explain the connection.",
+    "4": "Use multi-issue arguments and competing evidence; expect independent analysis and concise responses to judicial questions.",
+    "5": "Expect independent, nuanced analysis across the full record, alternatives, and counterarguments; provide minimal guidance and never exceed the simulation's supported authority."
+  }
+}

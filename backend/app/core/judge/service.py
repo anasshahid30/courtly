@@ -1,4 +1,7 @@
+import re
+
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.context.service import CourtroomContextService
@@ -20,7 +23,7 @@ from app.core.llm.exceptions import (
     LLMTimeoutError,
 )
 from app.core.rag.config import rag_settings
-from app.core.rag.context import retrieve_prompt_rag_context
+from app.core.rag.context import has_unresolved_source_references, retrieve_prompt_rag_context
 from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service
 from app.core.trial import (
     RULING_OVERRULED,
@@ -125,6 +128,7 @@ class JudgeService:
             pending_objection=pending_obj,
             jurisdiction=context.case.jurisdiction,
             rag_context_str=rag_context_str or None,
+            level_number=session.level_number,
         )
 
         # 4. Invoke LLM client with strict error boundary
@@ -151,8 +155,13 @@ class JudgeService:
             )
 
         # 5. Parse and normalize decision
-        parsed = parse_judge_llm_response(llm_resp.text, session.current_stage)
-        decision = JudgeDecision(**parsed)
+        try:
+            parsed = parse_judge_llm_response(llm_resp.text, session.current_stage)
+            decision = JudgeDecision(**parsed)
+        except (ValueError, ValidationError) as exc:
+            raise HTTPException(status_code=502, detail="Judicial AI returned an invalid structured decision; no turn was recorded.") from exc
+        if has_unresolved_source_references(decision.spoken_text, rag_sources):
+            raise HTTPException(status_code=502, detail="Judicial AI cited a source that was not retrieved; no turn was recorded.")
 
         # 6. Atomic Persistence using existing models
         applied_ruling = None
@@ -219,7 +228,7 @@ class JudgeService:
             )
 
         # Duplicate ruling prevention
-        if db_obj.ruling != RULING_PENDING:
+        if db_obj.ruling != RULING_PENDING or (db_obj.reasoning or "").startswith("FACILITATOR_REQUIRED:"):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Objection #{db_obj.id} has already been ruled upon with ruling '{db_obj.ruling}'.",
@@ -257,6 +266,7 @@ class JudgeService:
             pending_objection=obj_ctx,
             jurisdiction=context.case.jurisdiction,
             rag_context_str=rag_context_str or None,
+            level_number=session.level_number,
         )
 
         # 3. Call LLM with error handling (no persistence before success)
@@ -282,36 +292,34 @@ class JudgeService:
                 detail="Judicial AI service is temporarily unavailable.",
             )
 
-        parsed = parse_judge_llm_response(llm_resp.text, session.current_stage)
+        try:
+            parsed = parse_judge_llm_response(llm_resp.text, session.current_stage)
+            decision = JudgeDecision(**parsed)
+        except (ValueError, ValidationError):
+            decision = None
 
-        # Ensure valid ruling is resolved
-        ruling = parsed.get("ruling")
-        if ruling not in (RULING_SUSTAINED, RULING_OVERRULED):
-            # Fallback inspection of spoken text
-            lower_text = parsed.get("spoken_text", "").lower()
-            if "sustained" in lower_text:
-                ruling = RULING_SUSTAINED
-            elif "overruled" in lower_text:
-                ruling = RULING_OVERRULED
-            else:
-                # Default to sustained if clear evidentiary defect noted, else overruled
-                ruling = RULING_SUSTAINED if db_obj.objection_type in ("hearsay", "leading") else RULING_OVERRULED
-
-        reasoning = parsed.get("reasoning")
-        if not reasoning:
-            reasoning = (
-                f"Objection on grounds of {db_obj.objection_type} {ruling} pursuant to courtroom evidentiary rules."
-            )
-
-        spoken_text = parsed.get("spoken_text")
-        if not spoken_text or spoken_text.startswith("{"):
-            spoken_text = f"Objection {ruling}. {reasoning}"
+        ruling = decision.ruling if decision else None
+        reasoning = decision.reasoning if decision else None
+        spoken_text = decision.spoken_text if decision else "The available record is insufficient to rule under the stated simulation rules. Facilitator review is required."
+        if ruling and not self._reason_is_record_specific(reasoning, db_obj.grounds, context.transcript):
+            ruling = None
+            reasoning = None
+            spoken_text = "The proposed ruling is not sufficiently tied to the available record. The objection remains unresolved; facilitator review is required."
+        elif ruling is None:
+            spoken_text = "The available record is insufficient to determine this objection under the stated simulation rules. The objection remains unresolved; facilitator review is required."
+            reasoning = "FACILITATOR_REQUIRED: available record does not establish enough facts for a simulation-rule determination."
+        if decision and has_unresolved_source_references(decision.spoken_text, rag_sources):
+            ruling = None
+            reasoning = "FACILITATOR_REQUIRED: proposed source reference could not be resolved to retrieved material."
+            spoken_text = "The proposed source reference could not be resolved. The objection remains unresolved; facilitator review is required."
 
         # 4. Atomic Database Update
         def _apply_objection_ruling(tx_db: DbSession) -> None:
             target_obj = tx_db.get(Objection, objection_id)
-            if target_obj:
+            if target_obj and ruling in (RULING_SUSTAINED, RULING_OVERRULED):
                 target_obj.ruling = ruling
+                target_obj.reasoning = reasoning
+            elif target_obj:
                 target_obj.reasoning = reasoning
 
         judge_turn = create_turn_atomically(
@@ -333,6 +341,18 @@ class JudgeService:
             reasoning=db_obj.reasoning,
             judge_turn_id=judge_turn.id,
             judge_spoken_text=judge_turn.text,
-            procedural_action=parsed.get("procedural_action") or f"{ruling}_objection",
+            procedural_action=(decision.procedural_action if decision else None) or (f"{ruling}_objection" if ruling else "facilitator_review_required"),
             rag_sources=rag_sources,
+            facilitator_required=ruling is None,
         )
+
+    @staticmethod
+    def _reason_is_record_specific(reasoning: str | None, grounds: str, transcript) -> bool:
+        """Require a ruling rationale to share a concrete term with the stated record."""
+        if not reasoning or len(reasoning.strip()) < 20:
+            return False
+        record = " ".join([grounds, *(turn.text for turn in transcript)])
+        excluded = {"objection", "hearsay", "leading", "relevance", "speculation", "foundation", "argumentative", "other", "type"}
+        words = {w.casefold() for w in re.findall(r"[a-zA-Z]{4,}", record)} - excluded
+        reason_words = {w.casefold() for w in re.findall(r"[a-zA-Z]{4,}", reasoning)} - excluded
+        return bool(words.intersection(reason_words))

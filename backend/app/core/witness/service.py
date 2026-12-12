@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.context.formatter import get_stage_name
@@ -113,6 +114,7 @@ class WitnessService:
             target_witness=target_witness,
             user_prompt=user_prompt,
             stage_index=session.current_stage,
+            level_number=session.level_number,
         )
 
         # 5. Invoke LLM client with error boundary
@@ -139,8 +141,11 @@ class WitnessService:
             )
 
         # 6. Parse and normalize response
-        parsed = parse_witness_llm_response(llm_resp.text, target_witness.id, target_witness.name)
-        decision = WitnessDecision(**parsed)
+        try:
+            parsed = parse_witness_llm_response(llm_resp.text, target_witness.id, target_witness.name)
+            decision = WitnessDecision(**parsed)
+        except (ValueError, ValidationError) as exc:
+            raise HTTPException(status_code=502, detail="Witness AI returned an invalid structured decision; no turn was recorded.") from exc
 
         # 7. Atomic Persistence using existing Turn model
         turn = create_turn_atomically(

@@ -296,7 +296,7 @@ def test_repeated_submission_after_conflict_leaves_no_extra_record():
 
 
 def test_existing_objection_evaluation_workflow_passes():
-    """Verifies that evaluation changes ruling from pending and allows subsequent objection."""
+    """An unresolved ruling remains pending and blocks later objections pending review."""
     token, session_id, turn_ids = _setup_session_with_turns(2, "eval_workflow")
     res1 = client.post(
         f"/api/v1/sessions/{session_id}/objections",
@@ -313,24 +313,26 @@ def test_existing_objection_evaluation_workflow_passes():
     )
     assert eval_res.status_code == 200
     eval_data = eval_res.json()
-    assert eval_data["ruling"] in ("sustained", "overruled")
+    assert eval_data["ruling"] == "pending"
+    assert eval_data["facilitator_required"] is True
     assert eval_data["judge_turn_id"] is not None
     assert eval_data["reasoning"] is not None
 
-    # Check DB status is updated to non-pending
+    # Insufficient record information is retained transparently for human review.
     db = SessionLocal()
     db_obj = db.get(Objection, obj_id)
-    assert db_obj.ruling in ("sustained", "overruled")
+    assert db_obj.ruling == "pending"
+    assert db_obj.reasoning.startswith("FACILITATOR_REQUIRED:")
     db.close()
 
-    # Next objection submission must be accepted
+    # A second objection cannot advance the session while facilitator review is pending.
     res2 = client.post(
         f"/api/v1/sessions/{session_id}/objections",
         headers={"Authorization": f"Bearer {token}"},
         json={"turn_id": turn_ids[1], "objection_type": "relevance", "grounds": "New relevance challenge."},
     )
-    assert res2.status_code == 201
-    assert res2.json()["ruling"] == "pending"
+    assert res2.status_code == 409
+    assert "already pending" in res2.json()["detail"]
 
 
 def test_concurrent_objection_submissions_produce_at_most_one_pending():

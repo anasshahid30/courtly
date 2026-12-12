@@ -28,9 +28,6 @@ class RAGSettings(BaseSettings):
     # The application starts and all existing courtroom features work normally.
     COURTLY_ENV: str = "development"
     RAG_ENABLED: bool = True
-    # Explicit opt-in required to run mock hash embeddings when COURTLY_ENV=production
-    RAG_ALLOW_MOCK_IN_PRODUCTION: bool = False
-
     # ── Embedding provider ────────────────────────────────────────────────
     # Supported values: "local_onnx" | "openai" | "mock"
     # "mock" uses a deterministic hash-based embedding (testing/offline only).
@@ -149,11 +146,11 @@ class RAGSettings(BaseSettings):
         if not self.RAG_ENABLED:
             return "RAG is disabled (RAG_ENABLED=false)."
         if self.is_mock_provider:
-            if self.is_production and not self.RAG_ALLOW_MOCK_IN_PRODUCTION:
+            if self.is_production:
                 return (
-                    "Production deployment cannot use mock hash embeddings by default. "
+                    "Production deployment cannot use mock hash embeddings. "
                     "Configure EMBEDDING_PROVIDER=openai with EMBEDDING_API_KEY, set "
-                    "RAG_ENABLED=false, or explicitly set RAG_ALLOW_MOCK_IN_PRODUCTION=true."
+                    "RAG_ENABLED=false, or configure the verified local embedding provider."
                 )
             return None
         if self.is_local_provider:

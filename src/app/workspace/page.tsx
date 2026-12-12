@@ -23,7 +23,7 @@ import { getAuthToken } from '@/services/http';
 import type { LegalDocument } from '@/types';
 import { toast } from 'sonner';
 
-interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number; summaryText?: string; jurisdiction?: string }[]; timestamp: string; }
+interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number; summaryText?: string; jurisdiction?: string; sourceName?: string; verificationStatus?: string; url?: string }[]; timestamp: string; }
 
 const IS_REAL_MODE = process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
 
@@ -427,6 +427,29 @@ export default function WorkspacePage() {
                             <ShieldCheck className="w-3 h-3 text-primary" />
                             <span className="font-medium">{cit.title}</span>
                             <span className="text-muted-foreground font-mono">({cit.citationString})</span>
+                            <Badge variant="outline" className="text-[9px]">
+                              {cit.sourceName || 'Source provenance unavailable'}
+                            </Badge>
+                            <Badge variant="outline" className="text-[9px]">
+                              {cit.jurisdiction || 'Jurisdiction unverified'}
+                            </Badge>
+                            <Badge variant="outline" className="text-[9px]">
+                              {cit.verificationStatus === 'verified'
+                                ? 'Verified source'
+                                : cit.verificationStatus === 'pending_review'
+                                  ? 'Pending review'
+                                  : 'Unverified / educational'}
+                            </Badge>
+                            {cit.url && (
+                              <a
+                                href={cit.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[9px] underline underline-offset-2"
+                              >
+                                Source record
+                              </a>
+                            )}
                             <Badge variant="outline" className="text-[9px] font-mono">
                               {(cit.relevanceScore * 100).toFixed(0)}%
                             </Badge>

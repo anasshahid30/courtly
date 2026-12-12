@@ -695,26 +695,26 @@ def test_rag_mode_distinction_and_production_guard(tmp_path: Path):
     assert dev_mock.rag_mode == "mock"
     assert dev_mock.is_configured is True
 
-    # Production blocks mock unless explicitly opted in
+    # Production blocks mock embeddings, including explicit opt-in attempts.
     prod_mock_blocked = _make_rag_settings(
         tmp_path,
         COURTLY_ENV="production",
         EMBEDDING_PROVIDER="mock",
-        RAG_ALLOW_MOCK_IN_PRODUCTION=False,
     )
     assert prod_mock_blocked.rag_mode == "unavailable"
     assert prod_mock_blocked.is_configured is False
-    with pytest.raises(EmbeddingConfigError, match="RAG_ALLOW_MOCK_IN_PRODUCTION"):
+    with pytest.raises(EmbeddingConfigError, match="disallowed in production"):
         get_embedding_provider(prod_mock_blocked)
 
     prod_mock_explicit = _make_rag_settings(
         tmp_path,
         COURTLY_ENV="production",
         EMBEDDING_PROVIDER="mock",
-        RAG_ALLOW_MOCK_IN_PRODUCTION=True,
     )
-    assert prod_mock_explicit.rag_mode == "mock"
-    assert prod_mock_explicit.is_configured is True
+    assert prod_mock_explicit.rag_mode == "unavailable"
+    assert prod_mock_explicit.is_configured is False
+    with pytest.raises(EmbeddingConfigError, match="disallowed in production"):
+        get_embedding_provider(prod_mock_explicit)
 
     # Real mode vs missing API key
     real_cfg = _make_rag_settings(

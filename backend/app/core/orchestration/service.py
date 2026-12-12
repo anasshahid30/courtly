@@ -156,6 +156,7 @@ class CourtroomOrchestratorService:
                 ruling=pending_obj.ruling,
                 reasoning=pending_obj.reasoning,
                 created_at=pending_obj.created_at,
+                facilitator_required=ruling_out.facilitator_required,
             )
 
             # If the student submitted a new turn AFTER the objected turn, continue to Case B
@@ -719,4 +720,5 @@ class CourtroomOrchestratorService:
             ruling=objection.ruling,
             reasoning=objection.reasoning,
             created_at=objection.created_at,
+            facilitator_required=ruling_out.facilitator_required,
         )

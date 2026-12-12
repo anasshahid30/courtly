@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.context.service import CourtroomContextService
@@ -19,7 +20,7 @@ from app.core.opposing_counsel.prompts import (
     parse_opposing_counsel_llm_response,
 )
 from app.core.rag.config import rag_settings
-from app.core.rag.context import retrieve_prompt_rag_context
+from app.core.rag.context import has_unresolved_source_references, retrieve_prompt_rag_context
 from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service
 from app.core.trial import (
     SPEAKER_OPPOSING_COUNSEL,
@@ -118,6 +119,7 @@ class OpposingCounselService:
             defendant_party=def_name,
             defendant_counsel=def_counsel,
             rag_context_str=rag_context_str or None,
+            level_number=session.level_number,
         )
 
         # 4. Invoke LLM client with strict error boundary
@@ -144,8 +146,13 @@ class OpposingCounselService:
             )
 
         # 5. Parse and normalize decision
-        parsed = parse_opposing_counsel_llm_response(llm_resp.text, session.current_stage)
-        decision = OpposingCounselDecision(**parsed)
+        try:
+            parsed = parse_opposing_counsel_llm_response(llm_resp.text, session.current_stage)
+            decision = OpposingCounselDecision(**parsed)
+        except (ValueError, ValidationError) as exc:
+            raise HTTPException(status_code=502, detail="Opposing Counsel AI returned an invalid structured decision; no turn was recorded.") from exc
+        if has_unresolved_source_references(decision.spoken_text, rag_sources):
+            raise HTTPException(status_code=502, detail="Opposing Counsel AI cited a source that was not retrieved; no turn was recorded.")
 
         # 6. Atomic Persistence using existing Turn model
         turn = create_turn_atomically(

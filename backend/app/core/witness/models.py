@@ -1,4 +1,9 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+Certainty = Literal["high", "moderate", "uncertain", "does_not_recall"]
+KnowledgeSource = Literal["personal_observation", "document_record", "recollection", "hearsay_received", "outside_knowledge"]
 
 
 class WitnessDecision(BaseModel):
@@ -6,17 +11,15 @@ class WitnessDecision(BaseModel):
     Internal structured decision produced by the Witness evaluation.
     """
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="forbid", strict=True)
 
     spoken_text: str = Field(..., description="Spoken verbal answer given by the witness on the stand")
     witness_id: str = Field(..., description="Identifier of the testifying witness")
     witness_name: str = Field(..., description="Full name of the testifying witness")
-    certainty_level: str | None = Field(
-        default=None,
+    certainty_level: Certainty = Field(
         description="Level of certainty ('high', 'moderate', 'uncertain', 'does_not_recall')",
     )
-    knowledge_source: str | None = Field(
-        default=None,
+    knowledge_source: KnowledgeSource = Field(
         description="Basis of knowledge ('personal_observation', 'document_record', 'recollection', 'hearsay_received', 'outside_knowledge')",
     )
 

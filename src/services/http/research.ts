@@ -123,6 +123,12 @@ function adaptRAGResultToCitation(r: BackendRAGRetrievalResult): LegalCitation {
     citationString: r.source_reference,
     relevanceScore: r.similarity_score,
     summaryText: r.passage,
+    url: r.source_url || undefined,
+    verificationStatus: r.is_synthetic
+      ? 'unverified'
+      : r.verification_status === 'VERIFIED'
+        ? 'verified'
+        : 'pending_review',
   };
 }
 

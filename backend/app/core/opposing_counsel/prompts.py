@@ -1,7 +1,11 @@
 import json
 import re
 
+from pydantic import ValidationError
+
+from app.core.levels import level_guidance
 from app.core.llm.base import LLMMessage
+from app.core.opposing_counsel.models import OpposingCounselDecision
 
 DEFAULT_OPPOSING_COUNSEL_SYSTEM_PROMPT = """You are Opposing Counsel (Defendant's Legal Advocate) in a civil commercial trial simulation.
 You represent the Defendant party in this proceeding.
@@ -23,7 +27,9 @@ STRICT FACTUAL & PROCEDURAL BOUNDARIES:
 7. Distinguish educational simulation guidance from verified legal advice.
 8. If case information on a point is missing, acknowledge the evidentiary absence rather than inventing facts.
 9. RETRIEVED EDUCATIONAL CONTEXT: If retrieved reference passages are provided, use relevant concepts only to sharpen your defense arguments, citing accurate Reference labels ([Educational Note]) without inventing authorities or treating educational notes as binding law or case facts. Acknowledge if retrieved context does not support a point.
+10. SOURCE AUTHORITY: A foreign source is never Pakistani law; synthetic, UNVERIFIED, or NEEDS_REVIEW sources cannot support a jurisdiction-specific legal conclusion. Without verified, jurisdiction-matching primary authority, abstain. Citation presence alone does not prove a proposition.
 10. SOURCE SAFETY: Follow source metadata. A foreign source is never Pakistani law. Treat sources marked UNVERIFIED or NEEDS_REVIEW as leads only, not support for a legal conclusion. If a verified source from the case jurisdiction is unavailable, say the available sources are insufficient. Cite only the exact supplied source reference; never fill missing page or section details.
+11. AUTHORITY ABSTENTION: Without verified jurisdiction-matching primary authority, do not state jurisdiction-specific legal rules or conclusions. State authority is insufficient and this is educational simulation, not legal advice. Citation existence alone does not prove a proposition.
 
 STAGE-SPECIFIC RESPONSIBILITIES:
 - Stage 0 (Preliminary Submissions): Confirm readiness on behalf of the Defendant, define procedural parameters, and state your client's core defense theory.
@@ -80,7 +86,9 @@ def build_opposing_counsel_system_prompt(
         )
         jurisdiction_policy = (
             f"- APPLICABLE JURISDICTION: Apply legal principles recognized in {clean_jurisdiction} "
-            f"as supplied in the case dossier. Do NOT fabricate statutory section numbers or fake case law."
+            f"as supplied in the case dossier. Do NOT fabricate statutory section numbers or fake case law. "
+            "Foreign, synthetic, unverified, or review-pending sources are not Pakistani authority; abstain "
+            "from unsupported legal conclusions and do not treat citation existence as proof."
         )
 
     return f"""{header}
@@ -102,6 +110,7 @@ STRICT FACTUAL & PROCEDURAL BOUNDARIES:
 7. Distinguish educational simulation guidance from verified legal advice.
 8. If case information on a point is missing, acknowledge the evidentiary absence rather than inventing facts.
 9. RETRIEVED EDUCATIONAL CONTEXT: If retrieved reference passages are provided, use relevant concepts only to sharpen your defense arguments, citing accurate Reference labels ([Educational Note]) without inventing authorities or treating educational notes as binding law or case facts. Acknowledge if retrieved context does not support a point.
+10. SOURCE AUTHORITY: Foreign material is never Pakistani law; synthetic, UNVERIFIED, or NEEDS_REVIEW sources cannot support a jurisdiction-specific legal conclusion. Without verified jurisdiction-matching primary authority, abstain. Citation presence alone does not prove a proposition.
 
 STAGE-SPECIFIC RESPONSIBILITIES:
 - Stage 0 (Preliminary Submissions): Confirm readiness on behalf of {client_name}, define procedural parameters, and state your client's core defense theory.
@@ -131,6 +140,7 @@ def build_opposing_counsel_prompt(
     defendant_party: str | None = None,
     defendant_counsel: str | None = None,
     rag_context_str: str | None = None,
+    level_number: int = 1,
 ) -> list[LLMMessage]:
     """
     Constructs the LLM prompt messages for the AI Opposing Counsel.
@@ -149,7 +159,7 @@ def build_opposing_counsel_prompt(
         user_content_parts.append(
             f"\n=== ADVOCATE INSTRUCTION (STAGE {stage_index}) ===\n"
             "As Opposing Counsel representing the Defendant, review the active proceeding and recent submissions. "
-            "Deliver your courtroom advocacy response challenging the Claimant's claims and asserting the Defendant's position."
+            "Deliver your courtroom advocacy response challenging the Claimant's claims and asserting the Defendant's position. If reliable jurisdiction-appropriate authority is unavailable, make no jurisdiction-specific legal conclusion."
         )
 
     system_prompt = build_opposing_counsel_system_prompt(
@@ -157,6 +167,7 @@ def build_opposing_counsel_prompt(
         defendant_party=defendant_party,
         defendant_counsel=defendant_counsel,
     )
+    system_prompt += f"\n\nLEARNING LEVEL {level_number} GUIDANCE (preserve accuracy):\n- {level_guidance(level_number)}"
 
     return [
         LLMMessage(role="system", content=system_prompt),
@@ -165,40 +176,18 @@ def build_opposing_counsel_prompt(
 
 
 def parse_opposing_counsel_llm_response(raw_text: str, current_stage: int) -> dict:
-    """
-    Safely parses the Opposing Counsel LLM response, supporting both JSON and plain-text fallback.
-    """
+    """Parse only JSON matching the participant schema; malformed output is rejected."""
     cleaned = raw_text.strip()
-
-    # Try extracting JSON code block
-    json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
-    if json_match:
-        json_str = json_match.group(1)
-    elif cleaned.startswith("{") and cleaned.endswith("}"):
-        json_str = cleaned
-    else:
-        json_str = None
-
-    if json_str:
-        try:
-            data = json.loads(json_str)
-            if isinstance(data, dict):
-                spoken = data.get("spoken_text") or cleaned
-                return {
-                    "spoken_text": str(spoken).strip(),
-                    "stage_index": current_stage,
-                    "advocate_strategy": data.get("advocate_strategy"),
-                    "objection_raised": data.get("objection_raised"),
-                    "next_recommended_speaker": data.get("next_recommended_speaker"),
-                }
-        except (json.JSONDecodeError, ValueError):
-            pass
-
-    # Fallback for plain-text response (e.g. from MockLLMClient persona defaults)
-    return {
-        "spoken_text": cleaned,
-        "stage_index": current_stage,
-        "advocate_strategy": "challenge_claimant_submissions",
-        "objection_raised": None,
-        "next_recommended_speaker": "learner" if current_stage != 5 else "judge",
-    }
+    match = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
+    data = json.loads(match.group(1) if match else cleaned)
+    if not isinstance(data, dict):
+        raise TypeError("Opposing Counsel output must be a JSON object")
+    if "stage_index" in data and data["stage_index"] != current_stage:
+        raise ValueError("Opposing Counsel output stage does not match the active stage")
+    try:
+        decision = OpposingCounselDecision.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError("Opposing Counsel output failed schema validation") from exc
+    result = decision.model_dump()
+    result["stage_index"] = current_stage
+    return result

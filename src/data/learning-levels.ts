@@ -3,6 +3,9 @@
 // ============================================================
 
 import type { AdvocacyLevel, Achievement, CertificateRecord } from '@/types';
+import levelConfig from '../../shared/learning_levels.json';
+
+const passThresholds = levelConfig.pass_thresholds as Record<string, number>;
 
 export const mockAdvocacyLevels: AdvocacyLevel[] = [
   {
@@ -11,7 +14,7 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     subtitle: 'Core Courtroom Etiquette & Procedural Basics',
     description: 'Master courtroom conventions, addressing the bench, identifying legal issues, and framing preliminary submissions with formal register.',
     badge: 'Foundation Advocate',
-    minPassingScore: 65,
+    minPassingScore: passThresholds['1'],
     totalRequiredSimulations: 3,
     progressPercentage: 100,
     isUnlocked: true,
@@ -19,19 +22,19 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     assessmentRequirement: 'Demonstrate appropriate courtroom decorum and deliver structured opening submissions.',
     requiredSkills: [
       'Courtroom etiquette & addressing the Bench',
-      'Basic Civil Procedure Rules (CPR)',
+      'England & Wales comparative procedure exercise: Civil Procedure Rules (CPR); not Pakistani procedural law',
       'Identifying actionable legal issues in contract disputes',
       'Preliminary housekeeping and appearances',
       'Understanding courtroom participant roles',
     ],
     learningObjectives: [
-      'Understand formal modes of address (e.g., "My Lord", "Your Honour")',
+      'Practice formal modes of address in this simulation (forms such as "My Lord" are jurisdiction-specific and are not presented as Pakistani court requirements)',
       'Deliver clear appearances for Claimant or Defendant',
       'Frame core legal contentions without argumentative digressions',
     ],
     milestones: [
       { id: 'm1-1', title: 'First Appearance', description: 'Complete a preliminary submissions hearing', category: 'etiquette', isCompleted: true, requiredSkillScore: 70 },
-      { id: 'm1-2', title: 'Issue Spotter', description: 'Accurately identify breach of contract under Sale of Goods Act', category: 'reasoning', isCompleted: true, requiredSkillScore: 75 },
+      { id: 'm1-2', title: 'Issue Spotter', description: 'England & Wales comparative exercise: identify a contract issue using the Sale of Goods Act 1979; not Pakistani law.', category: 'reasoning', isCompleted: true, requiredSkillScore: 75 },
       { id: 'm1-3', title: 'Pleader’s Register', description: 'Maintain formal courtroom speech throughout dialogue', category: 'advocacy', isCompleted: true, requiredSkillScore: 75 },
     ],
   },
@@ -39,9 +42,9 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     levelNumber: 2,
     title: 'Developing Advocate',
     subtitle: 'Opening Submissions & Evidence Foundation',
-    description: 'Learn to structure persuasive opening statements, apply statutory authorities (Sale of Goods Act, UCTA), and present initial documentary exhibits.',
+    description: 'Learn to structure persuasive opening statements and study England & Wales comparative statutory materials (Sale of Goods Act 1979 and UCTA), not Pakistani law.',
     badge: 'Developing Advocate',
-    minPassingScore: 70,
+    minPassingScore: passThresholds['2'],
     totalRequiredSimulations: 4,
     progressPercentage: 100,
     isUnlocked: true,
@@ -61,7 +64,7 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     ],
     milestones: [
       { id: 'm2-1', title: 'Opening Mastery', description: 'Score above 80% on opening argument clarity', category: 'advocacy', isCompleted: true, requiredSkillScore: 80 },
-      { id: 'm2-2', title: 'Statutory Grounding', description: 'Cite Sale of Goods Act 1979 Section 14 in submissions', category: 'evidence', isCompleted: true, requiredSkillScore: 75 },
+      { id: 'm2-2', title: 'Statutory Grounding', description: 'England & Wales comparative exercise: cite Sale of Goods Act 1979 section 14; not Pakistani law.', category: 'evidence', isCompleted: true, requiredSkillScore: 75 },
       { id: 'm2-3', title: 'Exhibit Tender', description: 'Formally tender Exhibit A without procedural defect', category: 'procedure', isCompleted: true, requiredSkillScore: 80 },
     ],
   },
@@ -69,9 +72,9 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     levelNumber: 3,
     title: 'Practicing Advocate',
     subtitle: 'Witness Examination, Cross & Evidentiary Objections',
-    description: 'Conduct witness examinations, handle hostile cross-examinations, raise timely evidentiary objections under Civil Evidence Act 1995, and respond to judicial interventions.',
+    description: 'Conduct witness examinations and study England & Wales comparative evidentiary exercises under the Civil Evidence Act 1995; this is not Pakistani law.',
     badge: 'Practicing Advocate',
-    minPassingScore: 75,
+    minPassingScore: passThresholds['3'],
     totalRequiredSimulations: 5,
     progressPercentage: 68,
     isUnlocked: true,
@@ -92,8 +95,8 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     milestones: [
       { id: 'm3-1', title: 'Objection Sustained', description: 'Have an objection sustained by the Presiding Judge', category: 'procedure', isCompleted: true, requiredSkillScore: 80 },
       { id: 'm3-2', title: 'Witness Control', description: 'Complete cross-examination of defendant logistics director', category: 'advocacy', isCompleted: true, requiredSkillScore: 78 },
-      { id: 'm3-3', title: 'Hearsay Shield', description: 'Challenge out-of-court statements under Civil Evidence Act 1995', category: 'evidence', isCompleted: false, requiredSkillScore: 80 },
-      { id: 'm3-4', title: 'Mitigation Defense', description: 'Argue duty of mitigation under Hadley v Baxendale', category: 'reasoning', isCompleted: false, requiredSkillScore: 82 },
+      { id: 'm3-3', title: 'Hearsay Shield', description: 'England & Wales comparative exercise: examine out-of-court statements under Civil Evidence Act 1995; not Pakistani law.', category: 'evidence', isCompleted: false, requiredSkillScore: 80 },
+      { id: 'm3-4', title: 'Mitigation Defense', description: 'England & Wales comparative exercise: discuss Hadley v Baxendale; not Pakistani authority.', category: 'reasoning', isCompleted: false, requiredSkillScore: 82 },
     ],
   },
   {
@@ -102,12 +105,12 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     subtitle: 'Complex Commercial Disputes & Judicial Interventions',
     description: 'Tackle multi-party commercial litigation, partnership dissolutions, urgent injunctive relief, and rapid-fire bench inquiries from appellate-level judges.',
     badge: 'Senior Advocate',
-    minPassingScore: 80,
+    minPassingScore: passThresholds['4'],
     totalRequiredSimulations: 6,
     progressPercentage: 0,
     isUnlocked: false,
     isCompleted: false,
-    assessmentRequirement: 'Successfully defend or prosecute a multi-issue commercial arbitration or High Court commercial action.',
+    assessmentRequirement: 'England & Wales comparative simulation: handle a multi-issue commercial arbitration or High Court action; not Pakistani law.',
     requiredSkills: [
       'Complex contract interpretation with competing implied terms',
       'Appellate-style oral submissions and bench dialogues',
@@ -123,7 +126,7 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     milestones: [
       { id: 'm4-1', title: 'Bench Interlocutory Master', description: 'Successfully navigate 5 rapid judicial inquiries', category: 'reasoning', isCompleted: false, requiredSkillScore: 85 },
       { id: 'm4-2', title: 'Impeachment Expert', description: 'Expose conflicting witness statements using Exhibit C', category: 'evidence', isCompleted: false, requiredSkillScore: 85 },
-      { id: 'm4-3', title: 'High Court Commercial Trial', description: 'Complete Re: Oakwood Partners LLP partnership dispute', category: 'advocacy', isCompleted: false, requiredSkillScore: 82 },
+      { id: 'm4-3', title: 'High Court Commercial Trial', description: 'England & Wales comparative exercise: complete the fictional Re: Oakwood Partners LLP partnership dispute.', category: 'advocacy', isCompleted: false, requiredSkillScore: 82 },
     ],
   },
   {
@@ -132,7 +135,7 @@ export const mockAdvocacyLevels: AdvocacyLevel[] = [
     subtitle: 'Comprehensive Clinical Mastery & Final Trial Assessment',
     description: 'The pinnacle of advocacy training. Conduct full unscripted simulated trials, argue complex legal precedents, and complete clinical exit assessments.',
     badge: 'Courtroom Master',
-    minPassingScore: 85,
+    minPassingScore: passThresholds['5'],
     totalRequiredSimulations: 8,
     progressPercentage: 0,
     isUnlocked: false,

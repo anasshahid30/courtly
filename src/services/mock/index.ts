@@ -13,6 +13,9 @@ import type {
   GuestAuthResponse
 } from '../interfaces';
 import { httpAuthService } from '../http/auth';
+import levelConfig from '../../../shared/learning_levels.json';
+
+const passThresholds = levelConfig.pass_thresholds as Record<string, number>;
 import type {
   StudentProfile, Simulation, SimulationSession, CaseFile,
   LegalDocument, LegalCitation, ResearchMessage, ResearchSession,
@@ -370,11 +373,11 @@ export class MockPerformanceService implements PerformanceService {
 
   async getLevels() {
     return [
-      { id: 1, number: 1, title: 'Level 1: Fundamentals of Advocacy', pass_threshold: 85, certificate_threshold: null, status: 'PASSED', best_score: 88, attempts: 1 },
-      { id: 2, number: 2, title: 'Level 2: Evidence & Cross-Examination', pass_threshold: 85, certificate_threshold: null, status: 'PASSED', best_score: 91, attempts: 2 },
-      { id: 3, number: 3, title: 'Level 3: Procedural Mastery', pass_threshold: 85, certificate_threshold: null, status: 'IN_PROGRESS', best_score: 79, attempts: 1 },
-      { id: 4, number: 4, title: 'Level 4: Appellate Advocacy', pass_threshold: 85, certificate_threshold: null, status: 'NOT_STARTED', best_score: null, attempts: 0 },
-      { id: 5, number: 5, title: 'Level 5: Advanced Commercial Court', pass_threshold: 85, certificate_threshold: 90, status: 'NOT_STARTED', best_score: null, attempts: 0 },
+      { id: 1, number: 1, title: 'Level 1: Fundamentals of Advocacy', pass_threshold: passThresholds['1'], certificate_threshold: null, status: 'PASSED', best_score: 88, attempts: 1 },
+      { id: 2, number: 2, title: 'Level 2: Evidence & Cross-Examination', pass_threshold: passThresholds['2'], certificate_threshold: null, status: 'PASSED', best_score: 91, attempts: 2 },
+      { id: 3, number: 3, title: 'Level 3: Procedural Mastery', pass_threshold: passThresholds['3'], certificate_threshold: null, status: 'IN_PROGRESS', best_score: 79, attempts: 1 },
+      { id: 4, number: 4, title: 'Level 4: Appellate Advocacy', pass_threshold: passThresholds['4'], certificate_threshold: null, status: 'NOT_STARTED', best_score: null, attempts: 0 },
+      { id: 5, number: 5, title: 'Level 5: Advanced Commercial Court', pass_threshold: passThresholds['5'], certificate_threshold: 90, status: 'NOT_STARTED', best_score: null, attempts: 0 },
     ];
   }
 }

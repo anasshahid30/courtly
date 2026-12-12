@@ -1,8 +1,12 @@
 import json
 import re
 
+from pydantic import ValidationError
+
 from app.core.context.models import CourtroomContext, WitnessContext
+from app.core.levels import level_guidance
 from app.core.llm.base import LLMMessage
+from app.core.witness.models import WitnessDecision
 
 WITNESS_SYSTEM_PROMPT_TEMPLATE = """You are a sworn witness ({witness_name}, {witness_role}) testifying under oath in a civil commercial trial simulation.
 
@@ -86,6 +90,7 @@ def build_witness_prompt(
     target_witness: WitnessContext,
     user_prompt: str | None = None,
     stage_index: int = 2,
+    level_number: int = 1,
 ) -> list[LLMMessage]:
     """
     Constructs the LLM prompt messages for the AI Witness with strict context isolation.
@@ -100,6 +105,7 @@ def build_witness_prompt(
         witness_name=target_witness.name,
         witness_role=target_witness.role,
     )
+    system_prompt += f"\n\nLEARNING LEVEL {level_number} GUIDANCE (preserve testimony boundaries):\n- {level_guidance(level_number)}"
 
     question_text = (
         user_prompt.strip()
@@ -121,51 +127,17 @@ def build_witness_prompt(
 
 
 def parse_witness_llm_response(raw_text: str, witness_id: str, witness_name: str) -> dict:
-    """
-    Safely parses the Witness LLM response, supporting both JSON and plain-text fallback.
-    """
+    """Parse only JSON matching the witness schema; missing metadata is not guessed."""
     cleaned = raw_text.strip()
-
-    # Try extracting JSON code block
-    json_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
-    if json_match:
-        json_str = json_match.group(1)
-    elif cleaned.startswith("{") and cleaned.endswith("}"):
-        json_str = cleaned
-    else:
-        json_str = None
-
-    if json_str:
-        try:
-            data = json.loads(json_str)
-            if isinstance(data, dict):
-                spoken = data.get("spoken_text") or cleaned
-                return {
-                    "spoken_text": str(spoken).strip(),
-                    "witness_id": witness_id,
-                    "witness_name": witness_name,
-                    "certainty_level": data.get("certainty_level", "high"),
-                    "knowledge_source": data.get("knowledge_source", "personal_observation"),
-                }
-        except (json.JSONDecodeError, ValueError):
-            pass
-
-    # Plain-text fallback (e.g. from MockLLMClient persona defaults)
-    lower = cleaned.lower()
-    certainty = "high"
-    source = "personal_observation"
-    if "not recall" in lower or "don't recall" in lower or "uncertain" in lower:
-        certainty = "does_not_recall"
-    elif "best of my knowledge" in lower or "recollection" in lower:
-        certainty = "moderate"
-        source = "recollection"
-    elif "told me" in lower or "heard" in lower:
-        source = "hearsay_received"
-
-    return {
-        "spoken_text": cleaned,
-        "witness_id": witness_id,
-        "witness_name": witness_name,
-        "certainty_level": certainty,
-        "knowledge_source": source,
-    }
+    match = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
+    data = json.loads(match.group(1) if match else cleaned)
+    if not isinstance(data, dict):
+        raise TypeError("Witness output must be a JSON object")
+    if set(data) - {"spoken_text", "certainty_level", "knowledge_source"}:
+        raise ValueError("Witness output contains unexpected fields")
+    data.update(witness_id=witness_id, witness_name=witness_name)
+    try:
+        decision = WitnessDecision.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError("Witness output failed schema validation") from exc
+    return decision.model_dump()
