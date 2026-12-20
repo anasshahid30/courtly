@@ -529,7 +529,7 @@ def test_witness_strictly_isolated_from_rag_corpus(tmp_path: Path):
 # ===========================================================================
 
 
-def test_rag_api_search_documents_admin_rbac_and_restart_persistence(tmp_path: Path):
+def test_rag_api_search_documents_admin_rbac_and_restart_persistence(tmp_path: Path, monkeypatch):
     """Tests /api/v1/rag/* endpoints, admin RBAC, validation, and SQLite persistence across restarts."""
     db_path = tmp_path / "persisted_rag.db"
     settings = _make_rag_settings(tmp_path, VECTOR_STORE_PATH=str(db_path))
@@ -568,12 +568,21 @@ def test_rag_api_search_documents_admin_rbac_and_restart_persistence(tmp_path: P
     )
     assert seed_res.status_code == 200
     assert seed_res.json()["documents_processed"] == 12
-    inventory = json.loads(
-        (Path(__file__).resolve().parents[2] / "data/legal_sources/inventory_report.json").read_text(
-            encoding="utf-8"
-        )
+    from app.routes import rag as rag_routes
+
+    inventory_path = tmp_path / "inventory_report.json"
+    inventory_path.write_text(
+        json.dumps(
+            {
+                "documents": [
+                    {"document_id": "test-unverified", "present_on_disk": True}
+                ]
+            }
+        ),
+        encoding="utf-8",
     )
-    unverified_id = inventory["documents"][0]["document_id"]
+    monkeypatch.setattr(rag_routes, "_LEGAL_INVENTORY", inventory_path)
+    unverified_id = "test-unverified"
     learner_ingest = client.post(
         f"/api/v1/rag/admin/inventory/{unverified_id}/ingest",
         headers={"Authorization": f"Bearer {learner_token}"},
