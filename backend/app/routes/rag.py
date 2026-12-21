@@ -73,7 +73,19 @@ class RAGDocumentOut(BaseModel):
     jurisdiction: str
     document_type: str = "unknown"
     issuing_authority: str = ""
+    author: str = "UNKNOWN"
+    publisher: str = "UNKNOWN"
+    source_url: str = ""
+    source_location: str = ""
     verification_status: str = "UNVERIFIED"
+    ingestion_permission: str = "UNVERIFIED"
+    processing_permission: str = "UNVERIFIED"
+    indexing_permission: str = "UNVERIFIED"
+    copyright_status: str = "UNVERIFIED"
+    license_status: str = "UNKNOWN"
+    publication_date: str | None = None
+    publication_year: str | None = None
+    edition: str | None = None
     source_type: str
     authority_level: str
     is_synthetic: bool
@@ -124,7 +136,7 @@ def get_rag_retrieval_dep(
 
 
 # ---------------------------------------------------------------------------
-# Public Authenticated Endpoints (Learners, Guests, Educators, Admins)
+# Authenticated RAG endpoints; runtime diagnostics are administrator-only.
 # ---------------------------------------------------------------------------
 
 
@@ -175,21 +187,31 @@ def list_indexed_documents(
         if domain and doc.get("domain") != domain:
             continue
         chunks = store.get_chunks_for_document(doc["document_id"])
+        try:
+            extra = json.loads(doc.get("extra_meta") or "{}")
+        except (json.JSONDecodeError, TypeError):
+            extra = {}
         results.append(
             RAGDocumentOut(
                 document_id=doc["document_id"],
                 title=doc["title"],
                 domain=doc["domain"],
                 jurisdiction=doc["jurisdiction"],
-                document_type=json.loads(doc.get("extra_meta") or "{}").get(
-                    "document_type", "synthetic_educational" if doc.get("is_synthetic", 1) else "unknown"
-                ),
-                issuing_authority=json.loads(doc.get("extra_meta") or "{}").get(
-                    "issuing_authority", ""
-                ),
-                verification_status=json.loads(doc.get("extra_meta") or "{}").get(
-                    "verification_status", "SYNTHETIC" if doc.get("is_synthetic", 1) else "UNVERIFIED"
-                ),
+                document_type=extra.get("document_type", "synthetic_educational" if doc.get("is_synthetic", 1) else "unknown"),
+                issuing_authority=extra.get("issuing_authority", ""),
+                author=extra.get("author", "UNKNOWN"),
+                publisher=extra.get("publisher", "UNKNOWN"),
+                source_url=extra.get("source_url", ""),
+                source_location=extra.get("source_location", ""),
+                verification_status=extra.get("verification_status", "SYNTHETIC" if doc.get("is_synthetic", 1) else "UNVERIFIED"),
+                ingestion_permission=extra.get("ingestion_permission", "UNVERIFIED"),
+                processing_permission=extra.get("processing_permission", "UNVERIFIED"),
+                indexing_permission=extra.get("indexing_permission", "UNVERIFIED"),
+                copyright_status=extra.get("copyright_status", "UNVERIFIED"),
+                license_status=extra.get("license_status", "UNKNOWN"),
+                publication_date=extra.get("publication_date"),
+                publication_year=extra.get("publication_year"),
+                edition=extra.get("edition"),
                 source_type=doc["source_type"],
                 authority_level=doc["authority_level"],
                 is_synthetic=bool(doc.get("is_synthetic", 1)),
@@ -203,7 +225,7 @@ def list_indexed_documents(
 
 @router.get("/status", response_model=RAGStatusOut)
 def get_rag_status(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(ROLE_ADMIN)),
     settings: RAGSettings = Depends(get_rag_settings_dep),
     store: SQLiteVectorStore = Depends(get_rag_store_dep),
 ) -> RAGStatusOut:
@@ -226,30 +248,35 @@ def get_rag_status(
     ):
         index_compatible = False
 
+    document_count = store.document_count()
+    chunk_count = store.chunk_count()
+    index_ready = document_count > 0 and chunk_count > 0
     mode = settings.rag_mode
-    if mode in ("mock", "real", "local") and not index_compatible:
+    if mode in ("mock", "real", "local") and (not index_compatible or not index_ready):
         mode = "unavailable"
 
     return RAGStatusOut(
         rag_enabled=settings.RAG_ENABLED,
-        rag_available=settings.is_configured and index_compatible,
+        rag_available=settings.is_configured and index_compatible and index_ready,
         rag_mode=mode,
         is_mock=settings.is_mock_provider and settings.RAG_ENABLED,
         unavailable_reason=settings.unavailable_reason
         or (
             None
-            if index_compatible
+            if index_compatible and index_ready
             else (
                 f"Incompatible index ({stored_model}, {stored_dim}d); "
-                f"expected ({expected_model}, {expected_dim}d). Re-ingest with --force."
+                f"expected ({expected_model}, {expected_dim}d). Use a backed-up re-index."
+                if not index_compatible
+                else "Vector index is empty. Index reviewed documents before retrieval."
             )
         ),
         embedding_provider=expected_provider,
         embedding_model=expected_model,
         embedding_dimension=expected_dim,
         hybrid_enabled=settings.RAG_HYBRID_ENABLED,
-        document_count=store.document_count(),
-        chunk_count=store.chunk_count(),
+        document_count=document_count,
+        chunk_count=chunk_count,
         index_compatible=index_compatible,
         index_provider=stored_provider,
         index_model=stored_model,

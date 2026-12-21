@@ -26,6 +26,43 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default="learner")
 
 
+class AuthSession(Base):
+    """Opaque browser session; only digests of session and CSRF secrets are stored."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    session_token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    bound_hearing_session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sessions.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    idle_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    absolute_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserSubscription(Base):
+    """Current entitlement record; absent rows represent the default Free plan."""
+
+    __tablename__ = "user_subscriptions"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    tier: Mapped[str] = mapped_column(String(16), default="free")
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    starts_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="default")
+    assigned_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)
+    )
+
+
 class Level(Base):
     __tablename__ = "levels"
 
@@ -66,6 +103,9 @@ class Session(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     case_slug: Mapped[str] = mapped_column(String(100), index=True)
     level_number: Mapped[int] = mapped_column(Integer, index=True)
+    student_role: Mapped[str] = mapped_column(
+        String(100), default="Claimant Counsel", server_default="Claimant Counsel"
+    )
     status: Mapped[str] = mapped_column(String(50), default="IN_PROGRESS")  # IN_PROGRESS or COMPLETED
     current_stage: Mapped[int] = mapped_column(Integer, default=0)  # 0 to 5
     created_at: Mapped[datetime] = mapped_column(
@@ -76,12 +116,41 @@ class Session(Base):
 
 class SessionScore(Base):
     __tablename__ = "session_scores"
+    __table_args__ = (
+        UniqueConstraint("session_id", "criterion_code", name="uq_session_score_criterion"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
     criterion_code: Mapped[str] = mapped_column(String(100), index=True)
     score: Mapped[float] = mapped_column(Float)
     explanation: Mapped[str] = mapped_column(Text, default="")
+
+
+class SessionCriterionAssessment(Base):
+    """Persist all rubric criteria, including criteria without a defensible score."""
+    __tablename__ = "session_criterion_assessments"
+    __table_args__ = (
+        UniqueConstraint("session_id", "criterion_code", name="uq_session_criterion_assessment"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    criterion_code: Mapped[str] = mapped_column(String(100), index=True)
+    assessment_status: Mapped[str] = mapped_column(String(40))
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    explanation: Mapped[str] = mapped_column(Text, default="")
+    feedback: Mapped[str] = mapped_column(Text, default="")
+    evidence_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assessment_method: Mapped[str] = mapped_column(
+        String(40), default="legacy", server_default="legacy", nullable=False
+    )
+    rubric_version: Mapped[str] = mapped_column(
+        String(100), default="legacy", server_default="legacy", nullable=False
+    )
+    behaviour_breakdown_json: Mapped[str] = mapped_column(
+        Text, default="[]", server_default="[]", nullable=False
+    )
 
 
 class Turn(Base):
@@ -96,6 +165,31 @@ class Turn(Base):
     speaker_type: Mapped[str] = mapped_column(String(50))  # learner, judge, opposing_counsel, witness
     stage_index: Mapped[int] = mapped_column(Integer, default=0)  # 0 to 5
     text: Mapped[str] = mapped_column(Text)
+    generation_source: Mapped[str] = mapped_column(
+        String(40), default="legacy", server_default="legacy", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class ClientConsultationExchange(Base):
+    """Pretrial client interview data, intentionally separate from courtroom turns."""
+
+    __tablename__ = "client_consultation_exchanges"
+    __table_args__ = (
+        UniqueConstraint("session_id", "exchange_no", name="uq_client_consultation_sequence"),
+        UniqueConstraint("session_id", "request_id", name="uq_client_consultation_request"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    exchange_no: Mapped[int] = mapped_column(Integer)
+    request_id: Mapped[str] = mapped_column(String(64))
+    client_name: Mapped[str] = mapped_column(String(255))
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
@@ -145,6 +239,7 @@ class PresentedEvidence(Base):
 
 class Certificate(Base):
     __tablename__ = "certificates"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_certificate_user"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -174,4 +269,3 @@ class Appeal(Base):
         nullable=True,
         default=None,
     )
-

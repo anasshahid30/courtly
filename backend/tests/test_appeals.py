@@ -3,11 +3,11 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.core.roles import ROLE_ADMIN, ROLE_EDUCATOR
-from app.core.scoring import REQUIRED_CRITERIA
 from app.db import SessionLocal
 from app.main import app
 from app.models import User
 from app.seed import seed
+from tests.scoring_helpers import complete_with_server_evaluation
 
 client = TestClient(app)
 
@@ -52,15 +52,7 @@ def create_and_complete_session(token: str) -> int:
     assert create_res.status_code == 201
     session_id = create_res.json()["id"]
 
-    passing_scores = [
-        {"criterion_code": c, "score": 85.0, "explanation": f"Note for {c}"}
-        for c in REQUIRED_CRITERIA
-    ]
-    comp_res = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_scores,
-    )
+    comp_res = complete_with_server_evaluation(client, token, session_id, 85.0)
     assert comp_res.status_code == 200
     return session_id
 

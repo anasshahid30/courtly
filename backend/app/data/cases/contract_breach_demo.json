@@ -4,6 +4,14 @@
   "jurisdiction": "Demo jurisdiction",
   "domain_slug": "contract",
   "level_number": 1,
+  "difficulty": "beginner",
+  "fictional": true,
+  "summary": "A fictional introductory freight-contract dispute about an agreed delivery deadline, humidity-sealed containers, arrival condition, notice, and the proof needed for causation and loss.",
+  "learning_objectives": [
+    "Separate established delivery and condition facts from disputed causation and materiality.",
+    "Use bundle summaries and witness knowledge boundaries without overstating evidence.",
+    "Present a proportionate remedy while addressing notice and mitigation."
+  ],
   "parties": [
     {
       "id": "party-1",
@@ -27,12 +35,33 @@
     "Upon arrival, 1,200 optical sensors were found to have suffered moisture ingress and failed quality assurance testing.",
     "Nova Systems notified Solis Logistics of the damaged goods within forty-eight hours of delivery."
   ],
+  "disputed_facts": [
+    "Whether the eighteen-day delay was a material breach in the circumstances.",
+    "When and how the moisture ingress occurred; the agreed facts establish the condition on arrival, not its cause or timing.",
+    "Whether the damage and any claimed losses were caused by a contractual breach, and what loss is supported by evidence.",
+    "Whether the parties' evidence supports the carrier's account of severe regional weather and handover without immediate objection."
+  ],
+  "chronology": [
+    "2025-03-01 — Master Freight Agreement executed.",
+    "2025-05-15 — Agreed delivery deadline.",
+    "2025-06-02 — Consignment delivered, eighteen days after the deadline.",
+    "On arrival — 1,200 sensors had moisture ingress and failed quality assurance testing.",
+    "Within forty-eight hours after delivery — Nova Systems notified Solis Logistics of the damaged goods."
+  ],
+  "party_positions": [
+    "Claimant position: Nova Systems may argue that late delivery and the condition of the sensors support contractual relief; causation, materiality, and the amount of loss still require proof.",
+    "Defendant position: Solis Logistics may dispute materiality, causation, and the claimed loss, and rely on its account of severe regional weather and handover. These are advocacy positions, not established findings."
+  ],
+  "requested_remedies": [
+    "The claimant seeks appropriate contractual relief for the delayed delivery and affected sensors; the precise amount and supporting proof are not supplied in this dossier.",
+    "The defendant seeks rejection or reduction of unsupported liability or loss claims."
+  ],
   "documents": [
     {
       "id": "doc-1",
       "title": "Master Freight Agreement",
       "date": "2025-03-01",
-      "description": "Commercial agreement establishing delivery timelines, temperature monitoring specifications, and claim notice procedures."
+      "description": "Commercial agreement. The agreed facts identify the quantity, delivery deadline, and humidity-sealed container requirement; the full contract text and any additional terms are not supplied."
     },
     {
       "id": "doc-2",
@@ -43,8 +72,8 @@
     {
       "id": "doc-3",
       "title": "Notice of Formal Claim",
-      "date": "2025-06-05",
-      "description": "Written notice issued by Nova Systems demanding replacement value and consequential business disruption costs."
+      "date": null,
+      "description": "Written notice concerning the damaged goods. The agreed facts establish that notice was given within forty-eight hours of delivery; the underlying correspondence and precise timestamp are not supplied."
     }
   ],
   "witnesses": [
@@ -53,7 +82,7 @@
       "name": "Elena Rostova",
       "role": "Director of Procurement, Nova Systems Ltd",
       "background": "Supervised component intake and conducted the post-delivery damage assessment.",
-      "statement_summary": "Testifies that prompt arrival of intact optical sensors was vital to production, and that container seals showed visible moisture upon opening."
+      "statement_summary": "Testifies that prompt arrival of optical sensors was vital to production, and that container seals showed visible moisture upon opening."
     },
     {
       "id": "wit-2",
@@ -67,5 +96,54 @@
     "Whether the eighteen-day delivery delay constituted a material breach under the terms of the Master Freight Agreement.",
     "Whether the carrier failed to maintain agreed environmental protections during transit resulting in cargo damage.",
     "Whether the Claimant fulfilled its commercial duty to inspect and mitigate upon receipt of non-conforming goods."
+  ],
+  "student_preparation_guide": {
+    "overview": "Nova Systems alleges harm from late delivery and moisture damage. The agreed facts establish the dates, the humidity-sealed container requirement, moisture ingress in 1,200 sensors on arrival, failed quality assurance testing, and notice within forty-eight hours. Causation, materiality, and loss remain issues for determination.",
+    "canonical_condition_facts": {
+      "physical_appearance": "The delivery record summary describes moisture damage to outer cartons. Elena Rostova's statement summary says moisture was visible on container seals. The dossier does not describe the sensors' surface appearance in more detail.",
+      "moisture_exposure": "The agreed facts establish that 1,200 sensors had suffered moisture ingress by the time of arrival. The time and cause of ingress are not established.",
+      "functional_condition": "The dossier does not separately describe the individual post-delivery functioning of each sensor.",
+      "quality_testing": "The agreed facts establish that the 1,200 affected sensors failed quality assurance testing."
+    },
+    "document_scope_note": "The case bundle provides document descriptions, not complete source document text. Do not treat a summary as a verbatim contract clause, delivery record, or correspondence.",
+    "preparation_questions": [
+      "Which facts are expressly agreed, and which questions remain disputed?",
+      "What evidence supports the delivery date and the condition recorded on arrival?",
+      "What does the dossier establish about notice, and what exact correspondence details are absent?",
+      "Which witness has personal knowledge of each asserted fact, and what is outside that witness's stated scope?",
+      "What additional proof would be needed to connect the delay to moisture ingress and quantify loss?"
+    ]
+  },
+  "student_case_materials": [
+    {
+      "title": "Master Freight Agreement — supplied contract terms",
+      "source_status": "Agreed-fact summary; full contract text is not supplied.",
+      "summary": "The parties executed a Master Freight Agreement on March 1, 2025. The agreed facts state a requirement to deliver 5,000 optical sensors in humidity-sealed containers by May 15, 2025. No force-majeure clause text or additional contractual clause is supplied."
+    },
+    {
+      "title": "Chronology",
+      "source_status": "Agreed facts.",
+      "summary": "Agreement: March 1, 2025. Delivery deadline: May 15, 2025. Delivery: June 2, 2025, eighteen days late. On arrival, 1,200 sensors had moisture ingress and failed quality assurance testing. Notice of damaged goods followed within forty-eight hours."
+    },
+    {
+      "title": "Delivery records",
+      "source_status": "Bill of Lading and Delivery Confirmation summary; underlying record and serial-number list are not supplied.",
+      "summary": "The bundle description says the receiving report records moisture damage to outer cartons and identifies serial numbers of affected units. The agreed facts establish that 1,200 sensors had moisture ingress and failed quality testing on arrival. The supplied dossier does not include the underlying report or list the serial numbers."
+    },
+    {
+      "title": "Relevant correspondence",
+      "source_status": "Agreed notice fact and document summary; underlying correspondence and exact timestamp are not supplied.",
+      "summary": "The agreed facts establish that Nova Systems notified Solis Logistics about damaged goods within forty-eight hours of delivery. The bundle lists a written Notice of Formal Claim, but does not supply its exact date, text, or delivery timestamp."
+    },
+    {
+      "title": "Witness statements",
+      "source_status": "Witness statement summaries only; complete statements are not supplied.",
+      "summary": "Elena Rostova supervised component intake and the post-delivery damage assessment; her summary describes visible moisture on container seals when opened. Marcus Vance managed the transit schedule and dispatch; his summary attributes transit delay to severe regional weather and asserts handover without immediate objection. His summary does not establish weather as the cause of moisture ingress."
+    },
+    {
+      "title": "Evidence index",
+      "source_status": "Bundle descriptions; presentation is not the same as judicial admission.",
+      "summary": "EX-01 Master Freight Agreement (March 1, 2025); EX-02 Bill of Lading and Delivery Confirmation (June 2, 2025); EX-03 Notice of Formal Claim (precise date not supplied). The descriptions are summaries, not verbatim exhibits. The hearing records whether an item was presented; admission status must not be inferred."
+    }
   ]
 }

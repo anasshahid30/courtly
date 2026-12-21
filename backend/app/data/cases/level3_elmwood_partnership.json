@@ -1,0 +1,69 @@
+{
+  "slug": "level3_elmwood_partnership",
+  "title": "Rahman v. Cole — Elmwood Studio Partnership",
+  "jurisdiction": "Fictional educational jurisdiction",
+  "domain_slug": "partnership_dispute",
+  "level_number": 3,
+  "difficulty": "advanced",
+  "fictional": true,
+  "summary": "Two former business partners dispute the accounting and buyout amount after one partner withdraws from a small design studio. Their written memorandum is brief, while the ledger and expense records contain contested entries.",
+  "learning_objectives": [
+    "Organize a partnership accounting dispute around agreed and disputed entries.",
+    "Test witness knowledge of records, approvals, and business decisions.",
+    "Seek a proportionate accounting remedy without treating estimates as proved loss."
+  ],
+  "parties": [
+    {"id": "party-1", "name": "Amina Rahman", "role": "Claimant", "counsel": "Claimant Counsel", "description": "A fictional former co-owner of Elmwood Studio who says the closing account omitted two client receipts and included personal expenses as studio costs. She seeks a supported accounting and payment of any balance found due."},
+    {"id": "party-2", "name": "Daniel Cole", "role": "Defendant", "counsel": "Defendant Counsel", "description": "A fictional co-owner who managed day-to-day bookkeeping. He says the disputed receipts were reversed or allocated to project costs and that the expense entries were authorized studio expenditures."}
+  ],
+  "agreed_facts": [
+    "Amina Rahman and Daniel Cole began operating Elmwood Studio together in 2022.",
+    "On 3 January 2026, they signed a short memorandum providing for equal sharing of net studio distributions after recorded business expenses.",
+    "Amina stopped participating in studio operations on 31 March 2026.",
+    "Daniel prepared a closing account dated 15 April 2026 and sent it to Amina.",
+    "Amina objected to three ledger entries in writing on 22 April 2026; the parties did not resolve the account."
+  ],
+  "disputed_facts": [
+    "Whether two client receipts shown in the bank export were later reversed or remained studio income.",
+    "Whether three expenses in the closing ledger were approved studio costs or Daniel's personal expenses.",
+    "Whether Amina agreed to accept the closing figure; no signed settlement or release is supplied."
+  ],
+  "chronology": [
+    {"date": "2022", "event": "Rahman and Cole begin Elmwood Studio operations", "status": "agreed"},
+    {"date": "2026-01-03", "event": "Equal net-distribution memorandum signed", "status": "agreed"},
+    {"date": "2026-03-31", "event": "Rahman ceases participating in operations", "status": "agreed"},
+    {"date": "2026-04-15", "event": "Cole sends closing account", "status": "agreed"},
+    {"date": "2026-04-22", "event": "Rahman disputes three ledger entries in writing", "status": "agreed"}
+  ],
+  "documents": [
+    {"id": "doc-1", "title": "Elmwood Co-Ownership Memorandum", "date": "2026-01-03", "description": "Fictional exhibit summary: equal sharing of net distributions after recorded business expenses. The short memorandum does not state a detailed withdrawal, dispute-resolution, or valuation procedure."},
+    {"id": "doc-2", "title": "Studio Bank Export", "date": "2026-04-15", "description": "Fictional exhibit summary: lists client deposits and transfers during the closing period. The export alone does not show whether two disputed credits were reversed or linked to later project costs."},
+    {"id": "doc-3", "title": "Closing Ledger", "date": "2026-04-15", "description": "Fictional exhibit summary: includes three expense entries challenged by Rahman. Receipts and approval messages for those entries are incomplete in the supplied record."},
+    {"id": "doc-4", "title": "Objection to Closing Account", "date": "2026-04-22", "description": "Fictional exhibit summary: Rahman identifies the disputed receipts and expense lines. It records her objections but does not prove the underlying accounting treatment."}
+  ],
+  "witnesses": [
+    {"id": "wit-1", "name": "Priya Sen", "role": "Elmwood Bookkeeper", "background": "Entered transactions from invoices, bank statements, and instructions supplied by the partners. She did not negotiate their ownership memorandum.", "statement_summary": "She can explain how entries were recorded and identify missing source receipts. She cannot decide whether a cost was authorized or whether the parties agreed to a final buyout."},
+    {"id": "wit-2", "name": "Daniel Cole", "role": "Defendant and Former Studio Manager", "background": "Handled routine project administration and prepared the closing account.", "statement_summary": "He can describe his bookkeeping decisions and any approvals he personally received. He cannot testify to Rahman's private understanding beyond what she communicated."}
+  ],
+  "legal_issues": [
+    "How the memorandum's equal net-distribution term applies to the disputed receipts and expense entries.",
+    "What accounting records or witness foundation is needed before the Court can determine the closing balance.",
+    "Whether an accounting, correction of specified ledger lines, or payment of a proven balance is the proportionate remedy."
+  ],
+  "party_positions": [
+    "Claimant position: the closing account should include receipts that remained in the business and exclude unsupported personal expenses; the records require a neutral reconciliation.",
+    "Defendant position: the ledger reflects project costs and reversals; the claimant must identify specific errors and cannot treat gross receipts as distributable net profit."
+  ],
+  "requested_remedies": ["Claimant requests an accounting, correction of unsupported entries, and payment of any net balance established.", "Defendant asks the Court to accept the closing account or limit any correction to entries supported by reliable source records."],
+  "student_preparation_guide": {
+    "overview": "This fictional partnership case advances from simple contract terms to a document-heavy accounting dispute. Focus on what the memorandum says, what the ledger proves, and which entries still need source records.",
+    "document_scope_note": "All names, businesses, and exhibits are fictional educational materials. The short document descriptions are not complete accounting records or legal authorities.",
+    "preparation_questions": ["Which parts of the equal-sharing term are clear, and which procedures are missing?", "What source record would test each challenged ledger entry?", "How should the witness distinguish recording an entry from approving it?", "What limited remedy can be supported if only some entries are proved?"]
+  },
+  "student_case_materials": [
+    {"title": "Partnership memorandum", "source_status": "Fictional exhibit summary", "summary": "The parties agreed to equal sharing of net distributions after recorded business expenses. The summary includes no detailed withdrawal or valuation process."},
+    {"title": "Chronology and accounting dispute", "source_status": "Agreed dates; accounting treatment disputed", "summary": "Operations began in 2022; memorandum signed 3 January 2026; Rahman stopped work 31 March; closing account sent 15 April; written objections sent 22 April."},
+    {"title": "Evidence index", "source_status": "Fictional bundle descriptions only", "summary": "EX-01 Co-Ownership Memorandum; EX-02 Studio Bank Export; EX-03 Closing Ledger; EX-04 Objection to Closing Account. Source receipts and complete approval messages are not supplied."},
+    {"title": "Witness statements", "source_status": "Fictional statement summaries", "summary": "Priya Sen can explain bookkeeping steps and missing records, not partner authorization. Daniel Cole can describe his own decisions, not Rahman's unexpressed understanding."}
+  ]
+}

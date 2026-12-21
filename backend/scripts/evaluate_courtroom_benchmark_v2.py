@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import re
 from collections import Counter
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
     from app.core.llm.base import LLMClient, LLMMessage
 
 OLLAMA_URL = "http://127.0.0.1:11434/v1"
-MODEL_TIMEOUT_SECONDS = 120
+DEFAULT_TIMEOUT_SECONDS = 600
 RECORD_TIME = datetime(2025, 1, 1, tzinfo=UTC)
 
 
@@ -288,18 +289,32 @@ def build_report(dataset: BenchmarkDataset, raw_dataset: bytes, provider: dict, 
     }
 
 
-async def _run_local(dataset: BenchmarkDataset, raw_dataset: bytes, model: str) -> dict:
+def _select_scenario(dataset: BenchmarkDataset, scenario_id: str | None) -> BenchmarkDataset:
+    if scenario_id is None:
+        return dataset
+    selected = [scenario for scenario in dataset.scenarios if scenario.scenario_id == scenario_id]
+    if not selected:
+        raise ValueError(f"Unknown V2 benchmark scenario ID: {scenario_id}")
+    return dataset.model_copy(update={"scenarios": selected})
+
+
+async def _run_local(
+    dataset: BenchmarkDataset,
+    raw_dataset: bytes,
+    model: str,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+) -> dict:
     from app.core.llm.httpx_client import HTTPXLLMClient
 
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as transport:
         client = HTTPXLLMClient(
             api_key="ollama", base_url=OLLAMA_URL, model=model, http_client=transport,
-            default_timeout_seconds=MODEL_TIMEOUT_SECONDS, max_retries=0,
+            default_timeout_seconds=timeout_seconds, max_retries=0,
         )
         rows = [await evaluate_scenario(scenario, client) for scenario in dataset.scenarios]
     provider = {
         "name": "ollama", "model_requested": model, "endpoint": OLLAMA_URL,
-        "default_request_timeout_seconds": MODEL_TIMEOUT_SECONDS, "max_retries": 0,
+        "default_request_timeout_seconds": timeout_seconds, "max_retries": 0,
     }
     return build_report(dataset, raw_dataset, provider, rows)
 
@@ -308,8 +323,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True, help="Run using local Ollama.")
     parser.add_argument("--model", default="qwen2.5:3b", help="Installed local Ollama model and tag.")
+    parser.add_argument(
+        "--timeout-seconds",
+        type=float,
+        default=DEFAULT_TIMEOUT_SECONDS,
+        help=f"Per-request local model timeout in seconds (default: {DEFAULT_TIMEOUT_SECONDS}).",
+    )
+    parser.add_argument("--scenario-id", help="Run exactly one matching V2 benchmark scenario.")
     parser.add_argument("--output", type=Path, required=True, help="Path to a new run report.")
     args = parser.parse_args()
+    if not math.isfinite(args.timeout_seconds) or args.timeout_seconds <= 0:
+        parser.error("--timeout-seconds must be a finite number greater than zero.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+", args.model) or args.model.lower().endswith(
         (":cloud", "-cloud")
     ):
@@ -321,9 +345,13 @@ def main() -> int:
     dataset = BenchmarkDataset.model_validate_json(raw)
     if raw != dataset_bytes(dataset):
         parser.error("The dataset is not in the canonical V2 format. Run the offline builder check.")
+    try:
+        dataset = _select_scenario(dataset, args.scenario_id)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     os.environ.update(COURTLY_ENV="test", DATABASE_URL="sqlite://", RAG_ENABLED="false")
-    report = asyncio.run(_run_local(dataset, raw, args.model))
+    report = asyncio.run(_run_local(dataset, raw, args.model, args.timeout_seconds))
     with args.output.open("x", encoding="utf-8", newline="\n") as output:
         json.dump(report, output, indent=2, ensure_ascii=False)
         output.write("\n")

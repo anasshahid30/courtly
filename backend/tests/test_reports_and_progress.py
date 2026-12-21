@@ -3,10 +3,10 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.core.levels import initialize_user_progress
-from app.core.scoring import REQUIRED_CRITERIA
 from app.db import SessionLocal
 from app.main import app
 from app.models import LevelProgress
+from tests.scoring_helpers import complete_with_server_evaluation
 
 client = TestClient(app)
 
@@ -83,15 +83,7 @@ def test_report_on_completed_session_returns_scores():
     )
     session_id = create_res.json()["id"]
 
-    passing_scores = [
-        {"criterion_code": c, "score": 88.0, "explanation": f"Evaluation for {c}"}
-        for c in REQUIRED_CRITERIA
-    ]
-    comp_res = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_scores,
-    )
+    comp_res = complete_with_server_evaluation(client, token, session_id, 88.0)
     assert comp_res.status_code == 200
 
     # Fetch report as owner
@@ -116,6 +108,28 @@ def test_report_on_completed_session_returns_scores():
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
     assert stranger_res.status_code == 404
+
+
+def test_session_history_includes_in_progress_sessions_without_fake_scores():
+    """History includes the actual session state without inventing a score or report."""
+    token, _ = register_and_login("in_progress_history")
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post(
+        "/api/v1/sessions",
+        headers=headers,
+        json={"case_slug": "contract-breach-demo"},
+    )
+    assert created.status_code == 201
+
+    history = client.get("/api/v1/me/sessions", headers=headers)
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    item = history.json()[0]
+    assert item["session_id"] == created.json()["id"]
+    assert item["status"] == "IN_PROGRESS"
+    assert item["overall_score"] is None
+    assert item["passed"] is None
+    assert item["criterion_scores"] == []
 
 
 def test_progress_counts_match_user_who_passed_two_levels():
@@ -207,3 +221,28 @@ def test_certificate_eligibility_flag_false_until_all_five_levels_pass():
     assert res_eligible.status_code == 200
     assert res_eligible.json()["overall"]["levels_passed"] == 5
     assert res_eligible.json()["overall"]["certificate_eligible"] is True
+
+
+def test_certificate_eligibility_requires_five_persisted_best_scores():
+    """Progress eligibility matches claim rules if a legacy passed row has no score."""
+    token, user_id = register_and_login("missing_best_score")
+    set_user_levels_progress(
+        user_id,
+        {
+            1: ("PASSED", 95.0),
+            2: ("PASSED", 95.0),
+            3: ("PASSED", 95.0),
+            4: ("PASSED", 95.0),
+            5: ("PASSED", None),
+        },
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    progress = client.get("/api/v1/me/progress", headers=headers)
+    assert progress.status_code == 200
+    assert progress.json()["overall"]["levels_passed"] == 5
+    assert progress.json()["overall"]["certificate_eligible"] is False
+
+    claim = client.post("/api/v1/certificates/claim", headers=headers)
+    assert claim.status_code == 403
+    assert "no saved score: [5]" in claim.json()["detail"]

@@ -1,1 +1,1 @@
-# Tests package
+"""Courtly backend test package."""

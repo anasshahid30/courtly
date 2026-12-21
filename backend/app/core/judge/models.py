@@ -51,6 +51,7 @@ class JudgeResponseOut(BaseModel):
     objection_reasoning: str | None = None
     next_recommended_speaker: str | None = None
     rag_sources: list[str] = Field(default_factory=list)
+    generation_source: str = "llm"
 
 
 class JudgeObjectionRulingOut(BaseModel):

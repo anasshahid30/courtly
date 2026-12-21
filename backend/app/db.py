@@ -66,6 +66,23 @@ def ensure_turn_sequence_integrity(target_engine=engine) -> None:
     ensure_objection_integrity(target_engine)
 
 
+def ensure_turn_generation_source(target_engine=engine) -> None:
+    """Add the additive provenance column without rewriting or deleting turns."""
+    inspector = inspect(target_engine)
+    if "turns" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("turns")}
+    if "generation_source" in columns:
+        return
+    with target_engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE turns ADD COLUMN generation_source "
+                "VARCHAR(40) NOT NULL DEFAULT 'legacy'"
+            )
+        )
+
+
 def ensure_objection_integrity(target_engine=engine) -> None:
     """
     Backward-compatible migration helper for SQLite/existing databases:
@@ -85,6 +102,119 @@ def ensure_objection_integrity(target_engine=engine) -> None:
                     "ON objections (session_id) WHERE ruling = 'pending'"
                 )
             )
+
+
+def ensure_session_score_integrity(target_engine=engine) -> None:
+    """Ensure one persisted score per rubric criterion in each session."""
+    inspector = inspect(target_engine)
+    if "session_scores" not in inspector.get_table_names():
+        return
+
+    with target_engine.begin() as conn:
+        duplicates = conn.execute(
+            text(
+                "SELECT session_id, criterion_code FROM session_scores "
+                "GROUP BY session_id, criterion_code HAVING COUNT(*) > 1 LIMIT 1"
+            )
+        ).first()
+        if duplicates:
+            raise RuntimeError(
+                "Cannot enforce session score uniqueness: duplicate criterion scores already exist. "
+                "Resolve the duplicate records before starting Courtly."
+            )
+        existing_indexes = {idx["name"] for idx in inspector.get_indexes("session_scores")}
+        existing_uqs = {uq["name"] for uq in inspector.get_unique_constraints("session_scores")}
+        if "uq_session_score_criterion" not in existing_indexes and "uq_session_score_criterion" not in existing_uqs:
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_session_score_criterion "
+                    "ON session_scores (session_id, criterion_code)"
+                )
+            )
+
+
+def ensure_session_assessment_feedback(target_engine=engine) -> None:
+    """Add durable criterion coaching text to existing assessment tables."""
+    inspector = inspect(target_engine)
+    if "session_criterion_assessments" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("session_criterion_assessments")}
+    if "feedback" in columns:
+        return
+    with target_engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE session_criterion_assessments "
+                "ADD COLUMN feedback TEXT NOT NULL DEFAULT ''"
+            )
+        )
+
+
+def ensure_session_assessment_metadata(target_engine=engine) -> None:
+    """Add backward-compatible evaluator method, rubric version, and behavior details."""
+    inspector = inspect(target_engine)
+    if "session_criterion_assessments" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("session_criterion_assessments")}
+    columns = (
+        ("assessment_method", "VARCHAR(40) NOT NULL DEFAULT 'legacy'"),
+        ("rubric_version", "VARCHAR(100) NOT NULL DEFAULT 'legacy'"),
+        ("behaviour_breakdown_json", "TEXT NOT NULL DEFAULT '[]'"),
+    )
+    missing = [(name, declaration) for name, declaration in columns if name not in existing]
+    if not missing:
+        return
+    with target_engine.begin() as conn:
+        for name, declaration in missing:
+            conn.execute(
+                text(f"ALTER TABLE session_criterion_assessments ADD COLUMN {name} {declaration}")
+            )
+
+
+def ensure_session_student_role(target_engine=engine) -> None:
+    """Add the selected advocate side to existing sessions without changing old choices."""
+    inspector = inspect(target_engine)
+    if "sessions" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("sessions")}
+    if "student_role" in columns:
+        return
+    with target_engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE sessions ADD COLUMN student_role VARCHAR(100) "
+                "NOT NULL DEFAULT 'Claimant Counsel'"
+            )
+        )
+
+
+def ensure_certificate_user_integrity(target_engine=engine) -> None:
+    """Prevent concurrent claims from issuing multiple certificates to one account."""
+    inspector = inspect(target_engine)
+    if "certificates" not in inspector.get_table_names():
+        return
+    indexes = {index["name"] for index in inspector.get_indexes("certificates")}
+    constraints = {item["name"] for item in inspector.get_unique_constraints("certificates")}
+    if "uq_certificate_user" in indexes or "uq_certificate_user" in constraints:
+        return
+    with target_engine.begin() as conn:
+        duplicate = conn.execute(
+            text(
+                "SELECT user_id FROM certificates "
+                "GROUP BY user_id HAVING COUNT(*) > 1 LIMIT 1"
+            )
+        ).first()
+        if duplicate:
+            raise RuntimeError(
+                "Cannot enforce one certificate per account: duplicate certificate rows already exist. "
+                "No rows were removed; reconcile them after reviewing the verified database backup."
+            )
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_certificate_user "
+                "ON certificates (user_id)"
+            )
+        )
 
 
 def get_db():

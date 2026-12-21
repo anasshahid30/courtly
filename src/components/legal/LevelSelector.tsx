@@ -1,10 +1,7 @@
 'use client';
 
-import React from 'react';
 import { useAppStore } from '@/lib/store';
-import { Badge } from '@/components/ui/badge';
-import { CheckCircle2, Lock, Sparkles, ChevronRight, Play } from 'lucide-react';
-import type { AdvocacyLevel } from '@/types';
+import { CheckCircle2 } from 'lucide-react';
 import type { BackendLevelProgressItem } from '@/services';
 
 interface LevelSelectorProps {
@@ -29,8 +26,9 @@ export function LevelSelector({
         {levels.map((lvl) => {
           const isSelected = selectedLevel === lvl.levelNumber;
           const isOfficialCurrent = !isGuestMode && isAuthenticated && currentLevel === lvl.levelNumber;
-          const isCompleted = !isGuestMode && isAuthenticated && lvl.levelNumber < currentLevel;
-          const isLocked = !isGuestMode && isAuthenticated && lvl.levelNumber > currentLevel + 1;
+          const isCompleted = progressLevels?.some(
+            (item) => (item.level_number === lvl.levelNumber || item.level === lvl.levelNumber) && item.status === 'PASSED',
+          ) || false;
           const progress = progressLevels?.find(
             (p) => p.level_number === lvl.levelNumber || p.level === lvl.levelNumber
           );
@@ -78,8 +76,6 @@ export function LevelSelector({
                     <span className="text-[9px] font-medium text-muted-foreground">
                       Practice
                     </span>
-                  ) : isLocked ? (
-                    <Lock className="w-3.5 h-3.5 text-muted-foreground/60" />
                   ) : (
                     <span className="text-[9px] font-medium text-muted-foreground">
                       Available

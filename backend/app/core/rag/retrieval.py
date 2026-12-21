@@ -205,6 +205,10 @@ class LegalRetrievalService:
                 extra = json.loads(row.get("doc_extra") or "{}")
             except (json.JSONDecodeError, TypeError):
                 extra = {}
+            try:
+                chunk_extra = json.loads(row.get("chunk_extra") or "{}")
+            except (json.JSONDecodeError, TypeError):
+                chunk_extra = {}
             source_ref = _build_source_reference(
                 title=row.get("title", "Unknown"),
                 section=row.get("section"),
@@ -224,9 +228,26 @@ class LegalRetrievalService:
                     jurisdiction=row.get("jurisdiction", "educational_synthetic"),
                     document_type=extra.get("document_type", "synthetic_educational" if row.get("is_synthetic", 1) else "unknown"),
                     issuing_authority=extra.get("issuing_authority", ""),
+                    author=extra.get("author", "UNKNOWN"),
+                    publisher=extra.get("publisher", "UNKNOWN"),
                     source_url=extra.get("source_url", ""),
+                    source_location=chunk_extra.get(
+                        "source_location", extra.get("source_location", "")
+                    ),
                     verification_status=extra.get("verification_status", "SYNTHETIC" if row.get("is_synthetic", 1) else "UNVERIFIED"),
                     ingestion_permission=extra.get("ingestion_permission", "UNVERIFIED"),
+                    processing_permission=extra.get("processing_permission", "UNVERIFIED"),
+                    indexing_permission=extra.get("indexing_permission", "UNVERIFIED"),
+                    copyright_status=extra.get("copyright_status", "UNVERIFIED"),
+                    license_status=extra.get("license_status", "UNKNOWN"),
+                    license_url=extra.get("license_url", ""),
+                    attribution_requirement=extra.get("attribution_requirement", ""),
+                    training_permission=extra.get("training_permission", "UNVERIFIED"),
+                    commercial_use=extra.get("commercial_use", "UNKNOWN"),
+                    source_provenance_status=extra.get("source_provenance_status", "UNVERIFIED"),
+                    publication_date=extra.get("publication_date"),
+                    publication_year=extra.get("publication_year"),
+                    edition=extra.get("edition"),
                     domain=row.get("domain", "contract_law"),
                     source_type=row.get("source_type", "synthetic_educational"),
                     authority_level=row.get("authority_level", "non_authoritative"),

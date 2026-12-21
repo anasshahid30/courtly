@@ -1,0 +1,18 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/api-test/page": "app/api-test/page.js",
+  "/certificates/page": "app/certificates/page.js",
+  "/client-consultation/page": "app/client-consultation/page.js",
+  "/courtroom/page": "app/courtroom/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/history/page": "app/history/page.js",
+  "/page": "app/page.js",
+  "/performance/page": "app/performance/page.js",
+  "/profile/page": "app/profile/page.js",
+  "/progress/page": "app/progress/page.js",
+  "/subscription/page": "app/subscription/page.js",
+  "/workspace/page": "app/workspace/page.js"
+}

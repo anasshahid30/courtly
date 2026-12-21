@@ -28,6 +28,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { setAuthToken } from '@/services/http/client';
+import { httpAuthService } from '@/services/http/auth';
+import { toast } from 'sonner';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -36,14 +40,13 @@ export function Navbar() {
   const {
     currentUser,
     isAuthenticated,
-    isGuestMode,
     openAuthModal,
-    setAuthenticated,
     loginAsGuest,
+    clearAuthSession,
   } = useAppStore();
 
   const handleTryCourtly = () => {
-    loginAsGuest();
+    if (IS_MOCK_MODE) loginAsGuest();
     router.push('/dashboard');
     setMobileMenuOpen(false);
   };
@@ -54,15 +57,25 @@ export function Navbar() {
   };
 
   const handleSignOut = () => {
-    setAuthenticated(false);
-    loginAsGuest();
-    router.push('/');
+    const finish = () => {
+      setAuthToken(null);
+      clearAuthSession();
+      if (IS_MOCK_MODE) loginAsGuest();
+      router.push('/');
+    };
+    if (IS_MOCK_MODE) {
+      finish();
+      return;
+    }
+    void httpAuthService.logout().then(finish).catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : 'Unable to end the server session. Please retry.');
+    });
   };
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/90 backdrop-blur-md transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        
+
         {/* ── Left: Logo & Wordmark ── */}
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2.5 group">
@@ -101,12 +114,18 @@ export function Navbar() {
             >
               Contact Us
             </Link>
+            <Link
+              href="/subscription"
+              className={`transition-colors hover:text-foreground ${pathname === '/subscription' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+            >
+              Subscription
+            </Link>
           </nav>
         </div>
 
         {/* ── Right Side Controls ── */}
         <div className="flex items-center gap-3">
-          
+
           {/* Primary Action: Try Courtly */}
           <Button
             size="sm"
@@ -171,6 +190,23 @@ export function Navbar() {
                     <BarChart3 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
                     My Performance
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/history')} className="cursor-pointer text-xs py-2">
+                    <Layers className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                    Hearing History
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/progress')} className="cursor-pointer text-xs py-2">
+                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                    Learning Progress
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/certificates')} className="cursor-pointer text-xs py-2">
+                    <ShieldCheck className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                    Certificates
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer text-xs py-2">
+                    <UserRound className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                    Profile &amp; Settings
+                  </DropdownMenuItem>
+                  {currentUser.role === 'administrator' && <DropdownMenuItem onClick={() => router.push('/admin')} className="cursor-pointer text-xs py-2 text-primary"><ShieldCheck className="w-3.5 h-3.5 mr-2" />Admin Dashboard</DropdownMenuItem>}
                   <DropdownMenuSeparator className="my-1 bg-border/50" />
                   <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-xs py-2 text-destructive focus:text-destructive">
                     <LogOut className="w-3.5 h-3.5 mr-2" />
@@ -240,6 +276,13 @@ export function Navbar() {
             >
               Contact Us
             </Link>
+            <Link
+              href="/subscription"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-md text-muted-foreground hover:bg-muted/50"
+            >
+              Subscription
+            </Link>
 
             {isAuthenticated && (
               <div className="pt-2 border-t border-border/50 space-y-1">
@@ -276,6 +319,11 @@ export function Navbar() {
                   <BarChart3 className="w-4 h-4" />
                   My Performance
                 </Link>
+                  <Link href="/history" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><Layers className="h-4 w-4" />Hearing History</Link>
+                  <Link href="/progress" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><BarChart3 className="h-4 w-4" />Progress</Link>
+                  <Link href="/certificates" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><ShieldCheck className="h-4 w-4" />Certificates</Link>
+                  <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><UserRound className="h-4 w-4" />Profile &amp; Settings</Link>
+                  {currentUser.role === 'administrator' && <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-primary hover:bg-muted/50"><ShieldCheck className="h-4 w-4" />Admin Dashboard</Link>}
               </div>
             )}
           </nav>

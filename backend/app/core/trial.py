@@ -129,12 +129,17 @@ def create_turn_atomically(
     text: str,
     max_retries: int = 5,
     on_before_commit: Callable[[DbSession], None] | None = None,
+    generation_source: str | None = None,
 ) -> Turn:
     """
     Atomically inserts a Turn with a monotonically increasing sequence_no per session.
     Handles concurrent IntegrityError collisions on (session_id, sequence_no) by rolling back,
     recalculating the maximum sequence_no, and retrying.
     """
+    source = generation_source or ("student" if speaker_type == SPEAKER_LEARNER else "llm")
+    if source not in {"student", "llm", "llm_repair", "deterministic_recovery", "legacy"}:
+        raise ValueError("Unsupported courtroom turn generation source.")
+
     for attempt in range(max_retries):
         max_seq = (
             db.query(func.max(Turn.sequence_no))
@@ -148,6 +153,7 @@ def create_turn_atomically(
             speaker_type=speaker_type,
             stage_index=stage_index,
             text=text,
+            generation_source=source,
         )
         try:
             if on_before_commit is not None:
@@ -167,5 +173,3 @@ def create_turn_atomically(
         status_code=status.HTTP_409_CONFLICT,
         detail="Concurrent turn sequence conflict; please retry your submission.",
     )
-
-

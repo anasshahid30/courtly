@@ -32,10 +32,12 @@ import {
   httpPerformanceService,
   httpCertificateService,
   httpResearchService,
+  httpSubscriptionService,
   apiFetch,
   setAuthToken,
   getAuthToken,
 } from './http';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 
 export * from './interfaces';
 
@@ -62,12 +64,13 @@ export {
   httpPerformanceService,
   httpCertificateService,
   httpResearchService,
+  httpSubscriptionService,
   apiFetch,
   setAuthToken,
   getAuthToken,
 };
 
-const useMocks = process.env.NEXT_PUBLIC_USE_MOCKS !== 'false';
+const useMocks = IS_MOCK_MODE;
 
 export const authService = useMocks ? mockAuthService : httpAuthService;
 export const simulationService = useMocks ? mockSimulationService : httpSimulationService;

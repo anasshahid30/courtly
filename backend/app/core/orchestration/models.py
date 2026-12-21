@@ -16,10 +16,12 @@ class OrchestrationStepIn(BaseModel):
     )
     requested_action: str | None = Field(
         default=None,
+        max_length=100,
         description="Optional orchestration directive (e.g. 'step', 'evaluate_objection', 'conclude').",
     )
     witness_id: str | None = Field(
         default=None,
+        max_length=100,
         description="Specific witness ID to examine when in Examination or Cross-Examination stage.",
     )
 

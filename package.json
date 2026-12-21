@@ -3,14 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-mediapipe-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-mediapipe-assets.mjs",
     "build": "next build",
+    "prestart": "node scripts/copy-mediapipe-assets.mjs",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
     "@hookform/resolvers": "^5.9.1",
+    "@mediapipe/tasks-vision": "1.4.0",
     "@tanstack/react-query": "^5.104.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

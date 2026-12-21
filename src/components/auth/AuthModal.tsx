@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 import {
   Dialog,
   DialogContent,
@@ -22,12 +23,10 @@ import {
   EyeOff,
   ShieldCheck,
   Building,
-  GraduationCap,
-  ArrowRight,
-  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authService } from '@/services';
+import { PASSWORD_RESET_UNAVAILABLE_MESSAGE } from './auth-messages.mjs';
 
 export function AuthModal() {
   const router = useRouter();
@@ -58,7 +57,7 @@ export function AuthModal() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab(authModalMode);
       setIsForgotView(false);
-      if (process.env.NEXT_PUBLIC_USE_MOCKS !== 'false') {
+      if (IS_MOCK_MODE) {
         if (authModalMode === 'login') {
           setEmail('alex.morgan@lawschool.edu');
           setPassword('password123');
@@ -136,6 +135,12 @@ export function AuthModal() {
           user = await authService.login({ email, password });
         }
 
+        if (activeTab === 'admin' && user.role !== 'administrator') {
+          await authService.logout();
+          toast.error('This account does not have administrator access.');
+          return;
+        }
+
         setAuthenticated(true);
         setCurrentUser(user);
         transferGuestDataToAccount();
@@ -168,7 +173,7 @@ export function AuthModal() {
       toast.error('Please enter your registered email address');
       return;
     }
-    toast.success(`Password reset instructions sent to ${email}`);
+    toast.error(PASSWORD_RESET_UNAVAILABLE_MESSAGE);
     setIsForgotView(false);
     setActiveTab('login');
   };
@@ -433,7 +438,7 @@ export function AuthModal() {
             </Button>
 
             {/* Demo Quick Fills */}
-            {process.env.NEXT_PUBLIC_USE_MOCKS !== 'false' && (
+            {IS_MOCK_MODE && (
               <div className="pt-2 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Quick demo credentials:</span>
                 <div className="flex gap-1.5">

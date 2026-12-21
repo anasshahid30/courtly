@@ -28,7 +28,13 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    ".next-verification/types/**/*.ts",
+    ".next-verification/dev/types/**/*.ts",
+    ".next-phase8b1-verification/types/**/*.ts",
+    ".next-phase8b1-verification/dev/types/**/*.ts",
+    ".next-courtly-presentation/types/**/*.ts",
+    ".next-courtly-presentation/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

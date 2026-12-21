@@ -1,0 +1,18 @@
+# Copy to a private local Caddyfile after generating a certificate with mkcert.
+# Example: mkcert -install is intentionally NOT run by Courtly; the developer
+# decides whether to trust the local CA on this machine.
+# Set TLS_CERT_FILE and TLS_KEY_FILE to the generated files, then run Caddy.
+courtly.localhost {
+	tls {$TLS_CERT_FILE} {$TLS_KEY_FILE}
+
+	@backend path /api/* /docs* /openapi.json /health
+	reverse_proxy @backend 127.0.0.1:8001
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Keep the HTTP presentation launcher separate. For this HTTPS demo set:
+# backend/.env: COURTLY_ENV=production, SESSION_COOKIE_SECURE=true,
+#   CORS_ORIGINS=https://courtly.localhost, TRUSTED_PROXY_IPS=127.0.0.1,::1
+# Next process/build environment: COURTLY_HTTPS_DEPLOYMENT=true,
+#   COURTLY_API_ORIGIN=https://courtly.localhost,
+#   NEXT_PUBLIC_API_URL=https://courtly.localhost

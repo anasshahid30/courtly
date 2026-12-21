@@ -1,0 +1,53 @@
+#1:"$Sreact.fragment"
+2:"/_next/static/chunks/0eex9eprwnwuz.js"
+3:"/_next/static/chunks/2v7hbhlo-g0l3.js"
+4:"/_next/static/chunks/454pfrgrfz222.js"
+5:"/_next/static/chunks/2ds91wktw6t-l.js"
+6:"/_next/static/chunks/250fude01z5p7.js"
+7:"/_next/static/chunks/2cs9xuy2jdfjm.js"
+8:"/_next/static/chunks/3zq1pihaxclvc.js"
+9:"/_next/static/chunks/057155zusqf13.js"
+a:"AuthSessionBootstrap"
+b:I[27400,["$2","$3","$4","$5","$6","$7","$8","$9"],"$a"]
+c:I[3265,["$2","$3","$4","$5","$6","$7","$8","$9"],"Navbar"]
+d:I[39756,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+e:I[37457,["$2","$3","$4","$5","$6","$7","$8","$9"],"default"]
+f:I[58234,["$2","$3","$4","$5","$6","$7","$8","$9"],"Footer"]
+10:I[55326,["$2","$3","$4","$5","$6","$7","$8","$9"],"AuthModal"]
+11:I[46066,["$2","$3","$4","$5","$6","$7","$8","$9"],"OnboardingModal"]
+12:"TransferSessionModal"
+13:I[76365,["$2","$3","$4","$5","$6","$7","$8","$9"],"$12"]
+14:"EvidenceViewerModal"
+15:I[1928,["$2","$3","$4","$5","$6","$7","$8","$9"],"$14"]
+16:I[80014,["$2","$3","$4","$5","$6","$7","$8","$9"],"CaseFileModal"]
+17:I[46696,["$2","$3","$4","$5","$6","$7","$8","$9"],"Toaster"]
+1c:I[97367,["$2","$3","$4","$5","$6","$7","$8","$9"],"OutletBoundary"]
+1d:"$Sreact.suspense"
+20:"ViewportBoundary"
+21:I[97367,["$2","$3","$4","$5","$6","$7","$8","$9"],"$20"]
+23:"MetadataBoundary"
+24:I[97367,["$2","$3","$4","$5","$6","$7","$8","$9"],"$23"]
+27:I[68027,["$2","$3","$4","$5","$6","$7","$8","$9"],"default",1]
+:HL["/_next/static/chunks/3kdljyxfim64o.css","style"]
+18:X
+1a:X
+1f:X
+1b:[["children",{"s":"__PAGE__","h":514,"d":{"r":["$","$1","c",{"children":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:2:props:children:props:notFound:0:1:props:style","children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":"$0:t:t:d:r:props:children:1:props:children:props:children:2:props:children:props:notFound:0:1:props:children:props:children:1:props:style","children":404}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:2:props:children:props:notFound:0:1:props:children:props:children:2:props:style","children":["$","h2",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:2:props:children:props:notFound:0:1:props:children:props:children:2:props:children:props:style","children":"This page could not be found."}]}]]}]}]],null,["$","$L1c",null,{"children":["$","$1d",null,{"name":"Next.MetadataOutlet","children":"$@1e"}]}]]}],"p":true,"v":"$1f"}}]]
+19:[["children",{"s":"/_not-found","h":514,"d":{"r":["$","$1","c",{"children":[null,["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":true,"v":"$1a"},"c":"$Q1b"}]]
+26:X
+28:X
+29:X
+0:{"P":null,"c":["","_not-found"],"q":"","i":false,"t":{"t":{"s":"","h":530,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3kdljyxfim64o.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/0eex9eprwnwuz.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/2v7hbhlo-g0l3.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/454pfrgrfz222.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/2ds91wktw6t-l.js","async":true,"nonce":"$undefined"}],["$","script","script-4",{"src":"/_next/static/chunks/250fude01z5p7.js","async":true,"nonce":"$undefined"}],["$","script","script-5",{"src":"/_next/static/chunks/2cs9xuy2jdfjm.js","async":true,"nonce":"$undefined"}],["$","script","script-6",{"src":"/_next/static/chunks/3zq1pihaxclvc.js","async":true,"nonce":"$undefined"}],["$","script","script-7",{"src":"/_next/static/chunks/057155zusqf13.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"h-full antialiased","children":["$","body",null,{"className":"min-h-full flex flex-col font-sans bg-background text-foreground","children":[["$","$Lb",null,{}],["$","$Lc",null,{}],["$","div",null,{"className":"flex-1 flex flex-col","children":["$","$Ld",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$Le",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}],["$","$Lf",null,{}],["$","$L10",null,{}],["$","$L11",null,{}],["$","$L13",null,{}],["$","$L15",null,{}],["$","$L16",null,{}],["$","$L17",null,{"position":"top-right","richColors":true}]]}]}]]}],"p":true,"v":"$18"},"c":"$Q19"},"h":{"r":["$","$1","h",{"children":[["$","meta",null,{"name":"robots","content":"noindex"}],["$","$L21",null,{"children":"$L22"}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1d",null,{"name":"Next.Metadata","children":"$L25"}]}],null]}],null]}],"p":true,"v":"$26"}},"m":"$undefined","G":["$27",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3kdljyxfim64o.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$28","s":"$29","a":"$@2a","l":"$undefined","p":"$undefined","d":"$undefined","b":"3pRW5v-Afp_YAmHos6LC8","u":"$@2b"}
+1a:C
+29:300
+22:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+2c:I[27201,["$2","$3","$4","$5","$6","$7","$8","$9"],"IconMark"]
+1e:null
+25:[["$","title","0",{"children":"Courtly — Practice law before you practice law"}],["$","meta","1",{"name":"description","content":"AI-Powered Virtual Legal Practice Environment for law students, aspiring advocates, and legal educators. Voice simulations, judicial rubrics, and statutory research."}],["$","link","2",{"rel":"icon","href":"/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L2c","3",{}]]
+29:C
+26:C
+28:C
+1f:C
+18:C
+2b:false
+2a:null

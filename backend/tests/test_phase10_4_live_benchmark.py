@@ -154,9 +154,10 @@ def test_runner_names_missing_inputs_before_loading_provider_settings(tmp_path, 
 
     assert error.value.code == 2
     message = capsys.readouterr().err
+    normalized_message = message.replace("\\", "/")
     assert "Missing original benchmark inputs" in message
-    assert "backend/scripts/evaluate_courtroom.py" in message
-    assert relative_dataset in message
+    assert "backend/scripts/evaluate_courtroom.py" in normalized_message
+    assert relative_dataset in normalized_message
 
 
 def test_live_recorder_keeps_latency_and_usage_but_not_raw_payload():
@@ -192,7 +193,9 @@ def test_saved_review_matches_the_run_and_has_no_fabricated_scores():
     assert len(rows) == len(review_rows) == result["scenarios_requested"] == 30
     assert len({row["scenario_id"] for row in rows}) == len(rows)
     assert [row["scenario_id"] for row in review_rows] == [row["scenario_id"] for row in rows]
-    assert [row["actual_model_response"] for row in review_rows] == [row["actual_model_output"] for row in rows]
+    assert [row["actual_model_response"].replace("\r\n", "\n") for row in review_rows] == [
+        row["actual_model_output"].replace("\r\n", "\n") for row in rows
+    ]
     assert all(row["human_review_status"] == "NOT_REVIEWED" for row in rows)
     assert all(not row["human_review_status"] for row in review_rows)
     assert len(score_fields) == 6

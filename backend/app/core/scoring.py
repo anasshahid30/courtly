@@ -32,3 +32,19 @@ def is_session_passed(criterion_scores: dict[str, float]) -> tuple[bool, float]:
     no_criterion_below_min = all(score >= MIN_CRITERION_SCORE for score in criterion_scores.values())
     passed = (overall >= PASS_OVERALL_THRESHOLD) and no_criterion_below_min
     return passed, overall
+
+
+def calculate_provisional_score(criterion_assessments: list[dict]) -> float | None:
+    """Weight only actually assessed criteria; omit unobserved criteria entirely."""
+    assessed = {
+        item["criterion_code"]: float(item["score"])
+        for item in criterion_assessments
+        if item.get("assessment_status") == "assessed" and item.get("score") is not None
+    }
+    if not assessed:
+        return None
+    weight_total = sum(CRITERION_WEIGHTS[code] for code in assessed if code in CRITERION_WEIGHTS)
+    if not weight_total:
+        return None
+    weighted_sum = sum(CRITERION_WEIGHTS[code] * score for code, score in assessed.items())
+    return round(weighted_sum / weight_total, 4)

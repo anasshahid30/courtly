@@ -70,9 +70,11 @@ def test_simulation_summary():
     assert data["jurisdiction"] == "Demo jurisdiction"
     assert data["domain_slug"] == "contract"
     assert data["level_number"] == 1
-    assert "parties" in data
-    assert len(data["parties"]) == 2
-    assert "legal_issues" in data
+    assert "summary" in data
+    assert "learning_objectives" in data
+    assert "parties" not in data
+    assert "agreed_facts" not in data
+    assert "disputed_facts" not in data
 
 
 def test_simulation_unknown_slug_returns_404():
@@ -81,12 +83,19 @@ def test_simulation_unknown_slug_returns_404():
     assert res_summary.status_code == 404
 
     res_case_file = client.get("/api/v1/simulations/nonexistent-case-slug-xyz/case-file")
-    assert res_case_file.status_code == 404
+    assert res_case_file.status_code in {401, 403}
 
 
 def test_simulation_case_file():
-    """GET /api/v1/simulations/{slug}/case-file returns full case JSON."""
-    response = client.get("/api/v1/simulations/contract_breach_demo/case-file")
+    """An entitled Free account can retrieve the full Level 1 case file."""
+    email = f"case_file_{uuid.uuid4().hex[:8]}@courtly.legal"
+    password = "StrongPassword123!"
+    client.post("/api/v1/auth/register", json={"email": email, "password": password, "full_name": "Case Reader"})
+    token = client.post("/api/v1/auth/login", json={"email": email, "password": password}).json()["access_token"]
+    response = client.get(
+        "/api/v1/simulations/contract_breach_demo/case-file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert response.status_code == 200
     case_file = response.json()
 
@@ -96,11 +105,18 @@ def test_simulation_case_file():
     assert "documents" in case_file
     assert "witnesses" in case_file
     assert "legal_issues" in case_file
+    assert "student_preparation_guide" in case_file
+    assert "student_case_materials" in case_file
 
     assert len(case_file["parties"]) == 2
     assert len(case_file["witnesses"]) == 2
     assert len(case_file["documents"]) >= 2
     assert len(case_file["agreed_facts"]) >= 3
+    assert case_file["documents"][2]["date"] is None
+    assert "within forty-eight hours" in case_file["documents"][2]["description"]
+    condition_facts = case_file["student_preparation_guide"]["canonical_condition_facts"]
+    assert "moisture ingress" in condition_facts["moisture_exposure"]
+    assert "failed quality assurance testing" in condition_facts["quality_testing"]
 
 
 def test_levels_without_token_returns_401_or_403():

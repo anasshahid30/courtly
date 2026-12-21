@@ -35,7 +35,7 @@ def test_production_without_jwt_secret_fails_to_start():
     assert "Production configuration error" in str(exc_default.value)
 
     # 3. Subprocess verification that app fails to import/start under production without secret
-    python_code = "import os; os.environ['COURTLY_ENV'] = 'production'; os.environ.pop('JWT_SECRET', None); from app.core.config import Settings; Settings()"
+    python_code = "import os; os.environ['COURTLY_ENV'] = 'production'; os.environ.pop('JWT_SECRET', None); from app.core.config import Settings; Settings(_env_file=None)"
     res = subprocess.run(
         [sys.executable, "-c", python_code],
         capture_output=True,
@@ -47,11 +47,54 @@ def test_production_without_jwt_secret_fails_to_start():
     assert "Production configuration error" in res.stderr
 
 
+def test_development_rejects_empty_or_default_jwt_secret():
+    with pytest.raises(ValidationError) as exc_empty:
+        Settings(COURTLY_ENV="development", JWT_SECRET="")
+    assert "Development configuration error" in str(exc_empty.value)
+
+    with pytest.raises(ValidationError) as exc_default:
+        Settings(COURTLY_ENV="development", JWT_SECRET=DEV_DEFAULT_SECRET)
+    assert "Development configuration error" in str(exc_default.value)
+
+    cfg = Settings(COURTLY_ENV="development", JWT_SECRET="courtly-test-secret-" + "x" * 32)
+    assert cfg.COURTLY_ENV == "development"
+
+
 def test_production_with_valid_jwt_secret_succeeds():
     """Settings initializes cleanly in production when a secure custom secret is supplied."""
-    cfg = Settings(COURTLY_ENV="production", JWT_SECRET="production-super-secret-key-32chars")
+    cfg = Settings(
+        COURTLY_ENV="production",
+        JWT_SECRET="production-super-secret-key-32chars",
+        CORS_ORIGINS="https://courtly.example.edu",
+    )
     assert cfg.COURTLY_ENV == "production"
     assert cfg.JWT_SECRET == "production-super-secret-key-32chars"
+    assert cfg.SESSION_COOKIE_SECURE is True
+
+
+def test_production_rejects_insecure_cookie_and_non_https_origins():
+    with pytest.raises(ValidationError, match="SESSION_COOKIE_SECURE"):
+        Settings(
+            COURTLY_ENV="production",
+            JWT_SECRET="production-super-secret-key-32chars",
+            CORS_ORIGINS="https://courtly.example.edu",
+            SESSION_COOKIE_SECURE=False,
+        )
+    with pytest.raises(ValidationError, match="must use HTTPS"):
+        Settings(
+            COURTLY_ENV="production",
+            JWT_SECRET="production-super-secret-key-32chars",
+            CORS_ORIGINS="http://courtly.example.edu",
+        )
+
+
+def test_wildcard_cors_credentials_configuration_is_rejected():
+    with pytest.raises(ValidationError, match="explicit trusted origins"):
+        Settings(
+            COURTLY_ENV="development",
+            JWT_SECRET="courtly-test-secret-" + "x" * 32,
+            CORS_ORIGINS="*",
+        )
 
 
 def test_invalid_email_in_register_returns_422():

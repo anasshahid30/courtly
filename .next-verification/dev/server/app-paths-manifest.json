@@ -1,0 +1,4 @@
+{
+  "/courtroom/page": "app/courtroom/page.js",
+  "/dashboard/page": "app/dashboard/page.js"
+}

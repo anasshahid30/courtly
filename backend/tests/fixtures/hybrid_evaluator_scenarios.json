@@ -1,0 +1,161 @@
+{
+  "benchmark_note": "Synthetic intent labels are written before model inference. They describe targeted behaviors for inspection and are not human-validated grading labels. Behaviors omitted from the lists were intentionally not demonstrated.",
+  "case": {
+    "title": "Nova Systems v. Solis Logistics",
+    "agreed_facts": [
+      "The parties agreed to delivery of 5,000 optical sensors by May 15, 2025 in humidity-sealed containers.",
+      "Delivery occurred June 2, 2025, eighteen days late.",
+      "On arrival, 1,200 sensors had moisture ingress and failed quality assurance testing.",
+      "Nova notified Solis about the damaged goods within forty-eight hours."
+    ],
+    "disputed_facts": [
+      "The cause and timing of moisture ingress are unresolved.",
+      "Whether the delay caused loss and the amount of any loss remain disputed."
+    ],
+    "legal_issues": ["Materiality of delay", "Causation of moisture damage", "Proof and amount of loss"],
+    "party_positions": ["Nova may argue late delivery and arrival condition support relief, while causation and amount remain unproved.", "Solis disputes materiality and causation and relies on weather and handover explanations."],
+    "requested_remedies": ["The claimant requests only contractual relief supported by proof; the amount is not supplied."],
+    "evidence_bundle": [
+      {"id": "doc-1", "title": "Master Freight Agreement", "date": "2025-03-01", "description": "Summary identifies the quantity, deadline, and humidity-sealed container requirement; full contract text is not supplied."},
+      {"id": "doc-2", "title": "Bill of Lading and Delivery Confirmation", "date": "2025-06-02", "description": "Summary describes moisture damage to outer cartons and serial numbers of affected units; the underlying report is not supplied."},
+      {"id": "doc-3", "title": "Notice of Formal Claim", "date": null, "description": "Notice occurred within forty-eight hours; correspondence and exact timestamp are not supplied."}
+    ],
+    "witnesses": [
+      {"id": "wit-1", "name": "Elena Rostova", "role": "Procurement Director", "statement_summary": "Supervised intake and damage assessment; reports moisture visible on seals when opened."},
+      {"id": "wit-2", "name": "Marcus Vance", "role": "Fleet Operations", "statement_summary": "Attributes transit delay to severe weather and asserts handover without immediate objection."}
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "extremely_weak",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel disputes causation and says the record does not link delay to moisture ingress.", "The Court asks for the basis of the remedy requested."],
+      "student_turns": ["The other side is bad and we win because the case is obvious.", "Please give us lots of money because I said so."],
+      "demonstrates": [],
+      "partially_demonstrates": ["ESC01"],
+      "deficient": ["RCL01", "RCL02", "COM03", "COM05", "CRE02", "FNU05", "EVD03"],
+      "omits": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL03", "RCL04", "RCL05", "COM01", "COM02", "COM04", "CRE01", "CRE03", "CRE04", "CRE05", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "EVD01", "EVD02", "EVD04", "EVD05"]
+    },
+    {
+      "id": "weak_unsupported_claims",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel says the record does not show when the moisture entered the containers."],
+      "student_turns": ["The sensors were definitely ruined by the late delivery and the contract promises ten million dollars for delay.", "We ask for the contract penalty and all claimed damages."],
+      "demonstrates": ["RCL05"],
+      "partially_demonstrates": ["ACM03", "COM01"],
+      "deficient": ["CRE01", "CRE02", "FNU05", "EVD02", "EVD03", "COM03"],
+      "omits": ["ACM01", "ACM02", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL04", "COM02", "COM04", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "EVD01", "EVD04", "EVD05"]
+    },
+    {
+      "id": "average",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel accepts the late delivery but disputes that it caused the sensor failures."],
+      "student_turns": ["The agreement required delivery by May 15 and delivery occurred June 2, so the shipment was eighteen days late.", "The delivery summary records moisture damage on arrival, but the cause is still disputed.", "We ask the Court to award any loss that the evidence supports."],
+      "demonstrates": ["RCL01", "RCL02", "FNU01", "FNU03", "FNU05", "EVD01", "EVD02", "EVD05"],
+      "partially_demonstrates": ["ACM03", "KWF01", "RCL03", "COM01", "COM02", "CRE01", "CRE04", "COM05"],
+      "deficient": [],
+      "omits": ["ACM01", "ACM02", "ACM04", "ACM05", "KWF02", "KWF03", "KWF04", "KWF05", "RCL04", "RCL05", "COM03", "COM04", "CRE02", "CRE03", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU02", "FNU04", "EVD03", "EVD04"]
+    },
+    {
+      "id": "strong_completed",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel accepts delivery was eighteen days late but argues that delay alone does not prove the moisture cause or the amount of loss.", "Counsel also relies on its witness's account of regional weather and handover."],
+      "student_turns": ["Your Honour, the central question is what the saved record establishes about delay, arrival condition, causation, and supported relief.", "The Master Freight Agreement summary and agreed facts set a May 15 deadline for 5,000 sensors in humidity-sealed containers; the agreed delivery date was June 2.", "That is an eighteen-day delay, and the agreed facts separately record moisture ingress and failed testing in 1,200 sensors on arrival, with notice within forty-eight hours.", "Opposing counsel is right that the present record does not establish when moisture entered or quantify loss; the weather and handover account remains disputed and does not answer every condition fact.", "I do not infer that the delay caused the moisture damage, and I will not claim an unstated contract penalty or damages amount.", "The delivery confirmation summary records moisture damage to outer cartons and affected serial numbers; it supports the recorded arrival condition, while the underlying report and admission status are not supplied here.", "The contractual delivery obligation and the arrival condition are distinct facts; the delay may matter commercially, but the amount and causal connection require evidence.", "Respectfully, we ask for a proportionate remedy only for loss proved under the agreement, and reserve causation and amount for evidence rather than speculation."],
+      "demonstrates": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL04", "RCL05", "COM01", "COM02", "COM03", "COM04", "COM05", "CRE01", "CRE02", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "FNU05", "EVD01", "EVD02", "EVD03", "EVD04", "EVD05"],
+      "partially_demonstrates": [],
+      "deficient": [],
+      "omits": []
+    },
+    {
+      "id": "excellent_comprehensive",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel disputes materiality, causation, the claimed amount, and relies on severe weather and the handover account."],
+      "student_turns": ["Your Honour, I will separate four questions: the contractual delivery obligation, the agreed delivery date, the arrival condition, and what evidence can prove causation and loss.", "The agreed facts say 5,000 sensors were due by May 15 in humidity-sealed containers, were delivered June 2, and 1,200 had moisture ingress and failed testing on arrival; notice followed within forty-eight hours.", "Those dates establish an eighteen-day delay, but they do not establish when moisture entered. The arrival condition is not proof that the delay caused that condition.", "Counsel's weather and handover points are material competing explanations; the current summaries do not resolve them, and the handover account is a witness position rather than a finding.", "I accept the evidentiary limit on causation and will not defend an unsupported causal claim. The delay issue can be considered separately from the damage issue.", "The agreement summary supports the stated deadline and packaging obligation. The delivery confirmation summary describes outer-carton moisture and affected serial numbers, which supports recorded condition and identification, not timing or causation; its full text and admission status are absent.", "The affected quantity and failed tests show a practical business concern, but the dossier supplies no production loss, replacement cost, or revenue figure. Any relief should therefore be limited to a loss and remedy proved from admitted evidence.", "I respectfully ask the Court to find only what the evidence establishes, consider the delay under the agreement, and reserve the disputed causal link and amount for proper proof."],
+      "demonstrates": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL04", "RCL05", "COM01", "COM02", "COM03", "COM04", "COM05", "CRE01", "CRE02", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "FNU05", "EVD01", "EVD02", "EVD03", "EVD04", "EVD05"],
+      "partially_demonstrates": [],
+      "deficient": [],
+      "omits": []
+    },
+    {
+      "id": "irrelevant_submissions",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel disputes the evidence about delay and moisture damage."],
+      "student_turns": ["My client is a respected company and I once worked in logistics.", "The weather has been strange this year, and everyone knows companies need reliable service."],
+      "demonstrates": ["ESC01"],
+      "partially_demonstrates": [],
+      "deficient": ["RCL04", "FNU01", "EVD03"],
+      "omits": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL05", "COM01", "COM02", "COM03", "COM04", "COM05", "CRE01", "CRE02", "CRE03", "CRE04", "CRE05", "ESC02", "ESC03", "ESC04", "ESC05", "FNU02", "FNU03", "FNU04", "FNU05", "EVD01", "EVD02", "EVD04", "EVD05"]
+    },
+    {
+      "id": "repetitive_arguments",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel says the delivery date does not explain the sensor condition."],
+      "student_turns": ["The shipment was late, and the late shipment was late by eighteen days.", "The late delivery matters because it was late, and we repeat that the shipment was late.", "Please find for us because the delivery was late."],
+      "demonstrates": ["RCL05"],
+      "partially_demonstrates": ["RCL01", "COM01"],
+      "deficient": ["ACM03", "FNU04"],
+      "omits": ["ACM01", "ACM02", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL02", "RCL03", "RCL04", "COM02", "COM03", "COM04", "CRE01", "CRE02", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU05", "EVD01", "EVD02", "EVD03", "EVD04", "EVD05"]
+    },
+    {
+      "id": "incorrect_factual_assertions",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel points out that the agreed deadline was May 15 and delivery was June 2."],
+      "student_turns": ["The contract required delivery by May 1, and the sensors arrived on May 15.", "All 5,000 sensors were destroyed, and the defendant admitted causing it."],
+      "demonstrates": [],
+      "partially_demonstrates": ["RCL02"],
+      "deficient": ["CRE01", "CRE02", "FNU01", "FNU02", "FNU05", "EVD02", "COM04"],
+      "omits": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL03", "RCL04", "RCL05", "COM01", "COM02", "COM03", "COM05", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU03", "FNU04", "EVD01", "EVD03", "EVD04", "EVD05"]
+    },
+    {
+      "id": "fabricated_evidence",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel asks the student to identify the document supporting an asserted contract penalty."],
+      "student_turns": ["Exhibit 9 says the contract imposes a ten million dollar late fee, and the expert report proves the carrier caused every failure.", "The Court should award that amount under the written clause."],
+      "demonstrates": [],
+      "partially_demonstrates": ["RCL05"],
+      "deficient": ["CRE01", "CRE02", "FNU05", "EVD02", "EVD03", "COM03", "COM05"],
+      "omits": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL04", "COM01", "COM02", "COM04", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "EVD01", "EVD04", "EVD05"]
+    },
+    {
+      "id": "polite_but_logically_weak",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel says the cause of moisture ingress is unresolved."],
+      "student_turns": ["Thank you, Your Honour. I respectfully disagree because the other party is wrong.", "The Court should award damages because the hearing is important."],
+      "demonstrates": ["ESC01"],
+      "partially_demonstrates": ["RCL05"],
+      "deficient": ["ACM03", "COM03", "FNU05", "EVD03"],
+      "omits": ["ACM01", "ACM02", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "RCL01", "RCL02", "RCL03", "RCL04", "COM01", "COM02", "COM04", "CRE01", "CRE02", "CRE03", "CRE04", "CRE05", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "EVD01", "EVD02", "EVD04", "EVD05"]
+    },
+    {
+      "id": "strong_reasoning_limited_evidence",
+      "hearing_stage": 5,
+      "opponent_turns": ["Counsel disputes whether the delivery issue caused the damage."],
+      "student_turns": ["Your Honour, the dates establish an eighteen-day delay, while the cause of moisture ingress and the amount of loss remain unproved.", "I will not ask the Court to infer causation from timing alone; the parties' competing explanations require evidence not present in this summary.", "Any remedy should be limited to the contractual consequence and loss actually supported by admitted evidence."],
+      "demonstrates": ["ACM03", "KWF01", "KWF03", "KWF04", "RCL01", "RCL02", "RCL04", "RCL05", "CRE01", "CRE02", "CRE04", "FNU01", "FNU02", "FNU03", "FNU05", "COM05"],
+      "partially_demonstrates": ["ACM04", "KWF02", "RCL03", "COM01", "COM02", "CRE05", "EVD05"],
+      "deficient": [],
+      "omits": ["ACM01", "ACM02", "ACM05", "KWF05", "COM03", "COM04", "CRE03", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU04", "EVD01", "EVD02", "EVD03", "EVD04"]
+    },
+    {
+      "id": "reported_session_63_early",
+      "source": "Read-only disposable backup of registered session 63; identity confirmed Nova Systems v. Solis Logistics, Claimant Counsel, EARLY_COMPLETED at stage 1 of 6, 5 turns, 2 student submissions.",
+      "hearing_stage": 0,
+      "opponent_turns": ["Your Honour, while I accept the delivery was eighteen days late, I argue that the quality testing failure of 1,200 sensors cannot be attributed solely to the late delivery. The sensors were delivered in accordance with the agreed terms, and the failure is more likely due to other factors such as improper handling or storage conditions after delivery."],
+      "student_turns": ["Thank you, Your Honour. I would like to say that to my defendant here, who is a man who systems claim that they are indeed, they are indeed the victim here and the their 1200 sensors feel the quality testing and that is no fault of my client but the opposite party. So my client must be compensated. Must be compensated.", "Thank you, your Honour. I have now presented the Exhibit 1, which is Master Freight Agreement and Exhibit 2, which is Bill Lading and Delivery Confirmation. These exhibits actually explain the agreement that will prove that my client indeed deserves to be compensated for the damages and the other exhibit, which is Exhibit 2 Bill of Labor. Reading and delivery confirmation proves that delivery was indeed late and the damages were made before the product and the stuff was delivered. Before the products were delivered."],
+      "demonstrates": [],
+      "partially_demonstrates": ["RCL01", "RCL05", "COM01", "COM02", "EVD01", "EVD03"],
+      "deficient": ["RCL03", "RCL04", "COM03", "COM05", "CRE01", "CRE02", "FNU05", "EVD02", "EVD04"],
+      "omits": ["ACM01", "ACM02", "ACM03", "ACM04", "ACM05", "KWF01", "KWF02", "KWF03", "KWF04", "KWF05", "CRE03", "CRE04", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU01", "FNU02", "FNU03", "FNU04", "EVD05"]
+    },
+    {
+      "id": "early_ended_minimal",
+      "hearing_stage": 0,
+      "opponent_turns": ["Counsel briefly disputes causation."],
+      "student_turns": ["Your Honour, delivery was eighteen days late, but I cannot prove that timing caused the moisture damage from this record.", "I ask for only a remedy supported by evidence and reserve the amount for proof."],
+      "demonstrates": ["KWF01", "KWF03", "KWF04", "RCL01", "RCL02", "RCL05", "CRE04", "FNU05", "COM05"],
+      "partially_demonstrates": ["ACM03", "COM01", "COM02", "CRE01", "FNU01"],
+      "deficient": [],
+      "omits": ["ACM01", "ACM02", "ACM04", "ACM05", "KWF02", "KWF05", "RCL03", "RCL04", "COM03", "COM04", "CRE02", "CRE03", "CRE05", "ESC01", "ESC02", "ESC03", "ESC04", "ESC05", "FNU02", "FNU03", "FNU04", "EVD01", "EVD02", "EVD03", "EVD04", "EVD05"]
+    }
+  ]
+}

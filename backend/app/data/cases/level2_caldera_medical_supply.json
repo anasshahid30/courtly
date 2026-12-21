@@ -1,0 +1,69 @@
+{
+  "slug": "level2_caldera_medical_supply",
+  "title": "Caldera Medical Supply v. Meridian Instruments",
+  "jurisdiction": "Fictional educational jurisdiction",
+  "domain_slug": "sale_of_goods",
+  "level_number": 2,
+  "difficulty": "intermediate",
+  "fictional": true,
+  "summary": "A commercial buyer alleges that a shipment of temperature monitors arrived late and that eighteen units failed the stated calibration tolerance. The parties disagree about the reliability and timing of the tests and the appropriate remedy.",
+  "learning_objectives": [
+    "Separate delivery facts from disputed product-condition evidence.",
+    "Use the order specification and receiving records without overstating their contents.",
+    "Address replacement, recalibration, causation, and mitigation proportionately."
+  ],
+  "parties": [
+    {"id": "party-1", "name": "Caldera Medical Supply Ltd", "role": "Claimant", "counsel": "Claimant Counsel", "description": "A fictional distributor that purchased 400 temperature monitors for resale. It says eighteen units failed calibration at intake and seeks a proportionate replacement or refund remedy. Its claimed downstream losses are disputed and not quantified in the supplied record."},
+    {"id": "party-2", "name": "Meridian Instruments Ltd", "role": "Defendant", "counsel": "Defendant Counsel", "description": "A fictional manufacturer that disputes whether the eighteen monitors were outside specification when risk passed. It says the available retest followed recalibration and argues that replacement of all 400 units is unsupported."}
+  ],
+  "agreed_facts": [
+    "On 4 February 2026, Caldera Medical Supply Ltd ordered 400 handheld temperature monitors from Meridian Instruments Ltd.",
+    "The signed order summary states a delivery deadline of 1 March 2026 and a calibration tolerance of plus or minus 0.5 degrees Celsius.",
+    "The shipment arrived on 8 March 2026, seven days after the stated deadline.",
+    "Caldera's receiving log recorded eighteen monitors outside the stated tolerance during an intake check on 9 March 2026.",
+    "Meridian offered recalibration of the eighteen identified units; the parties did not agree on a final remedy before this proceeding."
+  ],
+  "disputed_facts": [
+    "Whether the intake test used a properly calibrated reference instrument and whether it reliably measured the units' condition on arrival.",
+    "Whether the later retest followed Meridian's proposed recalibration and whether that retest shows the units conformed when delivered.",
+    "Whether the delivery delay caused any specific downstream loss; no quantified lost-resale amount is established in the dossier."
+  ],
+  "chronology": [
+    {"date": "2026-02-04", "event": "Purchase order and calibration specification signed", "status": "agreed"},
+    {"date": "2026-03-01", "event": "Stated delivery deadline", "status": "agreed"},
+    {"date": "2026-03-08", "event": "Shipment received seven days late", "status": "agreed"},
+    {"date": "2026-03-09", "event": "Receiving log records eighteen units outside tolerance", "status": "agreed record; test reliability disputed"},
+    {"date": "2026-03-12", "event": "Meridian offers recalibration; remedy remains unresolved", "status": "agreed"}
+  ],
+  "documents": [
+    {"id": "doc-1", "title": "Purchase Order and Product Specification", "date": "2026-02-04", "description": "Fictional exhibit summary: order for 400 monitors, delivery deadline 1 March 2026, and tolerance of plus or minus 0.5 degrees Celsius. The dossier does not supply a separate acceptance clause."},
+    {"id": "doc-2", "title": "Receiving and Calibration Log", "date": "2026-03-09", "description": "Fictional exhibit summary: intake log lists eighteen units outside tolerance. The underlying instrument certificate, full measurements, and test protocol are not supplied; reliability is disputed."},
+    {"id": "doc-3", "title": "Recalibration Offer Email", "date": "2026-03-12", "description": "Fictional exhibit summary: Meridian offered recalibration of the eighteen listed units. The summary does not establish that Caldera accepted or that recalibration was completed."},
+    {"id": "doc-4", "title": "Post-Recalibration Retest Summary", "date": "2026-03-18", "description": "Fictional exhibit summary: a later summary reports that tested units were within tolerance after adjustment. It does not establish their condition before recalibration or include raw measurements."}
+  ],
+  "witnesses": [
+    {"id": "wit-1", "name": "Nadia Qureshi", "role": "Caldera Receiving Supervisor", "background": "Recorded the intake inspection and maintains the receiving log. She did not manufacture the monitors or independently verify the calibration reference instrument.", "statement_summary": "She can describe the intake process, the eighteen entries in the log, and the notice sent to Meridian. She cannot establish the units' internal cause of deviation or downstream resale loss."},
+    {"id": "wit-2", "name": "Owen Park", "role": "Meridian Quality Engineer", "background": "Reviewed the later retest summary and participated in the recalibration offer. He was not present at Caldera's intake test.", "statement_summary": "He can explain the later adjustment and retest summary, but cannot personally say what condition the monitors were in when delivered or validate Caldera's test equipment."}
+  ],
+  "legal_issues": [
+    "Whether the delivery date and product tolerance were contractual requirements and what remedy follows from the established delay.",
+    "What weight should be given to the intake log and later retest when the underlying protocols and raw measurements are absent.",
+    "Whether replacement, recalibration, or a limited refund is supported, and whether any consequential loss is proven and causally connected."
+  ],
+  "party_positions": [
+    "Claimant position: the intake log and written tolerance support a remedy for eighteen nonconforming units; the seven-day delay is an additional contractual issue.",
+    "Defendant position: the intake testing method is not established; the later retest supports recalibration as a proportionate response, and broader losses are unquantified."
+  ],
+  "requested_remedies": ["Claimant requests replacement or refund for the eighteen identified units and proven delay-related loss.", "Defendant asks the Court to reject unsupported consequential loss and, if any defect is found, limit relief to a proportionate remedy for the eighteen units."],
+  "student_preparation_guide": {
+    "overview": "This fictional sale-of-goods exercise focuses on a written tolerance, an agreed late delivery, and competing test summaries. The record does not supply raw measurements, test protocols, or quantified downstream losses.",
+    "document_scope_note": "All exhibits are fictional summaries prepared for this learning exercise, not real commercial records or legal authority. Presentation of an exhibit is not the same as judicial admission.",
+    "preparation_questions": ["What does the signed order establish, and what terms are absent?", "What foundation would help assess the receiving log and retest?", "How can each side address a remedy limited to the eighteen units?", "Which witness has personal knowledge of each test?" ]
+  },
+  "student_case_materials": [
+    {"title": "Order and tolerance", "source_status": "Fictional exhibit summary", "summary": "The supplied summary states 400 monitors, a 1 March deadline, and a plus-or-minus 0.5 degree tolerance. It does not supply an acceptance or exclusion clause."},
+    {"title": "Chronology", "source_status": "Agreed facts and identified disputed entries", "summary": "Order on 4 February; deadline 1 March; receipt 8 March; intake log on 9 March; recalibration offer on 12 March. Test reliability and consequential loss remain disputed."},
+    {"title": "Evidence index", "source_status": "Fictional bundle descriptions only", "summary": "EX-01 Purchase Order and Product Specification; EX-02 Receiving and Calibration Log; EX-03 Recalibration Offer Email; EX-04 Post-Recalibration Retest Summary. Summaries are not full underlying documents."},
+    {"title": "Witness statements", "source_status": "Fictional statement summaries", "summary": "Nadia Qureshi describes intake records but not instrument validation or loss. Owen Park describes the later retest, not the original delivered condition."}
+  ]
+}

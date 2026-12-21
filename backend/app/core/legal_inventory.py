@@ -113,6 +113,44 @@ def is_pakistani_corpus_eligible(row: dict[str, Any]) -> bool:
     )
 
 
+def is_noncommercial_licensed_secondary_eligible(row: dict[str, Any]) -> bool:
+    """Allow only explicitly licensed, noncommercial secondary-source RAG use.
+
+    This is intentionally separate from Pakistani primary-law eligibility. A
+    licensed foreign/comparative article may be stored as secondary educational
+    material, but it must never be represented as Pakistani law. The complete
+    license and permission scope is required; downloading alone is insufficient.
+    """
+    def has_verified_text(key: str) -> bool:
+        return str(row.get(key, "")).strip().casefold() not in {
+            "", "unknown", "unverified", "needs_review", "n/a", "none"
+        }
+
+    return (
+        bool(row.get("present_on_disk", True))
+        and str(row.get("jurisdiction", "")).strip().casefold()
+        not in {"", "unknown", "pakistan"}
+        and row.get("source_category") in {"GENERAL_LEGAL_EDUCATIONAL", "FOREIGN_JURISDICTION"}
+        and row.get("document_type") == "JOURNAL_ARTICLE"
+        and row.get("authority_level") in {"SECONDARY_SOURCE", "EDUCATIONAL_MATERIAL"}
+        and row.get("verification_status") == "VERIFIED"
+        and row.get("copyright_status") == "COPYRIGHT_RESTRICTION"
+        and row.get("license_status") == "CC BY-NC 4.0"
+        and row.get("license_url") == "https://creativecommons.org/licenses/by-nc/4.0/"
+        and str(row.get("source_url", "")).startswith("https://")
+        and all(has_verified_text(key) for key in (
+            "verified_title", "author", "publisher", "issuing_authority", "relative_path",
+            "attribution_requirement",
+        ))
+        and row.get("ingestion_permission") == "VERIFIED_NONCOMMERCIAL"
+        and row.get("processing_permission") == "VERIFIED_NONCOMMERCIAL"
+        and row.get("indexing_permission") == "VERIFIED_NONCOMMERCIAL"
+        and row.get("redistribution_permission") == "VERIFIED_NONCOMMERCIAL"
+        and row.get("commercial_use") == "RESTRICTED"
+        and row.get("training_permission") == "RESTRICTED"
+    )
+
+
 def _metadata_text(value: Any) -> str:
     if value is None:
         return ""

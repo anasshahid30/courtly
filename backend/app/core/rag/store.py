@@ -131,6 +131,16 @@ class SQLiteVectorStore:
         ).fetchone()
         return row["document_hash"] if row else None
 
+    def find_document_by_hash(self, document_hash: str) -> dict[str, str] | None:
+        """Find an already-indexed identical source by normalized content hash."""
+        conn = self._get_conn()
+        row = conn.execute(
+            "SELECT document_id, title FROM rag_documents WHERE document_hash = ? "
+            "ORDER BY document_id LIMIT 1",
+            (document_hash,),
+        ).fetchone()
+        return dict(row) if row else None
+
     def upsert_document(self, metadata: DocumentMetadata) -> None:
         conn = self._get_conn()
         extra = {
@@ -381,7 +391,10 @@ class SQLiteVectorStore:
                     chunk.metadata.section,
                     chunk.metadata.page_number,
                     chunk.metadata.embedding_model,
-                    json.dumps({"domain": chunk.metadata.domain}),
+                    json.dumps({
+                        "domain": chunk.metadata.domain,
+                        "source_location": chunk.metadata.source_location,
+                    }),
                 ),
             )
         return is_new
@@ -472,7 +485,8 @@ class SQLiteVectorStore:
                 d.source_type,
                 d.authority_level,
                 d.is_synthetic,
-                d.extra_meta as doc_extra
+                d.extra_meta as doc_extra,
+                c.extra_meta as chunk_extra
             FROM rag_chunks c
             JOIN rag_documents d ON c.document_id = d.document_id
             {where_sql}
@@ -525,6 +539,10 @@ _STOPWORDS = {
     "into", "under", "about", "between", "through", "such", "there",
     "their", "they", "it", "its", "have", "has", "had", "not", "no",
     "party", "parties", "important", "happens", "relationship", "work", "purpose",
+    # A frequent generic verb that otherwise matches the stem of "formation"
+    # and gives unrelated questions (for example, about natural forms) a false
+    # lexical boost.
+    "form", "forms",
 }
 
 

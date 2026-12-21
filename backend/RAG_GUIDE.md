@@ -1,6 +1,6 @@
 # Courtly Legal RAG Operations
 
-Courtly reuses its SQLite vector store and existing Judge/Opposing Counsel integrations. Retrieved text is treated as untrusted reference material. The Witness remains outside RAG. Phase 9 extraction and local embeddings are implemented, but the eight current PDFs remain unverified and are not ingested into Pakistani-law retrieval.
+Courtly reuses its SQLite vector store and existing Judge/Opposing Counsel integrations. The Evaluator receives optional educational retrieval context but scores only the persisted student transcript. Retrieved text is untrusted reference material. The Witness remains outside RAG. In the current checkout, `backend/app/data/legal_corpus/` contains twelve synthetic educational Markdown notes; no raw Pakistani-law PDFs or verified Pakistani legal authorities are present. The synthetic notes are not legal authority.
 
 ## Embedding modes
 
@@ -14,12 +14,13 @@ The configured provider, model, vector dimension, and index identity are stored 
 
 ## Install and download local model
 
-From the repository root, use the existing `.venv`:
+From the repository root, use the backend virtual environment for dependency installation and model download:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-cd backend
-..\.venv\Scripts\python.exe scripts\download_local_embedding_model.py
+Push-Location backend
+python -m pip install -r requirements.txt
+python scripts\download_local_embedding_model.py
+Pop-Location
 ```
 
 The downloader pins the public `intfloat/multilingual-e5-small` snapshot. The model card identifies the model as MIT licensed, multilingual, 384-dimensional, and limited to 512 tokens. It is run locally with ONNX Runtime CPU execution. GPU acceleration is not currently implemented or claimed.
@@ -43,19 +44,21 @@ The sole default source directory is `data/legal_sources/raw/` (relative to repo
 
 ```powershell
 # Repository root
-.\.venv\Scripts\python.exe backend\scripts\legal_inventory.py scan
-.\.venv\Scripts\python.exe backend\scripts\extract_legal_pdfs.py
+Push-Location backend
+python scripts\legal_inventory.py scan
+python scripts\extract_legal_pdfs.py
+Pop-Location
 ```
 
-Extraction writes page-level JSONL, readable Markdown, and a manifest below `data/legal_sources/processed/v1/<document_id>/`. It preserves raw source hashes and page numbers, reports sparse pages, and uses Tesseract only when needed and installed. It does not rewrite PDFs. Tesseract 5.4.0 with English `eng` data was installed locally for review. The OCR run completed 376 page attempts with zero failures and zero low-confidence pages; eight pages remain flagged because OCR added no usable text. Review those pages visually. Checkpointing makes interrupted extraction resumable, and OCR results are reused only when the source hash, extractor version, and OCR configuration match.
+Extraction writes page-level JSONL, readable Markdown, and a manifest below `data/legal_sources/processed/v1/<document_id>/`. It preserves raw source hashes and page numbers, reports sparse pages, uses Tesseract only when needed and installed, and does not rewrite PDFs. Earlier repository notes describe an OCR run, but the raw PDF source tree is absent from this checkout; those notes do not establish the availability or current status of those source files. Re-scan and re-verify the actual source files before relying on any earlier extraction report.
 
-Before ingestion, an authorized reviewer must verify jurisdiction, source type, authority, source provenance, copyright basis, processing permission, and status. Pakistani retrieval requires explicit Pakistan jurisdiction and verified metadata/permission. No filename-derived classification is sufficient. Foreign, unknown, unverified, or synthetic documents must remain distinctly labelled and cannot be treated as Pakistani authority. Official catalog records were used to verify statutory identity separately from local-copy provenance and current legal status. The Pakistan Code lists the Sale of Goods Act and Partnership Act as Under Review; the SECP local Companies Act compilation is from 2022 and later schedule amendments exist. The Indian Contract Act is explicitly foreign. A reviewed JSSR article carries a CC BY-NC 4.0 license, but commercial Courtly use and AI training are unresolved. The current eight files remain excluded from the Pakistani corpus.
+Before ingestion, an authorized reviewer must verify jurisdiction, source type, authority, source provenance, copyright basis, processing permission, and status. Pakistani retrieval requires explicit Pakistan jurisdiction and verified metadata/permission. No filename-derived classification is sufficient. Foreign, unknown, unverified, or synthetic documents must remain distinctly labelled and cannot be treated as Pakistani authority. Historical inventory notes in this repository may describe candidate sources, but they do not substitute for the actual source files and current permissions. At this checkout, zero real PDFs are available for eligible Pakistani-law ingestion.
 
 Eligible extracted pages can be ingested by an authenticated administrator through `POST /api/v1/rag/admin/inventory/{document_id}/ingest`. The backend rechecks eligibility and source hash. User-facing search supports jurisdiction and document-type/verification filters. Search results include document ID, page, jurisdiction, type, authority, verification state, and relevance where available.
 
 ## Re-index and backup
 
-Use only after a reviewed corpus and model configuration are ready. The current production index has not been modified by Phase 9 work. Before a model change:
+Use only after a reviewed corpus and model configuration are ready. The current local `backend/courtly_rag.db` was inspected read-only for Phase 3A; no ingestion was performed during that inspection. Before a model change:
 
 1. Back up `backend/courtly_rag.db` and verify the backup opens.
 2. Set the intended provider/model/dimension in `backend/.env`.
@@ -66,22 +69,23 @@ The application takes an internal SQLite backup before a forced reindex. Never d
 
 ## Evaluation and tests
 
-From repository root, with the project `.venv`:
+From repository root, with the existing adjacent project environment:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest backend\tests\test_legal_inventory.py backend\tests\test_legal_pdf.py backend\tests\test_rag.py -q --basetemp=backend\.phase9a-test-scratch\targeted -p no:cacheprovider
-.\.venv\Scripts\python.exe -m pytest backend\tests -q --basetemp=backend\.phase9a-test-scratch\full -p no:cacheprovider
+$python = "..\courtly-main\backend\.venv\Scripts\python.exe"
+$scratch = Join-Path $env:TEMP ('courtly-rag-targeted-' + [guid]::NewGuid().ToString('N'))
+& $python -m pytest backend\tests\test_legal_inventory.py backend\tests\test_legal_pdf.py backend\tests\test_rag.py -q --basetemp $scratch -p no:cacheprovider
 ```
 
-Set `COURTLY_LOCAL_E5_MODEL_PATH` to an available model snapshot to include the local ONNX smoke test. Tests should use scratch SQLite paths; never point them at `backend/courtly_rag.db` or `backend/courtly.db`.
+Set `LOCAL_EMBEDDING_MODEL_PATH` to an available model snapshot to include the local ONNX smoke test. Tests should use scratch SQLite paths; never point them at `backend/courtly_rag.db` or `backend/courtly.db`.
 
 The fixtures verify extraction and page provenance, eligibility filtering, duplicate behavior, source filtering, and API authorization. They are engineering tests, not a human-reviewed legal accuracy evaluation. No defensible legal-accuracy percentage is available.
 
 ## Limitations and legal safety
 
-- The available host reported an NVIDIA RTX 2050 with 4 GB VRAM and about 11.7 GB system RAM; this implementation uses CPU inference. GPU support was not tested.
-- Eight OCR pages remain visually unresolved because they are blank/sparse or OCR did not improve extracted text.
-- Local statutory copy provenance/current text status and some source identities remain unresolved; processing, commercial indexing, AI training, and redistribution rights are not cleared for the corpus. Zero PDFs are approved for Pakistani corpus ingestion.
-- No local language model for answer generation was installed or tested. Embedding availability does not establish legal reasoning accuracy.
+- Embeddings use ONNX Runtime CPU execution; GPU embedding support is not implemented.
+- A historical extraction note flagged eight low-information pages, but the raw PDF source tree is absent here, so those pages cannot be inspected from this checkout.
+- No verified Pakistani legal source files are present. The current RAG index is empty; no PDF is eligible for Pakistani-law retrieval until the source and its provenance/permissions are reviewed.
+- Local Ollama lists `qwen2.5:3b`, but a Phase 3A paired base/RAG response benchmark was not run because the pinned E5 model is unavailable. Model availability alone does not establish legal reasoning accuracy.
 - Fine-tuning is not justified without rights-cleared, human-reviewed instruction examples.
 - Courtly is an educational simulation and is not legal advice.

@@ -8,7 +8,7 @@ from collections import Counter
 import pytest
 from pydantic import ValidationError
 
-from app.core.llm.base import LLMResponse, LLMUsage
+from app.core.llm.base import LLMMessage, LLMResponse, LLMUsage
 from app.core.llm.exceptions import LLMTimeoutError
 from app.core.orchestration.rules import STAGE_NAMES as COURTLY_STAGES
 from app.core.orchestration.rules import is_speaker_permitted
@@ -26,7 +26,14 @@ from scripts.courtroom_benchmark_v2 import (
     dataset_bytes,
     dataset_sha256,
 )
-from scripts.evaluate_courtroom_benchmark_v2 import build_report, evaluate_scenario, main
+from scripts.evaluate_courtroom_benchmark_v2 import (
+    DEFAULT_TIMEOUT_SECONDS,
+    _run_local,
+    _select_scenario,
+    build_report,
+    evaluate_scenario,
+    main,
+)
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +50,13 @@ def test_committed_dataset_covers_every_stage_and_level_with_complete_independen
     assert {(scenario.level, scenario.stage_index) for scenario in dataset.scenarios} == {
         (level, stage) for level in range(1, 6) for stage in range(6)
     }
-    assert STAGE_NAMES == tuple(COURTLY_STAGES[index] for index in range(6))
+    # The frozen fictional dataset uses a claimant-specific Stage 1 label;
+    # the live courtroom uses a role-neutral label for either student side.
+    dataset_stage_names = tuple(
+        "Opening Submissions" if name == "Claimant Opening Submissions" else name
+        for name in STAGE_NAMES
+    )
+    assert dataset_stage_names == tuple(COURTLY_STAGES[index] for index in range(6))
     assert Counter(scenario.participant for scenario in dataset.scenarios) == {
         "judge": 10, "opposing_counsel": 10, "witness": 10,
     }
@@ -216,3 +229,102 @@ def test_cli_rejects_an_existing_report_before_starting_a_run(tmp_path, monkeypa
     assert error.value.code == 2
     assert "new filename" in capsys.readouterr().err
     assert report.read_text(encoding="utf-8") == "existing report"
+
+
+def test_cli_scenario_id_runs_only_the_matching_dataset_row(dataset, tmp_path, monkeypatch):
+    report_path = tmp_path / "single-scenario.json"
+    selected = []
+
+    async def capture_run(selected_dataset, raw_dataset, model, timeout_seconds):
+        selected.append(selected_dataset)
+        return {"execution": {"technical_results": {}}}
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "evaluator", "--live", "--scenario-id", "CTY-V2-L1-S2",
+            "--output", str(report_path),
+        ],
+    )
+    monkeypatch.setattr("scripts.evaluate_courtroom_benchmark_v2._run_local", capture_run)
+
+    assert main() == 0
+    assert len(selected) == 1
+    assert len(selected[0].scenarios) == 1
+    assert selected[0].scenarios[0].scenario_id == "CTY-V2-L1-S2"
+    assert len(dataset.scenarios) == 30
+    assert report_path.is_file()
+
+
+def test_scenario_selection_rejects_unknown_id(dataset):
+    with pytest.raises(ValueError, match="Unknown V2 benchmark scenario ID"):
+        _select_scenario(dataset, "not-a-scenario")
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf"])
+def test_cli_rejects_invalid_timeout_before_starting_a_run(tmp_path, monkeypatch, capsys, value):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["evaluator", "--live", "--timeout-seconds", value, "--output", str(tmp_path / "run.json")],
+    )
+    monkeypatch.setattr(
+        "scripts.evaluate_courtroom_benchmark_v2._run_local",
+        lambda *args: pytest.fail("Invalid timeout must block startup"),
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "finite number greater than zero" in capsys.readouterr().err
+
+
+def test_timeout_reaches_ollama_http_request(dataset, monkeypatch):
+    import httpx
+
+    import scripts.evaluate_courtroom_benchmark_v2 as evaluator
+
+    timeout = 37.5
+    requested = []
+    clients = []
+    llm_clients = []
+
+    def handler(request):
+        requested.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            },
+        )
+
+    original_async_client = httpx.AsyncClient
+
+    def mock_transport_client(**kwargs):
+        client = original_async_client(transport=httpx.MockTransport(handler), **kwargs)
+        clients.append(client)
+        return client
+
+    async def skip_scenario(scenario, client):
+        if not llm_clients:
+            llm_clients.append(client)
+            await client.complete([LLMMessage(role="user", content="offline fixture")])
+        return {
+            "technical_status": "passed",
+            "participant_service": {"error": None},
+            "model_calls": [],
+            "schema_validation": {"model_outputs": [], "service_response": {"status": "valid"}},
+        }
+
+    monkeypatch.setattr(evaluator.httpx, "AsyncClient", mock_transport_client)
+    monkeypatch.setattr(evaluator, "evaluate_scenario", skip_scenario)
+
+    report = asyncio.run(_run_local(dataset, dataset_bytes(dataset), "qwen2.5:3b", timeout))
+
+    assert report["provider"]["default_request_timeout_seconds"] == timeout
+    assert len(clients) == 1
+    assert llm_clients[0].default_timeout_seconds == timeout
+    assert len(requested) == 1
+    assert str(requested[0].url) == "http://127.0.0.1:11434/v1/chat/completions"
+    assert requested[0].extensions["timeout"]["read"] == timeout
+    assert DEFAULT_TIMEOUT_SECONDS == 600

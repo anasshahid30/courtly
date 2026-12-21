@@ -3,14 +3,14 @@
 // ============================================================
 
 import type {
-  User, StudentProfile, EducatorProfile, Simulation, SimulationSession,
-  TranscriptEntry, Objection, JudicialRuling, EvidenceItem, CaseFile,
+  StudentProfile, Simulation, SimulationSession,
+  TranscriptEntry, JudicialRuling, CaseFile,
   LegalDocument, LegalCitation, ResearchSession, ResearchMessage,
   PerformanceReport, LegalDomain, Jurisdiction, Notification, CertificateRecord
 } from '@/types';
 
 export interface GuestAuthResponse {
-  access_token: string;
+  access_token?: string | null;
   token_type: string;
   expires_in: number;
   session_id: number;
@@ -40,6 +40,7 @@ export interface AuthService {
   register(data: Partial<StudentProfile> & { password?: string }): Promise<StudentProfile>;
   logout(): Promise<void>;
   updateProfile(data: Partial<StudentProfile>): Promise<StudentProfile>;
+  changePassword?(currentPassword: string, newPassword: string): Promise<void>;
   createGuestSession?(caseSlug?: string): Promise<GuestAuthResponse>;
 }
 
@@ -48,7 +49,7 @@ export interface SimulationService {
   getJurisdictions(): Promise<Jurisdiction[]>;
   getSimulations(filters?: { domain?: string; difficulty?: string; search?: string }): Promise<Simulation[]>;
   getSimulationById(id: string): Promise<Simulation | null>;
-  getCaseFile(simulationId: string): Promise<CaseFile | null>;
+  getCaseFile(simulationId: string, activeSessionId?: string): Promise<CaseFile | null>;
 }
 
 export interface OrchestrationStepPayload {
@@ -132,6 +133,7 @@ export interface BackendLevelProgressItem {
   level_number: number;
   level?: number;
   status: string;
+  unlocked?: boolean;
   best_score: number | null;
   attempts?: number;
 }
@@ -139,6 +141,72 @@ export interface BackendLevelProgressItem {
 export interface BackendOverallProgress {
   levels_passed: number;
   certificate_eligible: boolean;
+}
+
+export interface CourtlySubscription {
+  tier: 'free' | 'pro';
+  status: string;
+  starts_at: string | null;
+  expires_at: string | null;
+  source: string;
+  accessible_level_numbers: number[];
+  demo_all_levels: boolean;
+}
+
+export interface SubscriptionPlan {
+  tier: 'free' | 'pro';
+  name: string;
+  levels: number[];
+  features: string[];
+  price: { amount: number; currency: string } | null;
+}
+
+export interface SubscriptionPlansResponse {
+  plans: SubscriptionPlan[];
+  pricing_configured: boolean;
+  payment_provider_enabled: boolean;
+  demo_activation_available: boolean;
+}
+
+export interface BackendSessionHistoryRecord {
+  session_id: number;
+  case_slug: string;
+  case_title: string | null;
+  level_number: number;
+  student_role?: string;
+  current_stage?: number;
+  status: string;
+  created_at: string | null;
+  overall_score: number | null;
+  passed: boolean | null;
+  criterion_scores: Array<{
+    criterion_code: string;
+    score: number | null;
+    explanation: string;
+    feedback?: string | null;
+    assessment_status?: 'assessed' | 'insufficient_evidence' | 'not_observed' | 'not_assessed';
+    evidence_quote?: string | null;
+    assessment_method?: string;
+    rubric_version?: string;
+    behaviour_breakdown?: {
+      behaviours?: Array<{
+        behaviour_id: string;
+        title: string;
+        allocation: number;
+        status: string;
+        earned_points: number | null;
+        evidence_quotes?: string[];
+        reason?: string;
+      }>;
+    } | unknown[] | null;
+  }>;
+  completed_early?: boolean;
+  assessment_available?: boolean;
+  assessment_coverage?: number;
+  scored_criteria_count?: number;
+  provisional?: boolean;
+  assessment_method?: string;
+  rubric_version?: string;
 }
 
 export interface BackendUserProgress {
@@ -161,6 +229,7 @@ export interface PerformanceService {
 
 export interface CertificateService {
   claim(): Promise<CertificateRecord>;
+  getMine?(): Promise<CertificateRecord[]>;
   verify(code: string): Promise<CertificateRecord>;
 }
 
@@ -169,4 +238,3 @@ export interface NotificationService {
   markAsRead(id: string): Promise<void>;
   markAllAsRead(): Promise<void>;
 }
-

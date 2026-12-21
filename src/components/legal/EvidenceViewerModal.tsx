@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useAppStore } from '@/lib/store';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { FileText, Sparkles, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { httpCourtroomService, getAuthToken } from '@/services/http';
+import { isActiveSessionId } from '@/app/courtroom/session-restoration.mjs';
 
 export function EvidenceViewerModal() {
   const {
@@ -39,7 +41,7 @@ export function EvidenceViewerModal() {
 
   const isAdmitted = admittedEvidenceIds.includes(selectedEvidenceItem.id);
   const exhibitLabel = selectedEvidenceItem.exhibitNumber || selectedEvidenceItem.referenceNumber || selectedEvidenceItem.id;
-  const isRealSession = isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
+  const isRealSession = isGuestMode || !IS_MOCK_MODE;
   const activeBackendSessionId = activeSession?.id || guestSession?.id || null;
 
   const handleTender = async () => {
@@ -60,15 +62,19 @@ export function EvidenceViewerModal() {
       setTenderError(null);
       try {
         await httpCourtroomService.tenderEvidence(activeBackendSessionId, selectedEvidenceItem.id);
+        const current = useAppStore.getState();
+        if (!isActiveSessionId(activeBackendSessionId, current.activeSession?.id, current.guestSession?.id)) return;
         admitEvidence(selectedEvidenceItem.id);
         toast.success(`Presented ${exhibitLabel} (${selectedEvidenceItem.title}) into the session record.`);
         closeEvidenceViewer();
       } catch (err: unknown) {
         const rawMsg = err instanceof Error ? err.message : 'Failed to present evidence.';
         let friendlyMsg = rawMsg;
-        if (rawMsg.includes('HTTP 409')) {
+        if (rawMsg.includes('HTTP 409') && /already been presented/i.test(rawMsg)) {
           admitEvidence(selectedEvidenceItem.id);
           friendlyMsg = 'This exhibit has already been presented in this session.';
+        } else if (rawMsg.includes('HTTP 409')) {
+          friendlyMsg = 'The hearing is no longer accepting exhibits. Your existing session record is unchanged.';
         } else if (rawMsg.includes('HTTP 401')) {
           friendlyMsg = 'Authentication expired or invalid. Please restart your session.';
         } else if (rawMsg.includes('HTTP 403') || rawMsg.includes('HTTP 404')) {

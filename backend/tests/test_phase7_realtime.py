@@ -24,6 +24,7 @@ from app.core.llm.mock_client import MockLLMClient
 from app.core.trial import VALID_OBJECTION_TYPES
 from app.deps import get_orchestrator_service
 from app.main import app
+from tests.scoring_helpers import mark_completed_for_lock_test
 
 client = TestClient(app)
 
@@ -302,23 +303,11 @@ class TestSessionGuards:
     """Verify server-side guards against conflicting actions."""
 
     def test_completed_session_rejects_new_turns(self):
-        from app.core.scoring import REQUIRED_CRITERIA
-
         token, _ = register_and_login("compl")
         session_id = create_session(token)
         add_turn(token, session_id, "Argument before completion.")
 
-        # Complete session using the proper 8-criterion format
-        passing_criteria = [
-            {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
-            for c in REQUIRED_CRITERIA
-        ]
-        comp = client.post(
-            f"/api/v1/sessions/{session_id}/complete",
-            headers={"Authorization": f"Bearer {token}"},
-            json=passing_criteria,
-        )
-        assert comp.status_code == 200
+        mark_completed_for_lock_test(session_id)
 
         # Further turns must be rejected
         res = client.post(
@@ -329,21 +318,11 @@ class TestSessionGuards:
         assert res.status_code == 409
 
     def test_completed_session_rejects_orchestration(self):
-        from app.core.scoring import REQUIRED_CRITERIA
-
         token, _ = register_and_login("compl2")
         session_id = create_session(token)
         add_turn(token, session_id, "Pre-completion argument.")
 
-        passing_criteria = [
-            {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
-            for c in REQUIRED_CRITERIA
-        ]
-        client.post(
-            f"/api/v1/sessions/{session_id}/complete",
-            headers={"Authorization": f"Bearer {token}"},
-            json=passing_criteria,
-        )
+        mark_completed_for_lock_test(session_id)
 
         res = client.post(
             f"/api/v1/sessions/{session_id}/orchestrate",
@@ -527,22 +506,11 @@ class TestCourtroomRegression:
             assert res.json()["current_stage"] == expected_stage
 
     def test_session_completion_locks_out_subsequent_actions(self):
-        from app.core.scoring import REQUIRED_CRITERIA
-
         token, _ = register_and_login("lock")
         session_id = create_session(token)
         add_turn(token, session_id, "Pre-completion submission.")
 
-        passing_criteria = [
-            {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
-            for c in REQUIRED_CRITERIA
-        ]
-        complete_res = client.post(
-            f"/api/v1/sessions/{session_id}/complete",
-            headers={"Authorization": f"Bearer {token}"},
-            json=passing_criteria,
-        )
-        assert complete_res.status_code in (200, 201)
+        mark_completed_for_lock_test(session_id)
 
         # Further submissions locked
         turn_res = client.post(
@@ -645,14 +613,16 @@ class TestCourtroomRegression:
         )
         assert res.status_code == 201
         assert res.json()["evidence_id"] == "doc-1"
+        presented_id = res.json()["id"]
 
-        # Duplicate tender rejected
+        # A client retry returns the existing persisted presentation.
         dup = client.post(
             f"/api/v1/sessions/{session_id}/evidence",
             headers={"Authorization": f"Bearer {token}"},
             json={"evidence_id": "doc-1"},
         )
-        assert dup.status_code == 409
+        assert dup.status_code == 200
+        assert dup.json()["id"] == presented_id
 
     def test_stage_2_and_3_produce_witness_turns(self):
         """In Stages 2 and 3, the orchestrator must generate witness turns."""

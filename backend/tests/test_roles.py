@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import uuid
@@ -6,6 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.core.roles import ROLE_ADMIN, ROLE_LEARNER
+from app.db import engine
 from app.main import app
 from app.manage import make_admin
 
@@ -72,10 +74,15 @@ def test_manage_py_make_admin_cli():
     """backend/app/manage.py make-admin command from CLI promotes existing user and fails on nonexistent."""
     email = f"cli_admin_{uuid.uuid4().hex[:8]}@courtly.dev"
     token = register_and_login(email)
+    backend_root = Path(__file__).resolve().parents[1]
+    subprocess_env = os.environ.copy()
+    subprocess_env["DATABASE_URL"] = engine.url.render_as_string(hide_password=False)
 
     # 1. Promote existing user via subprocess CLI
     res = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve().parents[1] / "app" / "manage.py"), "make-admin", email],
+        [sys.executable, str(backend_root / "app" / "manage.py"), "make-admin", email, "--confirm", f"MAKE ADMIN {email}"],
+        cwd=backend_root,
+        env=subprocess_env,
         capture_output=True,
         text=True,
         check=False,
@@ -90,10 +97,28 @@ def test_manage_py_make_admin_cli():
     # 2. Try promoting non-existent user
     non_existent = f"ghost_{uuid.uuid4().hex[:8]}@courtly.dev"
     res_fail = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve().parents[1] / "app" / "manage.py"), "make-admin", non_existent],
+        [sys.executable, str(backend_root / "app" / "manage.py"), "make-admin", non_existent, "--confirm", f"MAKE ADMIN {non_existent}"],
+        cwd=backend_root,
+        env=subprocess_env,
         capture_output=True,
         text=True,
         check=False,
     )
     assert res_fail.returncode == 1
     assert "not found" in res_fail.stdout
+
+    # Explicit local confirmation is mandatory before an existing account role changes.
+    no_confirmation_email = f"cli_no_confirm_{uuid.uuid4().hex[:8]}@courtly.dev"
+    no_confirmation_token = register_and_login(no_confirmation_email)
+    no_confirmation = subprocess.run(
+        [sys.executable, str(backend_root / "app" / "manage.py"), "make-admin", no_confirmation_email, "--confirm", "MAKE ADMIN someone-else@courtly.dev"],
+        cwd=backend_root,
+        env=subprocess_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert no_confirmation.returncode == 2
+    assert "No role changed" in no_confirmation.stdout
+    student_access = client.get("/api/v1/admin/dashboard", headers={"Authorization": f"Bearer {no_confirmation_token}"})
+    assert student_access.status_code == 403

@@ -14,12 +14,12 @@ export const mockStudent: StudentProfile = {
   fullName: 'Alex Morgan',
   role: 'student',
   currentLevel: 3,
-  levelTitle: 'Practicing Advocate',
+  levelTitle: 'Advanced law student',
   status: 'active',
   institution: 'Commonwealth Law School',
   degreeProgram: 'Bachelor of Laws (LLB)',
-  studyLevel: 'Third Year',
-  preferredJurisdiction: 'England & Wales',
+  studyLevel: 'Advanced law student',
+  preferredJurisdiction: 'Pakistan',
   preferredLanguage: 'English',
   legalInterests: ['Commercial Law', 'Contract Law', 'Civil Litigation'],
   previousExperience: 'Moot court competitions, legal clinic',
@@ -34,12 +34,12 @@ export const mockStudent: StudentProfile = {
 
 // ── Legal Domains ──
 export const mockDomains: LegalDomain[] = [
-  { id: 'dom-1', name: 'Business Law', slug: 'business-law', description: 'Commercial transactions, partnerships, corporate governance, and business disputes.', icon: 'Briefcase', availability: 'available', simulationCount: 8, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['England & Wales'], color: '#14232D' },
-  { id: 'dom-2', name: 'Contract Law', slug: 'contract-law', description: 'Formation, interpretation, performance, and breach of contractual agreements.', icon: 'FileText', availability: 'available', simulationCount: 5, difficulties: ['beginner', 'intermediate'], jurisdictions: ['England & Wales'], color: '#356C91' },
-  { id: 'dom-3', name: 'Corporate Law', slug: 'corporate-law', description: 'Company formation, directors\' duties, shareholder disputes, and corporate governance.', icon: 'Building2', availability: 'coming_soon', simulationCount: 0, difficulties: ['intermediate', 'advanced'], jurisdictions: ['England & Wales'], color: '#237A57' },
-  { id: 'dom-4', name: 'Civil Law', slug: 'civil-law', description: 'Tort law, negligence, personal injury, and civil disputes between parties.', icon: 'Scale', availability: 'coming_soon', simulationCount: 0, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['England & Wales'], color: '#B78032' },
-  { id: 'dom-5', name: 'Criminal Law', slug: 'criminal-law', description: 'Criminal offences, defences, sentencing, and criminal procedure.', icon: 'Shield', availability: 'coming_soon', simulationCount: 0, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['England & Wales'], color: '#B94B4B' },
-  { id: 'dom-6', name: 'Constitutional Law', slug: 'constitutional-law', description: 'Fundamental rights, separation of powers, and constitutional principles.', icon: 'Landmark', availability: 'under_development', simulationCount: 0, difficulties: ['advanced'], jurisdictions: ['England & Wales'], color: '#667580' },
+  { id: 'dom-1', name: 'Business Law', slug: 'business-law', description: 'Commercial transactions, partnerships, corporate governance, and business disputes.', icon: 'Briefcase', availability: 'available', simulationCount: 8, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['Pakistan'], color: '#14232D' },
+  { id: 'dom-2', name: 'Contract Law', slug: 'contract-law', description: 'Formation, interpretation, performance, and breach of contractual agreements.', icon: 'FileText', availability: 'available', simulationCount: 5, difficulties: ['beginner', 'intermediate'], jurisdictions: ['Pakistan'], color: '#356C91' },
+  { id: 'dom-3', name: 'Corporate Law', slug: 'corporate-law', description: 'Company formation, directors\' duties, shareholder disputes, and corporate governance.', icon: 'Building2', availability: 'coming_soon', simulationCount: 0, difficulties: ['intermediate', 'advanced'], jurisdictions: ['Pakistan'], color: '#237A57' },
+  { id: 'dom-4', name: 'Civil Law', slug: 'civil-law', description: 'Tort law, negligence, personal injury, and civil disputes between parties.', icon: 'Scale', availability: 'coming_soon', simulationCount: 0, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['Pakistan'], color: '#B78032' },
+  { id: 'dom-5', name: 'Criminal Law', slug: 'criminal-law', description: 'Criminal offences, defences, sentencing, and criminal procedure.', icon: 'Shield', availability: 'coming_soon', simulationCount: 0, difficulties: ['beginner', 'intermediate', 'advanced'], jurisdictions: ['Pakistan'], color: '#B94B4B' },
+  { id: 'dom-6', name: 'Constitutional Law', slug: 'constitutional-law', description: 'Fundamental rights, separation of powers, and constitutional principles.', icon: 'Landmark', availability: 'under_development', simulationCount: 0, difficulties: ['advanced'], jurisdictions: ['Pakistan'], color: '#667580' },
   { id: 'dom-7', name: 'Family Law', slug: 'family-law', description: 'Marriage, divorce, custody, adoption, and family-related legal matters.', icon: 'Heart', availability: 'under_development', simulationCount: 0, difficulties: ['beginner', 'intermediate'], jurisdictions: [], color: '#C7A979' },
   { id: 'dom-8', name: 'Property Law', slug: 'property-law', description: 'Land law, conveyancing, leases, and property transactions.', icon: 'Home', availability: 'under_development', simulationCount: 0, difficulties: ['intermediate'], jurisdictions: [], color: '#1D3344' },
   { id: 'dom-9', name: 'Employment Law', slug: 'employment-law', description: 'Employment rights, discrimination, unfair dismissal, and workplace disputes.', icon: 'Users', availability: 'coming_soon', simulationCount: 0, difficulties: ['beginner', 'intermediate'], jurisdictions: [], color: '#356C91' },
@@ -48,9 +48,9 @@ export const mockDomains: LegalDomain[] = [
 
 // ── Jurisdictions ──
 export const mockJurisdictions: Jurisdiction[] = [
-  { id: 'jur-1', name: 'England & Wales', code: 'EW', country: 'United Kingdom', legalSystem: 'Common Law', isActive: true },
-  { id: 'jur-2', name: 'Federal — United States', code: 'US-FED', country: 'United States', legalSystem: 'Common Law', isActive: false },
-  { id: 'jur-3', name: 'India', code: 'IN', country: 'India', legalSystem: 'Common Law', isActive: false },
+  { id: 'jur-1', name: 'Pakistan', code: 'PK', country: 'Pakistan', legalSystem: 'Not asserted by unverified demo fixtures', isActive: true },
+  { id: 'jur-2', name: 'England & Wales (comparative sources)', code: 'EW', country: 'United Kingdom', legalSystem: 'Common Law', isActive: false },
+  { id: 'jur-3', name: 'India (not currently supported)', code: 'IN', country: 'India', legalSystem: 'Common Law', isActive: false },
 ];
 
 // ── Simulations ──
@@ -60,7 +60,7 @@ export const mockSimulations: Simulation[] = [
     title: 'Henderson v. Caldwell Trading Ltd',
     description: 'A commercial contract dispute involving alleged breach of a supply agreement between a small manufacturer and a national distributor. The claimant seeks damages for lost revenue following early termination of a three-year distribution contract.',
     legalDomain: mockDomains[0],
-    jurisdiction: mockJurisdictions[0],
+    jurisdiction: mockJurisdictions[1],
     difficulty: 'intermediate',
     estimatedDuration: 45,
     availableRoles: ['plaintiff_counsel', 'defendant_counsel'],
@@ -77,7 +77,7 @@ export const mockSimulations: Simulation[] = [
     title: 'Re: Oakwood Partners LLP — Partnership Dispute',
     description: 'A partnership dissolution dispute where one partner alleges mismanagement and breach of fiduciary duty. The hearing involves competing claims over partnership assets and the enforceability of restrictive covenants.',
     legalDomain: mockDomains[0],
-    jurisdiction: mockJurisdictions[0],
+    jurisdiction: mockJurisdictions[1],
     difficulty: 'advanced',
     estimatedDuration: 60,
     availableRoles: ['plaintiff_counsel', 'defendant_counsel'],
@@ -94,7 +94,7 @@ export const mockSimulations: Simulation[] = [
     title: 'Graham v. Sterling Financial Services',
     description: 'A consumer protection dispute where the claimant alleges misrepresentation by a financial advisory firm regarding investment risks. Involves questions of professional negligence and duty of care in financial services.',
     legalDomain: mockDomains[1],
-    jurisdiction: mockJurisdictions[0],
+    jurisdiction: mockJurisdictions[1],
     difficulty: 'beginner',
     estimatedDuration: 30,
     availableRoles: ['plaintiff_counsel', 'defendant_counsel'],
@@ -111,7 +111,7 @@ export const mockSimulations: Simulation[] = [
     title: 'Whitfield Industries Ltd v. Apex Logistics',
     description: 'A high-value commercial dispute concerning the interpretation of force majeure and limitation of liability clauses following supply chain disruptions. Both parties seek declaratory relief.',
     legalDomain: mockDomains[0],
-    jurisdiction: mockJurisdictions[0],
+    jurisdiction: mockJurisdictions[1],
     difficulty: 'advanced',
     estimatedDuration: 55,
     availableRoles: ['plaintiff_counsel', 'defendant_counsel'],
@@ -128,7 +128,7 @@ export const mockSimulations: Simulation[] = [
     title: 'Preliminary Hearing — Case Management',
     description: 'A case management conference where parties must agree on directions for trial, including disclosure obligations, witness statements, and trial timetable.',
     legalDomain: mockDomains[0],
-    jurisdiction: mockJurisdictions[0],
+    jurisdiction: mockJurisdictions[1],
     difficulty: 'beginner',
     estimatedDuration: 20,
     availableRoles: ['plaintiff_counsel', 'defendant_counsel'],
@@ -147,7 +147,7 @@ export const mockCaseFile: CaseFile = {
   id: 'case-1',
   title: 'Henderson v. Caldwell Trading Ltd',
   caseNumber: 'HC-2025-003847',
-  jurisdiction: 'England & Wales',
+  jurisdiction: 'England & Wales (comparative demo case)',
   proceedingType: 'Civil Trial — Contract Dispute',
   summary: 'Mr James Henderson, trading as Henderson Manufacturing, entered into a three-year exclusive distribution agreement with Caldwell Trading Ltd for the supply of specialist building materials across the North of England. After 14 months, Caldwell Trading Ltd terminated the agreement citing persistent delivery delays and quality complaints. Henderson disputes the termination, arguing that the alleged deficiencies were minor and did not constitute a repudiatory breach. Henderson claims £185,000 in lost revenue and consequential damages.',
   learningObjectives: ['Apply principles of contract interpretation', 'Present oral arguments on breach of contract', 'Handle witness examination on commercial dealings', 'Navigate procedural stages of a civil hearing'],
@@ -224,10 +224,10 @@ export const mockStages: ProceedingStage[] = [
 export const mockTranscript: TranscriptEntry[] = [
   { id: 't-1', speakerName: 'Court Clerk', speakerRole: 'clerk', timestamp: '10:00:00', text: 'All rise. The High Court is now in session. The Honourable Justice Whitmore presiding.', stage: 'Court Called to Order', type: 'procedural' },
   { id: 't-2', speakerName: 'Hon. Justice Whitmore', speakerRole: 'judge', timestamp: '10:00:15', text: 'Please be seated. We are here today for the matter of Henderson versus Caldwell Trading Limited. I have read the skeleton arguments. Counsel for the claimant, are you ready to proceed?', stage: 'Court Called to Order', type: 'speech' },
-  { id: 't-3', speakerName: 'Alex Morgan', speakerRole: 'plaintiff_counsel', timestamp: '10:00:45', text: 'Yes, My Lord. The claimant is ready to proceed.', stage: 'Preliminary Matters', type: 'speech' },
-  { id: 't-4', speakerName: 'Ms C. Blackwell', speakerRole: 'defendant_counsel', timestamp: '10:01:00', text: 'The defendant is also ready, My Lord.', stage: 'Preliminary Matters', type: 'speech' },
+  { id: 't-3', speakerName: 'Alex Morgan', speakerRole: 'plaintiff_counsel', timestamp: '10:00:45', text: 'Yes, Your Honour. The claimant is ready to proceed.', stage: 'Preliminary Matters', type: 'speech' },
+  { id: 't-4', speakerName: 'Ms C. Blackwell', speakerRole: 'defendant_counsel', timestamp: '10:01:00', text: 'The defendant is also ready, Your Honour.', stage: 'Preliminary Matters', type: 'speech' },
   { id: 't-5', speakerName: 'Hon. Justice Whitmore', speakerRole: 'judge', timestamp: '10:01:15', text: 'Very well. I understand there are no preliminary applications. Counsel for the claimant, you may begin your opening statement.', stage: 'Opening Statements', type: 'speech' },
-  { id: 't-6', speakerName: 'Alex Morgan', speakerRole: 'plaintiff_counsel', timestamp: '10:01:45', text: 'May it please the Court. My Lord, this case concerns the wrongful termination of a three-year distribution agreement by the defendant, Caldwell Trading Limited. The claimant, Mr James Henderson, will demonstrate that Caldwell terminated the agreement without proper justification, causing substantial financial loss to his business.', stage: 'Opening Statements', type: 'speech' },
+  { id: 't-6', speakerName: 'Alex Morgan', speakerRole: 'plaintiff_counsel', timestamp: '10:01:45', text: 'May it please the Court. Your Honour, this fictional case concerns the early termination of a three-year distribution agreement. The Claimant says that the decision lacked proper justification and caused financial loss.', stage: 'Opening Statements', type: 'speech' },
   { id: 't-7', speakerName: 'Alex Morgan', speakerRole: 'plaintiff_counsel', timestamp: '10:02:30', text: 'The evidence will show that while there were some delivery variations — as is common in the building materials industry — these did not rise to the level of material breach contemplated by Clause 12.1 of the Agreement. The defendant acted precipitously and in breach of their own contractual obligations.', stage: 'Opening Statements', type: 'speech' },
 ];
 
@@ -239,36 +239,36 @@ export const mockPerformanceReport: PerformanceReport = {
   overallScore: 84,
   durationMinutes: 45,
   isDemo: true,
-  judicialFeedback: 'Claimant counsel presented a well-structured argument on wrongful repudiation, successfully highlighting the Defendant’s failure to afford the 14-day contractual cure period under Clause 8.1. Oral delivery was authoritative and evidentiary objections were raised with precision.',
+  judicialFeedback: 'Sample report for a fictional comparative case exercise. The advocate organized the case theory, referred to the supplied record, and raised focused evidence concerns. No Pakistani legal rule is assessed by this sample.',
   skills: [
     { id: 'sk-1', name: 'Legal Reasoning', skillCategory: 'Legal Reasoning', score: 88, maxScore: 100, description: 'Ability to identify and apply relevant legal principles.', feedback: 'Strong application of repudiatory breach thresholds.' },
     { id: 'sk-2', name: 'Argument Structure', skillCategory: 'Oral Fluency', score: 82, maxScore: 100, description: 'Clarity and logical organisation of legal arguments.', feedback: 'Well-paced opening and clear closing submissions.' },
     { id: 'sk-3', name: 'Oral Advocacy', skillCategory: 'Oral Advocacy', score: 80, maxScore: 100, description: 'Effective courtroom communication and persuasion.', feedback: 'Strong courtroom presence and formal register.' },
-    { id: 'sk-4', name: 'Procedural Compliance', skillCategory: 'Procedural Compliance', score: 92, maxScore: 100, description: 'Understanding and adherence to court procedures.', feedback: 'Excellent exhibit tender under Civil Evidence Act.' },
+    { id: 'sk-4', name: 'Procedural Compliance', skillCategory: 'Procedural Compliance', score: 92, maxScore: 100, description: 'Understanding and adherence to the fictional exercise sequence.', feedback: 'The exhibit was presented clearly and connected to the student submission.' },
     { id: 'sk-5', name: 'Evidence Handling', skillCategory: 'Evidence Handling', score: 85, maxScore: 100, description: 'Effective presentation and challenge of evidence.', feedback: 'Effectively admitted the signed inspection release note.' },
   ],
   skillScores: [
     { skillCategory: 'Legal Reasoning', score: 88, maxScore: 100, feedback: 'Strong application of repudiatory breach thresholds.' },
     { skillCategory: 'Evidence Handling', score: 85, maxScore: 100, feedback: 'Effectively admitted the signed inspection release note.' },
     { skillCategory: 'Oral Fluency', score: 79, maxScore: 100, feedback: 'Well-paced opening and clear closing submissions.' },
-    { skillCategory: 'Procedural Compliance', score: 92, maxScore: 100, feedback: 'Excellent exhibit tender under Civil Evidence Act.' },
-    { skillCategory: 'Bench Responsiveness', score: 85, maxScore: 100, feedback: 'Handled judge questions on Sale of Goods Act adeptly.' },
+    { skillCategory: 'Procedural Compliance', score: 92, maxScore: 100, feedback: 'The exhibit was presented clearly and connected to the student submission.' },
+    { skillCategory: 'Bench Responsiveness', score: 85, maxScore: 100, feedback: 'Responded directly to questions about the supplied case facts.' },
   ],
   strengths: [
-    'Authoritative opening statement defining repudiatory breach',
-    'Effective cross-examination on mitigation duty under Hadley v Baxendale',
+    'Clear opening statement identifying the disputed agreement terms',
+    'Focused questions about steps taken to reduce the claimed loss',
     'Prompt objection sustained against speculative witness testimony',
-    'Accurate statutory citation of Sale of Goods Act 1979 s 14(2)',
+    'Distinguished the case record from unsupported legal claims',
   ],
   improvements: [
-    'Provide more granular calculation of the £145,000 lost profits quantum',
+    'Provide a more detailed calculation of the claimed loss',
     'Anticipate defense arguments regarding industry delivery tolerances earlier in submissions',
   ],
   keyMoments: [
     { id: 'km-1', timestamp: '10:01:45', type: 'opening', title: 'Opening Submissions Delivered', description: 'Framed the claim as wrongful termination under Clause 8.1.', scoreImpact: 10 },
     { id: 'km-2', timestamp: '10:15:30', type: 'evidence', title: 'Exhibit B Formally Tendered', description: 'Tendered signed warehouse inspection report without objection.', scoreImpact: 8 },
     { id: 'km-3', timestamp: '10:22:00', type: 'objection', title: 'Hearsay Objection Sustained', description: 'Successfully objected to opposing counsel questioning regarding warehouse rumors.', scoreImpact: 5 },
-    { id: 'km-4', timestamp: '10:48:00', type: 'judge_question', title: 'Addressed Judge on Mitigation', description: 'Persuasively applied Hadley v Baxendale two-limb test.', scoreImpact: 6 },
+    { id: 'km-4', timestamp: '10:48:00', type: 'judge_question', title: 'Addressed Judge on claimed loss', description: 'Explained which parts of the claimed loss were supported by the available record.', scoreImpact: 6 },
   ],
   completedAt: '2025-10-01T11:15:00Z',
 };
@@ -296,7 +296,7 @@ export const mockCaseFiles: CaseFile[] = [
         sectionNumber: 'Common Law Precedent',
         category: 'Remoteness of Damages',
         verbatimText: 'Where two parties have made a contract which one of them has broken, the damages which the other party ought to receive in respect of such breach should be such as may fairly and reasonably be considered either arising naturally.',
-        relevance: 'Establishes Henderson’s entitlement to £145,000 consequential lost profits.',
+        relevance: 'This source is comparative only and does not establish that the fictional party is entitled to the claimed loss.',
       }
     ],
     evidence: [
@@ -439,4 +439,3 @@ export const mockPerformanceHistory = [
   { date: 'Sep 28', score: 71, reasoning: 70, advocacy: 74, procedure: 65, evidence: 66 },
   { date: 'Oct 1', score: 74, reasoning: 78, advocacy: 80, procedure: 68, evidence: 65 },
 ];
-

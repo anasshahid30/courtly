@@ -2,8 +2,8 @@ import uuid
 
 from fastapi.testclient import TestClient
 
-from app.core.scoring import REQUIRED_CRITERIA
 from app.main import app
+from tests.scoring_helpers import complete_with_server_evaluation, mark_completed_for_lock_test
 
 client = TestClient(app)
 
@@ -77,6 +77,19 @@ def test_learner_can_add_turn_and_fetch_transcript():
     assert transcript[1]["sequence_no"] == 2
 
 
+def test_learner_turn_preserves_recognition_output_exactly():
+    token, _ = register_and_login("verbatim_turn")
+    session_id = create_session(token)
+    recognized = "  Um, I mean—May it please the Court.  "
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"text": recognized},
+    )
+    assert response.status_code == 201
+    assert response.json()["text"] == recognized
+
+
 def test_another_user_gets_404_on_same_session():
     """A user attempting to access turns, objections, or advance on another user's session gets 404."""
     token_owner, _ = register_and_login("session_owner")
@@ -121,14 +134,8 @@ def test_turn_on_completed_session_returns_409():
     token, _ = register_and_login("completed_session_advocate")
     session_id = create_session(token)
 
-    # Complete the session
-    passing_criteria = [{"criterion_code": c, "score": 88.0, "explanation": "Solid"} for c in REQUIRED_CRITERIA]
-    comp_res = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_criteria,
-    )
-    assert comp_res.status_code == 200
+    # Simulate the persisted completed state; this test covers the turn lock.
+    mark_completed_for_lock_test(session_id)
 
     # Try to add turn to completed session
     res = client.post(
@@ -345,8 +352,8 @@ def test_guest_jwt_session_binding_rejects_other_session():
     assert res.status_code == 403
 
 
-def test_guest_cannot_start_higher_level_session():
-    """Guest users are restricted to Level 1 (Foundation) simulations."""
+def test_guest_cannot_start_pro_level_session():
+    """Guests have default Free access to Levels 1–2, not Pro-only Level 3."""
     from app.db import SessionLocal
     from app.models import Case
     from app.seed import seed
@@ -354,14 +361,14 @@ def test_guest_cannot_start_higher_level_session():
     seed()
     db = SessionLocal()
     try:
-        if not db.query(Case).filter(Case.slug == "level_2_demo").first():
+        if not db.query(Case).filter(Case.slug == "level_3_demo").first():
             db.add(
                 Case(
-                    slug="level_2_demo",
-                    title="Level 2 Test Case",
+                    slug="level_3_demo",
+                    title="Level 3 Test Case",
                     jurisdiction="Demo",
                     domain_slug="contract",
-                    level_number=2,
+                    level_number=3,
                     case_json="{}",
                 )
             )
@@ -373,13 +380,13 @@ def test_guest_cannot_start_higher_level_session():
     res = client.post(
         "/api/v1/sessions",
         headers={"Authorization": f"Bearer {guest['access_token']}"},
-        json={"case_slug": "level_2_demo"},
+        json={"case_slug": "level_3_demo"},
     )
     assert res.status_code == 403
 
 
 def test_evidence_presentation_and_retrieval():
-    """Valid case evidence can be presented, retrieved, and duplicates are rejected with 409."""
+    """Distinct evidence persists, and duplicate retries return the same record."""
     from app.seed import seed
 
     seed()
@@ -399,13 +406,26 @@ def test_evidence_presentation_and_retrieval():
     assert data["evidence_id"] == "doc-1"
     assert data["title"] == "Master Freight Agreement"
 
-    # Duplicate presentation must return 409
+    # A retry after the first durable presentation returns the same record.
     dup = client.post(
         f"/api/v1/sessions/{session_id}/evidence",
         headers={"Authorization": f"Bearer {token}"},
         json={"evidence_id": "doc-1"},
     )
-    assert dup.status_code == 409
+    assert dup.status_code == 200
+    assert dup.json()["id"] == data["id"]
+
+    second_exhibit = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "doc-2"},
+    )
+    assert second_exhibit.status_code == 201
+    listed = client.get(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert len(listed.json()) == 2
 
     # Retrieve presented evidence
     list_res = client.get(
@@ -414,8 +434,9 @@ def test_evidence_presentation_and_retrieval():
     )
     assert list_res.status_code == 200
     items = list_res.json()
-    assert len(items) == 1
+    assert len(items) == 2
     assert items[0]["evidence_id"] == "doc-1"
+    assert items[1]["evidence_id"] == "doc-2"
 
 
 def test_evidence_from_another_case_rejected():
@@ -521,15 +542,7 @@ def test_objection_validation_retrieval_and_completed_session():
     assert list_res.json()[0]["objection_type"] == "hearsay"
 
     # Complete the session, then verify objection returns 409
-    passing_criteria = [
-        {"criterion_code": c, "score": 90.0, "explanation": "Solid"} for c in REQUIRED_CRITERIA
-    ]
-    comp = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_criteria,
-    )
-    assert comp.status_code == 200
+    mark_completed_for_lock_test(session_id)
 
     closed_res = client.post(
         f"/api/v1/sessions/{session_id}/objections",
@@ -578,15 +591,7 @@ def test_advance_on_completed_session_returns_409():
     session_id = create_session(token)
 
     # Complete the session
-    passing_criteria = [
-        {"criterion_code": c, "score": 88.0, "explanation": "Adequate"}
-        for c in REQUIRED_CRITERIA
-    ]
-    comp_res = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_criteria,
-    )
+    comp_res = complete_with_server_evaluation(client, token, session_id, 88.0)
     assert comp_res.status_code == 200
 
     # Advance must be rejected
@@ -693,15 +698,7 @@ def test_evidence_on_completed_session_returns_409():
     token, _ = register_and_login("completed_ev_advocate")
     session_id = create_session(token)
 
-    passing_criteria = [
-        {"criterion_code": c, "score": 90.0, "explanation": "Pass"}
-        for c in REQUIRED_CRITERIA
-    ]
-    comp = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        headers={"Authorization": f"Bearer {token}"},
-        json=passing_criteria,
-    )
+    comp = complete_with_server_evaluation(client, token, session_id, 90.0)
     assert comp.status_code == 200
 
     res = client.post(
@@ -951,6 +948,3 @@ def test_mock_llm_distinct_participant_personas_and_witness_boundaries():
     data5 = orch5.json()
     assert data5["session_completed"] is True
     assert "Nova Systems v. Solis Logistics" in data5["turns_generated"][0]["text"]
-
-
-

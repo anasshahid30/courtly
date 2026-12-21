@@ -11,7 +11,11 @@ from app.core.llm.httpx_client import HTTPXLLMClient
 from app.core.llm.mock_client import MockLLMClient
 
 
-def get_llm_client(settings: Settings | None = None) -> LLMClient:
+def get_llm_client(
+    settings: Settings | None = None,
+    *,
+    agent: str | None = None,
+) -> LLMClient:
     """
     Factory function returning the configured LLM client.
 
@@ -22,6 +26,21 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
     """
     cfg = settings or get_settings()
     provider = (cfg.LLM_PROVIDER or "mock").strip().lower()
+    agent_models = {
+        "judge": cfg.LLM_JUDGE_MODEL,
+        "opposing_counsel": cfg.LLM_OPPOSING_COUNSEL_MODEL,
+        "witness": cfg.LLM_WITNESS_MODEL,
+        "evaluator": cfg.LLM_EVALUATOR_MODEL,
+    }
+    if agent is not None and agent not in agent_models:
+        raise LLMConfigurationError(
+            f"Unsupported LLM agent '{agent}'. Supported agents are: "
+            "'judge', 'opposing_counsel', 'witness', and 'evaluator'."
+        )
+    model = (agent_models.get(agent) if agent else None) or cfg.LLM_MODEL
+    model = model.strip()
+    if not model:
+        raise LLMConfigurationError("Configured LLM model identifier cannot be blank.")
 
     if provider in ("mock", "test", "offline"):
         if cfg.COURTLY_ENV.strip().lower() == "production":
@@ -29,7 +48,7 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
                 "Mock LLM providers are unavailable when COURTLY_ENV is 'production'. "
                 "Configure a supported hosted provider or disable production startup."
             )
-        return MockLLMClient(model=cfg.LLM_MODEL)
+        return MockLLMClient(model=model)
 
     if provider in ("openai", "openai_compatible", "openai-compatible", "ollama"):
         if not cfg.LLM_API_KEY or not cfg.LLM_API_KEY.strip():
@@ -40,7 +59,7 @@ def get_llm_client(settings: Settings | None = None) -> LLMClient:
         return HTTPXLLMClient(
             api_key=cfg.LLM_API_KEY,
             base_url=cfg.LLM_BASE_URL,
-            model=cfg.LLM_MODEL,
+            model=model,
             default_temperature=cfg.LLM_TEMPERATURE,
             default_max_tokens=cfg.LLM_MAX_TOKENS,
             default_timeout_seconds=cfg.LLM_TIMEOUT_SECONDS,

@@ -11,13 +11,26 @@ import type {
 } from '@/types';
 import { mockStudent, mockSimulations, mockCaseFiles, mockPerformanceReport } from '@/data/mock-data';
 import { mockAdvocacyLevels, mockAchievements, mockCertificates } from '@/data/learning-levels';
+import { retainOwnedSession } from '@/app/courtroom/session-restoration.mjs';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
+
+const USE_MOCKS = IS_MOCK_MODE;
+const EMPTY_REAL_USER: StudentProfile = {
+  id: '',
+  email: '',
+  fullName: '',
+  role: 'student',
+  legalInterests: [],
+  learningGoals: [],
+};
 
 interface AppState {
   // User & Auth State
   currentUser: StudentProfile;
   isAuthenticated: boolean;
   isGuestMode: boolean;
-  
+  isAuthInitialized: boolean;
+
   // Guest Session & Transfer State
   guestSession: SimulationSession | null;
   guestPerformance: PerformanceReport | null;
@@ -28,6 +41,9 @@ interface AppState {
 
   setCurrentUser: (user: StudentProfile) => void;
   setAuthenticated: (status: boolean) => void;
+  finishAuthInitialization: () => void;
+  setValidatedAuth: (user: StudentProfile | null, guestSession?: SimulationSession | null) => void;
+  clearAuthSession: () => void;
   setGuestMode: (isGuest: boolean) => void;
   updateUserPreferences: (prefs: Partial<StudentProfile>) => void;
   loginAsGuest: () => void;
@@ -75,7 +91,7 @@ interface AppState {
   isMicMuted: boolean;
   audioSpeechVolume: number;
   speechSynthesisEnabled: boolean;
-  
+
   // Live Courtroom Execution
   courtroomStage: number; // 0 to 5
   isCourtroomActive: boolean;
@@ -86,7 +102,7 @@ interface AppState {
   recordedObjections: JudicialRuling[];
   sessionTimerSeconds: number;
   recentRuling: JudicialRuling | null;
-  
+
   // Actions
   setActiveSimulation: (sim: Simulation | null) => void;
   setActiveCaseFile: (caseFile: CaseFile | null) => void;
@@ -97,7 +113,7 @@ interface AppState {
   setVoiceMode: (isVoice: boolean) => void;
   setMicMuted: (isMuted: boolean) => void;
   setSpeechSynthesisEnabled: (enabled: boolean) => void;
-  
+
   startCourtroomSession: (simId?: string, sessionData?: SimulationSession | null) => void;
   pauseCourtroomSession: () => void;
   resumeCourtroomSession: () => void;
@@ -118,10 +134,11 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       // User & Auth defaults
-      currentUser: mockStudent,
-      isAuthenticated: true,
+      currentUser: USE_MOCKS ? mockStudent : EMPTY_REAL_USER,
+      isAuthenticated: USE_MOCKS,
       isGuestMode: false,
-      
+      isAuthInitialized: USE_MOCKS,
+
       // Guest Temporary Session
       guestSession: null,
       guestPerformance: null,
@@ -130,10 +147,62 @@ export const useAppStore = create<AppState>()(
       closeTransferModal: () => set({ isTransferModalOpen: false }),
       setGuestSession: (session) => set({ guestSession: session }),
 
-      setCurrentUser: (user) => set({ currentUser: user, isAuthenticated: true, isGuestMode: false }),
-      setAuthenticated: (status) => set({ isAuthenticated: status, isGuestMode: !status }),
-      setGuestMode: (isGuest) => set({ isGuestMode: isGuest, isAuthenticated: !isGuest }),
-      
+      setCurrentUser: (user) => set({ currentUser: user, isAuthenticated: true, isGuestMode: false, isAuthInitialized: true }),
+      setAuthenticated: (status) => {
+        if (USE_MOCKS) set({ isAuthenticated: status, isGuestMode: !status });
+        else if (!status) set({ isAuthenticated: false, isGuestMode: false, currentUser: EMPTY_REAL_USER });
+      },
+      finishAuthInitialization: () => set({ isAuthInitialized: true }),
+      setValidatedAuth: (user, session = null) => {
+        const isGuestUser = user?.role === 'guest';
+        // Rehydrated guest pointers may predate auth bootstrap. Preserve a
+        // pointer only when it belongs to the just-validated backend user;
+        // /sessions/{id} then independently confirms ownership before resume.
+        const retainedSession = retainOwnedSession({
+          user,
+          validatedSession: session,
+          activeSession: get().activeSession,
+          guestSession: get().guestSession,
+        });
+        const verifiedGuest = isGuestUser && retainedSession?.isGuestSession === true;
+        set({
+          currentUser: user || EMPTY_REAL_USER,
+          // A backend-validated guest token is guest access even when its
+          // token-bound session pointer was lost locally. The dashboard can
+          // then create a fresh guest session; it must never classify guests
+          // as authenticated students or create an unbound /sessions record.
+          isAuthenticated: Boolean(user && !isGuestUser),
+          isGuestMode: Boolean(isGuestUser),
+          guestSession: verifiedGuest ? retainedSession : null,
+          activeSession: retainedSession,
+          ...(!retainedSession ? {
+            isCourtroomActive: false,
+            courtroomStage: 0,
+            liveTranscript: [],
+            admittedEvidenceIds: [],
+            recordedObjections: [],
+          } : {}),
+          isAuthInitialized: true,
+        });
+      },
+      clearAuthSession: () => set({
+        currentUser: USE_MOCKS ? mockStudent : EMPTY_REAL_USER,
+        isAuthenticated: USE_MOCKS,
+        isGuestMode: false,
+        guestSession: null,
+        activeSession: null,
+        isCourtroomActive: false,
+        courtroomStage: 0,
+        liveTranscript: [],
+        admittedEvidenceIds: [],
+        recordedObjections: [],
+        isAuthInitialized: true,
+      }),
+      setGuestMode: (isGuest) => set({
+        isGuestMode: isGuest,
+        isAuthenticated: USE_MOCKS ? !isGuest : false,
+      }),
+
       loginAsGuest: () => {
         set({
           isGuestMode: true,
@@ -169,11 +238,11 @@ export const useAppStore = create<AppState>()(
         set((state) => ({ currentUser: { ...state.currentUser, ...prefs } })),
 
       // 5-Level Progression Defaults
-      currentLevel: 3,
-      levelProgressPercentage: 68,
-      levels: mockAdvocacyLevels,
-      achievements: mockAchievements,
-      certificates: mockCertificates,
+      currentLevel: USE_MOCKS ? 3 : 1,
+      levelProgressPercentage: USE_MOCKS ? 68 : 0,
+      levels: USE_MOCKS ? mockAdvocacyLevels : [],
+      achievements: USE_MOCKS ? mockAchievements : [],
+      certificates: USE_MOCKS ? mockCertificates : [],
 
       updateMilestoneStatus: (levelNum, milestoneId, completed) => {
         set((state) => ({
@@ -214,8 +283,8 @@ export const useAppStore = create<AppState>()(
       closeCaseFileModal: () => set({ isCaseFileModalOpen: false }),
 
       // Active Simulation Defaults
-      activeSimulation: mockSimulations[0],
-      activeCaseFile: mockCaseFiles[0],
+      activeSimulation: USE_MOCKS ? mockSimulations[0] : null,
+      activeCaseFile: USE_MOCKS ? mockCaseFiles[0] : null,
       activeSession: null,
       selectedRole: 'plaintiff_counsel',
       selectedDifficulty: 'intermediate',
@@ -230,13 +299,15 @@ export const useAppStore = create<AppState>()(
       isCourtroomPaused: false,
       activeSpeakerId: 'part-judge',
       liveTranscript: [],
-      admittedEvidenceIds: ['ev-1'],
+      admittedEvidenceIds: [],
       recordedObjections: [],
       sessionTimerSeconds: 0,
       recentRuling: null,
 
       setActiveSimulation: (sim) => {
-        const caseFile = sim ? mockCaseFiles.find((c) => c.simulationId === sim.id) || mockCaseFiles[0] : null;
+        const caseFile = sim && USE_MOCKS
+          ? mockCaseFiles.find((c) => c.simulationId === sim.id) || mockCaseFiles[0]
+          : null;
         set({ activeSimulation: sim, activeCaseFile: caseFile });
       },
       setActiveCaseFile: (caseFile) => set({ activeCaseFile: caseFile }),
@@ -249,12 +320,14 @@ export const useAppStore = create<AppState>()(
       setSpeechSynthesisEnabled: (enabled) => set({ speechSynthesisEnabled: enabled }),
 
       startCourtroomSession: (simId, sessionData) => {
-        const sim = simId ? mockSimulations.find((s) => s.id === simId) || mockSimulations[0] : get().activeSimulation || mockSimulations[0];
+        const isReal = get().isGuestMode || !IS_MOCK_MODE;
+        const sim = isReal
+          ? (get().activeSimulation?.id === simId ? get().activeSimulation : get().activeSimulation)
+          : (simId ? mockSimulations.find((s) => s.id === simId) || mockSimulations[0] : get().activeSimulation || mockSimulations[0]);
         // For guest / real-data sessions the activeCaseFile is already set by the courtroom page
         // before this is called. Only fall back to mock for non-guest demo flows.
         const existingCaseFile = get().activeCaseFile;
-        const caseFile = existingCaseFile || mockCaseFiles.find((c) => c.simulationId === sim.id) || mockCaseFiles[0];
-        const isReal = get().isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
+        const caseFile = existingCaseFile || (isReal ? null : mockCaseFiles.find((c) => c.simulationId === sim?.id) || mockCaseFiles[0]);
         set({
           activeSimulation: sim,
           activeCaseFile: caseFile,
@@ -316,17 +389,54 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'courtly_store',
-      partialize: (state) => ({
-        currentUser: state.currentUser,
-        isAuthenticated: state.isAuthenticated,
-        isGuestMode: state.isGuestMode,
-        currentLevel: state.currentLevel,
-        levelProgressPercentage: state.levelProgressPercentage,
-        selectedRole: state.selectedRole,
-        selectedDifficulty: state.selectedDifficulty,
-        isVoiceMode: state.isVoiceMode,
-        speechSynthesisEnabled: state.speechSynthesisEnabled,
-      }),
+      // Guest hearings use the real backend even in builds whose default
+      // mode is mock. Persist their opaque session pointer so a refresh can
+      // restore the owner-verified transcript instead of creating a new one.
+      partialize: (state) => USE_MOCKS && !state.isGuestMode
+        ? {
+            currentUser: state.currentUser,
+            isAuthenticated: state.isAuthenticated,
+            isGuestMode: state.isGuestMode,
+            currentLevel: state.currentLevel,
+            levelProgressPercentage: state.levelProgressPercentage,
+            selectedRole: state.selectedRole,
+            selectedDifficulty: state.selectedDifficulty,
+            isVoiceMode: state.isVoiceMode,
+            speechSynthesisEnabled: state.speechSynthesisEnabled,
+          }
+        : {
+            guestSession: state.guestSession,
+            activeSession: state.activeSession,
+            isCourtroomActive: state.isCourtroomActive,
+            selectedRole: state.selectedRole,
+            selectedDifficulty: state.selectedDifficulty,
+            isVoiceMode: state.isVoiceMode,
+            speechSynthesisEnabled: state.speechSynthesisEnabled,
+          },
+      merge: (persistedState, currentState) => {
+        const merged = { ...currentState, ...(persistedState as Partial<AppState>) };
+        if (USE_MOCKS) return merged;
+        return {
+          ...merged,
+          currentUser: EMPTY_REAL_USER,
+          isAuthenticated: false,
+          isGuestMode: false,
+          isAuthInitialized: false,
+          currentLevel: 1,
+          levelProgressPercentage: 0,
+          levels: [],
+          achievements: [],
+          certificates: [],
+          activeSimulation: null,
+          activeCaseFile: null,
+          // Retain the opaque backend session pointer and active-hearing flag
+          // until auth is validated; the courtroom restores authoritative data.
+          activeSession: merged.activeSession || null,
+          isCourtroomActive: Boolean(merged.isCourtroomActive),
+          guestPerformance: null,
+          admittedEvidenceIds: [],
+        };
+      },
     }
   )
 );

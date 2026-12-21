@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 
 import jwt
@@ -6,7 +7,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.core.llm import MockLLMClient
+from app.core.context.models import WitnessContext
+from app.core.llm import LLMResponse, MockLLMClient
 from app.core.llm.exceptions import LLMAPIError, LLMTimeoutError
 from app.core.rate_limit import clear_all_rate_limits
 from app.core.security import ALGORITHM, SECRET_KEY
@@ -16,12 +18,393 @@ from app.core.trial import (
 from app.core.witness import (
     WitnessService,
 )
+from app.core.witness.prompts import witness_response_violations
 from app.db import SessionLocal
 from app.main import app
 from app.models import Session, Turn, User
 from app.seed import seed
 
 client = TestClient(app)
+
+
+class SequenceLLMClient:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.call_history = []
+
+    async def complete(self, messages, temperature=None, max_tokens=None, timeout_seconds=None):
+        self.call_history.append(messages)
+        return LLMResponse(text=self.responses.pop(0), model="sequence-test")
+
+
+def test_witness_guard_flags_unsupported_records_and_prior_contradiction():
+    witness = WitnessContext(
+        id="wit-2",
+        name="Marcus Vance",
+        role="Head of Fleet Operations",
+        background="Managed the transit schedule and carrier dispatch for shipment #SL-884.",
+        statement_summary="Severe regional weather delayed transit; cargo was handed to warehouse staff.",
+    )
+
+    unsupported = witness_response_violations(
+        "I reviewed the dispatch logs and weather reports.", witness
+    )
+    contradiction = witness_response_violations(
+        "I did not inspect the container seals.",
+        witness,
+        ["I inspected the container seals."],
+    )
+
+    assert any("source absent" in issue for issue in unsupported)
+    assert any("prior testimony" in issue for issue in contradiction)
+
+
+def test_witness_guard_accepts_bounded_answer_without_record_claim():
+    witness = WitnessContext(
+        id="wit-2",
+        name="Marcus Vance",
+        role="Head of Fleet Operations",
+        background="Managed carrier dispatch.",
+        statement_summary="I do not recall exact dates.",
+    )
+    assert witness_response_violations("I do not recall the exact date.", witness) == []
+
+
+def test_witness_guard_accepts_explicit_uncertainty_about_unsupported_personal_knowledge():
+    witness = WitnessContext(
+        id="wit-2",
+        name="Marcus Vance",
+        role="Head of Fleet Operations",
+        background="Managed the transit schedule and carrier dispatch for shipment #SL-884.",
+        statement_summary=(
+            "Severe regional weather conditions caused transit delays. Cargo was handed over "
+            "to warehouse staff without immediate objection."
+        ),
+    )
+    bounded_answer = (
+        "I do not know whether I was present at the handover or whether I inspected the seals "
+        "or humidity conditions. Those details are not in my statement."
+    )
+
+    assert witness_response_violations(bounded_answer, witness) == []
+    negative_inspection = witness_response_violations(
+        "I did not inspect the seals or humidity conditions.", witness
+    )
+    assert any("personal inspection" in issue for issue in negative_inspection)
+    actual_qwen_answer = witness_response_violations(
+        "My personal statement does not say that I inspected the container seals or humidity "
+        "conditions. To the best of my recollection, I was not present to observe those conditions.",
+        witness,
+    )
+    assert any("personal presence" in issue for issue in actual_qwen_answer)
+    latest_qwen_answer = witness_response_violations(
+        "My personal statement does not say that I inspected the container seals or humidity "
+        "conditions. To the best of my recollection, I did not personally observe or inspect "
+        "those conditions.",
+        witness,
+    )
+    assert any("personal inspection" in issue for issue in latest_qwen_answer)
+    latest_qwen_answer_without_inspection_word = witness_response_violations(
+        "My personal statement does not say that I inspected the container seals or humidity "
+        "conditions. To the best of my recollection, I did not personally observe the seals or "
+        "humidity conditions.",
+        witness,
+    )
+    assert any("personal observation" in issue for issue in latest_qwen_answer_without_inspection_word)
+
+
+def test_captured_marcus_handover_answer_is_rejected_but_unknown_is_accepted():
+    witness = WitnessContext(
+        id="wit-2",
+        name="Marcus Vance",
+        role="Head of Fleet Operations, Solis Logistics Corp",
+        background="Managed the transit schedule and carrier dispatch for shipment #SL-884.",
+        statement_summary=(
+            "Transit delays were caused by severe regional weather conditions. Cargo was handed over "
+            "to warehouse staff without immediate objection."
+        ),
+    )
+    # Captured from the real Qwen Stage 3 response. The witness had no recorded
+    # personal observation of the seals or humidity conditions at handover.
+    captured_qwen_response = (
+        "I personally knew that the delay was caused by severe regional weather conditions beyond "
+        "reasonable control. Upon observing the shipment at handover, I personally did not see moisture "
+        "on the seals or any other humidity conditions. My statement does not say whether I was present "
+        "or inspected those conditions. I do not know whether I observed them."
+    )
+    violations = witness_response_violations(captured_qwen_response, witness)
+    assert any("personal observation" in issue for issue in violations)
+
+    bounded_answer = (
+        "My statement records handover without immediate objection. It does not state whether I inspected "
+        "the seals or observed moisture or humidity conditions, so I cannot say."
+    )
+    assert witness_response_violations(bounded_answer, witness) == []
+
+
+def test_witness_factual_repair_omits_rejected_handover_claim_and_persists_once():
+    token, _user_id, user = register_learner("witness_handover_repair")
+    session_id = create_session_for_user(token, stage=3)
+    rejected = {
+        "spoken_text": (
+            "Upon observing the shipment at handover, I personally saw moisture on the seals of the "
+            "outer cartons. Cargo was handed over without immediate objection."
+        ),
+        "certainty_level": "high",
+        "knowledge_source": "personal_observation",
+    }
+    valid = {
+        "spoken_text": (
+            "My statement records handover without immediate objection. It does not state whether I "
+            "inspected the seals or observed moisture or humidity conditions, so I cannot say."
+        ),
+        "certainty_level": "uncertain",
+        "knowledge_source": "outside_knowledge",
+    }
+    model = SequenceLLMClient([
+        json.dumps(rejected),
+        json.dumps(valid),
+    ])
+    service = WitnessService(llm_client=model)
+
+    with SessionLocal() as db:
+        response = asyncio.run(
+            service.respond(
+                session_id,
+                user,
+                db,
+                witness_id="wit-2",
+                user_prompt="What did you observe about the seals or humidity conditions at handover?",
+            )
+        )
+        turns = db.query(Turn).filter(
+            Turn.session_id == session_id,
+            Turn.speaker_type == SPEAKER_WITNESS,
+        ).all()
+        assert response.text == valid["spoken_text"]
+        assert [turn.text for turn in turns] == [valid["spoken_text"]]
+        assert db.query(Turn).filter(Turn.session_id == session_id).count() == 1
+
+    assert len(model.call_history) == 2
+    repair_prompt = "\n".join(message.content for message in model.call_history[1])
+    assert rejected["spoken_text"] not in repair_prompt
+    assert "MARCUS VANCE: HANDOVER OBSERVATION LIMIT" in repair_prompt
+
+
+def test_witness_guard_accepts_supported_elena_observation_but_not_unsupported_inspection():
+    elena = WitnessContext(
+        id="wit-1",
+        name="Elena Rostova",
+        role="Director of Procurement, Nova Systems Ltd",
+        background="Supervised component intake and conducted the post-delivery damage assessment.",
+        statement_summary=(
+            "Testifies that prompt arrival of intact optical sensors was vital to production, "
+            "and that container seals showed visible moisture upon opening."
+        ),
+    )
+    actual_qwen_response = (
+        "I was responsible for receiving the shipment and conducting a post-delivery damage "
+        "assessment. When the containers were opened, I observed that the optical sensors were "
+        "intact, but the container seals showed visible moisture upon opening."
+    )
+
+    agreed_facts = [
+        "Upon arrival, 1,200 optical sensors were found to have suffered moisture ingress and failed quality assurance testing."
+    ]
+    contradiction = witness_response_violations(
+        actual_qwen_response, elena, established_facts=agreed_facts
+    )
+    assert any("agreed fact" in issue for issue in contradiction)
+    assert any(
+        "personal inspection" in issue
+        for issue in witness_response_violations(
+            "I personally inspected the seals and humidity conditions.", elena
+        )
+    )
+
+
+def test_witness_service_persists_grounded_repair_once_and_includes_validation_context():
+    token, _user_id, user = register_learner("witness_repair")
+    session_id = create_session_for_user(token, stage=3)
+    unsupported = (
+        '{"spoken_text":"I was personally present at the handover and did inspect the seals and '
+        'humidity conditions. The seals showed visible moisture upon opening.",'
+        '"certainty_level":"high","knowledge_source":"personal_observation"}'
+    )
+    repaired = (
+        '{"spoken_text":"I do not know whether I was present at the handover or whether I '
+        'inspected the seals or humidity conditions. My statement records that cargo was handed '
+        'to warehouse staff without immediate objection.",'
+        '"certainty_level":"does_not_recall","knowledge_source":"outside_knowledge"}'
+    )
+    llm = SequenceLLMClient([unsupported, repaired])
+    service = WitnessService(llm_client=llm)
+
+    with SessionLocal() as db:
+        turns_before = db.query(Turn).filter(Turn.session_id == session_id).count()
+        result = asyncio.run(
+            service.respond(
+                session_id,
+                user,
+                db,
+                witness_id="wit-2",
+                user_prompt="Were you personally present at the handover, and did you inspect the seals?",
+            )
+        )
+        witness_turns = db.query(Turn).filter(
+            Turn.session_id == session_id,
+            Turn.speaker_type == SPEAKER_WITNESS,
+        ).all()
+
+        assert result.text == "I do not know whether I was present at the handover or whether I inspected the seals or humidity conditions. My statement records that cargo was handed to warehouse staff without immediate objection."
+        assert len(witness_turns) == 1
+        assert db.query(Turn).filter(Turn.session_id == session_id).count() == turns_before + 1
+
+    assert len(llm.call_history) == 2
+    repair_instruction = llm.call_history[1][-1].content
+    assert "claims personal presence" in repair_instruction
+    assert "claims a personal inspection" in repair_instruction
+    assert "unknown, not as proof that it did or did not happen" in repair_instruction
+    assert "Do not claim or deny" in repair_instruction
+    assert "My statement does not say whether I was present or inspected those conditions" in repair_instruction
+    assert "cargo was handed over to warehouse staff without immediate objection" in repair_instruction
+
+
+def test_witness_service_repairs_observed_sensor_condition_contradiction_once():
+    token, _user_id, user = register_learner("witness_supported_observation")
+    session_id = create_session_for_user(token, stage=2)
+    actual_qwen_response = (
+        '{"spoken_text":"I was responsible for receiving the shipment and conducting a '
+        'post-delivery damage assessment. When the containers were opened, I observed that the '
+        'optical sensors were intact, but the container seals showed visible moisture upon opening.",'
+        '"certainty_level":"high","knowledge_source":"personal_observation"}'
+    )
+    repaired_response = (
+        '{"spoken_text":"I observed visible moisture on the container seals when they were opened. '
+        'My statement does not describe the sensors’ exact appearance, so I cannot say more about that '
+        'from my recollection.","certainty_level":"moderate",'
+        '"knowledge_source":"personal_observation"}'
+    )
+    llm = SequenceLLMClient([actual_qwen_response, repaired_response])
+    service = WitnessService(llm_client=llm)
+
+    with SessionLocal() as db:
+        result = asyncio.run(
+            service.respond(
+                session_id,
+                user,
+                db,
+                witness_id="wit-1",
+                user_prompt=(
+                    "Please describe your role in receiving the shipment and what you personally "
+                    "observed when the containers were opened."
+                ),
+            )
+        )
+        witness_turns = db.query(Turn).filter(
+            Turn.session_id == session_id,
+            Turn.speaker_type == SPEAKER_WITNESS,
+        ).all()
+
+    assert "visible moisture on the container seals" in result.text
+    assert "exact appearance" in result.text
+    assert len(llm.call_history) == 2
+    assert len(witness_turns) == 1
+    assert "consistency only, not your personal knowledge" in llm.call_history[0][1].content.lower()
+    assert "do not describe the 1,200 affected sensors as intact" in llm.call_history[1][-1].content.lower()
+
+
+def test_witness_condition_guard_preserves_seal_observation_without_inventing_sensor_appearance():
+    elena = WitnessContext(
+        id="wit-1",
+        name="Elena Rostova",
+        role="Director of Procurement",
+        background="Supervised component intake and conducted the post-delivery damage assessment.",
+        statement_summary="Container seals showed visible moisture upon opening.",
+    )
+    facts = [
+        "Upon arrival, 1,200 optical sensors were found to have suffered moisture ingress and failed quality assurance testing."
+    ]
+    direct_answer = (
+        "I observed visible moisture on the container seals when opened. My statement does not "
+        "describe the sensors' exact appearance, and I do not know when the moisture entered."
+    )
+    cross_answer = (
+        "I cannot say what each sensor looked like, or when or how the moisture entered. My statement "
+        "only records visible moisture on the seals."
+    )
+
+    assert witness_response_violations(direct_answer, elena, established_facts=facts) == []
+    assert witness_response_violations(cross_answer, elena, established_facts=facts) == []
+
+
+def test_witness_guard_rejects_unsupported_handover_inspection_and_other_witness_observation():
+    witness = WitnessContext(
+        id="wit-2",
+        name="Marcus Vance",
+        role="Head of Fleet Operations",
+        background="Managed the transit schedule and carrier dispatch for shipment #SL-884.",
+        statement_summary=(
+            "Severe regional weather conditions caused transit delays. I assert that cargo was "
+            "handed over to warehouse staff without immediate objection."
+        ),
+    )
+    browser_response = (
+        "I was personally present at the handover and did inspect the seals and humidity conditions. "
+        "The seals showed visible moisture upon opening, which was a concern."
+    )
+
+    violations = witness_response_violations(browser_response, witness)
+
+    assert any("personal presence" in issue for issue in violations)
+    assert any("personal inspection" in issue for issue in violations)
+    assert any("seal or moisture observation" in issue for issue in violations)
+
+    supported_elena = WitnessContext(
+        id="wit-1",
+        name="Elena Rostova",
+        role="Director of Procurement",
+        background="Supervised component intake and conducted the post-delivery damage assessment.",
+        statement_summary=(
+            "When the containers were opened, I observed that the container seals showed visible "
+            "moisture upon opening."
+        ),
+    )
+    assert witness_response_violations(
+        "The container seals showed visible moisture upon opening.", supported_elena
+    ) == []
+
+
+def test_actual_browser_witness_overreach_is_rejected_without_persisting_a_turn():
+    token, _user_id, user = register_learner("witness_overreach")
+    session_id = create_session_for_user(token, stage=3)
+    browser_response = (
+        '{"spoken_text":"I was personally present at the handover and did inspect the seals and humidity '
+        'conditions. The seals showed visible moisture upon opening, which was a concern.",'
+        '"certainty_level":"high","knowledge_source":"personal_observation"}'
+    )
+    mock_llm = MockLLMClient()
+    mock_llm.set_response(browser_response)
+    service = WitnessService(llm_client=mock_llm)
+
+    with SessionLocal() as db:
+        turns_before = db.query(Turn).filter(Turn.session_id == session_id).count()
+        with pytest.raises(HTTPException) as exc_info:
+            asyncio.run(service.respond(
+                session_id,
+                user,
+                db,
+                witness_id="wit-2",
+                user_prompt="Were you present at handover, and did you inspect the seals?",
+            ))
+        assert exc_info.value.status_code == 502
+        assert db.query(Turn).filter(Turn.session_id == session_id).count() == turns_before
+        assert db.query(Turn).filter(
+            Turn.session_id == session_id,
+            Turn.speaker_type == SPEAKER_WITNESS,
+        ).count() == 0
+
+    assert len(mock_llm.call_history) == 2
 
 
 @pytest.fixture(autouse=True)
@@ -195,6 +578,13 @@ def test_no_access_to_other_witness_private_knowledge():
     assert "severe regional weather conditions" not in wit1_prompt
     assert "shipment #SL-884" not in wit1_prompt
 
+    # Cross-examination is the stage assigned to Marcus. His prompt must not
+    # include Elena's direct testimony from the earlier stage.
+    with SessionLocal() as db:
+        session = db.get(Session, session_id)
+        session.current_stage = 3
+        db.commit()
+
     # 2. Examine Marcus Vance (wit-2)
     with SessionLocal() as db:
         asyncio.run(service.respond(session_id, user, db, witness_id="wit-2"))
@@ -205,6 +595,37 @@ def test_no_access_to_other_witness_private_knowledge():
     assert "Elena Rostova" not in wit2_prompt
     assert "Director of Procurement" not in wit2_prompt
     assert "Supervised component intake" not in wit2_prompt
+
+
+def test_cross_exam_prompt_excludes_prior_direct_witness_testimony():
+    token, _user_id, user = register_learner("cross_witness_isolation")
+    session_id = create_session_for_user(token, stage=3)
+    private_direct_testimony = "PRIVATE_DIRECT_TESTIMONY_MOISTURE_SEAL_DETAIL"
+    with SessionLocal() as db:
+        db.add(Turn(
+            session_id=session_id,
+            sequence_no=1,
+            speaker_type=SPEAKER_WITNESS,
+            stage_index=2,
+            text=private_direct_testimony,
+        ))
+        db.commit()
+
+        mock_llm = MockLLMClient()
+        service = WitnessService(llm_client=mock_llm)
+        asyncio.run(
+            service.respond(
+                session_id,
+                user,
+                db,
+                witness_id="wit-2",
+                user_prompt="What did you personally know about dispatch?",
+            )
+        )
+
+    prompt = "\n".join(message.content for message in mock_llm.call_history[-1])
+    assert private_direct_testimony not in prompt
+    assert "RECENT COURTROOM DIALOGUE" not in prompt
 
 
 # ===========================================================================
@@ -262,8 +683,30 @@ def test_no_invented_evidence_or_testimony():
         asyncio.run(service.respond(session_id, user, db, witness_id="wit-1"))
 
     system_prompt = mock_llm.call_history[-1][0].content
-    assert "Treat unpresented exhibits as unadmitted." in system_prompt
-    assert "You can only speak to documents you personally authored, received, or inspected." in system_prompt
+    assert "does not record judicial admission" in system_prompt
+    assert "presenting a document does not create personal knowledge" in system_prompt
+    assert "documents you personally authored, received, or inspected" in system_prompt
+
+
+def test_presented_exhibit_is_not_mislabeled_as_admitted_for_witness():
+    token, _user_id, user = register_learner("witness_presented_not_admitted")
+    session_id = create_session_for_user(token, stage=2)
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert response.status_code == 201
+
+    mock_llm = MockLLMClient()
+    service = WitnessService(llm_client=mock_llm)
+    with SessionLocal() as db:
+        asyncio.run(service.respond(session_id, user, db, witness_id="wit-1"))
+
+    context_prompt = mock_llm.call_history[-1][1].content
+    assert "EXHIBITS PRESENTED (JUDICIAL ADMISSION STATUS NOT RECORDED)" in context_prompt
+    assert "PRESENTED; ADMISSION NOT RECORDED" in context_prompt
+    assert "EXHIBITS ADMITTED ON RECORD" not in context_prompt
 
 
 # ===========================================================================
@@ -400,6 +843,8 @@ def test_handling_questions_outside_assigned_knowledge():
 
     system_prompt = mock_llm.call_history[-1][0].content
     assert "If asked about something outside your personal knowledge, say clearly: \"I do not know\"" in system_prompt
+    assert "SOURCE CHECK BEFORE ANSWERING" in system_prompt
+    assert "Do not claim to have reviewed a weather report" in system_prompt
 
 
 # ===========================================================================

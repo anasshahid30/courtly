@@ -1,7 +1,7 @@
-'use client';
+﻿'use client';
 
 // ============================================================
-// COURTLY — Live Courtroom Page
+// COURTLY â€” Live Courtroom Page
 // Phase 7: Real-Time Courtroom Experience
 //
 // Key Phase 7 changes:
@@ -20,48 +20,48 @@
 //              async courtroom operation is in flight.
 // ============================================================
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
-  Scale, Mic, Volume2, VolumeX, Play, Pause,
-  Gavel, FileText, Sparkles, BookOpen, Send, Clock,
-  ArrowRight, AlertTriangle, Loader2, RefreshCw, Zap,
+  Scale, Mic, Volume2, VolumeX, Play, Pause, Square,
+  Gavel, FileText, BookOpen, Send, Clock,
+  ArrowRight, AlertTriangle, Loader2, RefreshCw,
+  LayoutDashboard, BriefcaseBusiness, BarChart3, ScrollText, UsersRound,
+  MessageSquareText, NotebookPen, Video, Settings2, CircleHelp,
+  ChevronRight, Radio, Check, X, Sparkles,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ObjectionModal } from '@/components/courtroom/ObjectionModal';
 import { EvidenceViewerModal } from '@/components/legal/EvidenceViewerModal';
+import { PresentationAnalysis } from '@/components/courtroom/PresentationAnalysis';
+import { PrivateClientConsultationPanel } from '@/components/courtroom/PrivateClientConsultationPanel';
+import { createPresentationCameraSessionOwner } from '@/components/courtroom/presentation-camera-session.mjs';
+import type { PresentationCameraSessionOwner } from '@/components/courtroom/presentation-camera-session.mjs';
 import { CaseFileModal } from '@/components/legal/CaseFileModal';
 import { speechService } from '@/lib/audio';
+import type { CourtlySpeechStatus } from '@/lib/courtly-speech.mjs';
 import { toast } from 'sonner';
-import { httpSimulationService, httpCourtroomService, getAuthToken, isTimeoutError } from '@/services/http';
+import { httpSimulationService, httpCourtroomService, getApiBaseUrl, getAuthToken, isTimeoutError, CourtroomEvaluationRequestError } from '@/services/http';
+import { simulationService } from '@/services';
+import { classifySessionRestoration, hasInitialJudgeInstruction, isActiveSessionId, shouldBeginInitialHearing, uniqueTranscriptInOrder } from './session-restoration.mjs';
+import { getCourtroomStageMetadata, selectCourtroomCaseData } from './case-data.mjs';
+import { stopMediaStream } from './speech-input.mjs';
+import { selectAudioRecordingMimeType, supportsAudioRecording } from './audio-recording.mjs';
+import { AUDIO_SEGMENT_DURATION_MS, MAX_AUDIO_SEGMENT_BYTES, MAX_CONTINUOUS_RECORDING_MS, applyProgressiveTranscript, appendTranscriptWithoutOverlap, combineRecorderChunks, isExpectedNoSpeechError, mergeTranscriptSegments, shouldTakeTranscriptionSnapshot } from './continuous-speech.mjs';
+import { addDeliveryAudioFrame, breakDeliveryAudioInterval, buildVocalDeliverySummary, createDeliveryAggregate, createDeliveryRecording, deliveryStorageKey, finishDeliveryRecording, isEligibleAudioObservation, markDeliveryRecordingSubmitted, measureAudioFrame, parseDeliveryAggregate, removeDeliveryRecording, setRecognizedSpeech, upsertDeliveryRecording } from './delivery-analysis.mjs';
+import type { DeliveryRecordingAggregate, VocalDeliverySummary } from './delivery-analysis.mjs';
+import { calculateEvaluationEligibility } from './evaluation-eligibility.mjs';
 import type { BackendOrchestrationResult } from '@/services/interfaces';
 import { COURTROOM_SCRIPT } from '@/data/courtroom-script';
 import type { CaseFile } from '@/types';
+import { classifyPrivateClientUtterance } from './client-consultation-intent.mjs';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Stage metadata for Nova Systems v. Solis Logistics
-// ─────────────────────────────────────────────────────────────────────────────
-const NOVA_STAGE_NAMES = [
-  'Preliminary Submissions',
-  'Claimant Opening Submissions',
-  'Examination-in-Chief',
-  'Cross-Examination',
-  'Closing Submissions',
-  'Judicial Determination',
-];
-
-const NOVA_STAGE_DESCRIPTIONS = [
-  'Formal appearance, procedural housekeeping, and identification of the key issues in dispute.',
-  'Setting out the legal theory, the material breach of the Master Freight Agreement, and the resulting damages.',
-  'Leading the first witness through their direct evidence regarding the damaged optical sensors.',
-  'Opposing counsel cross-examines the witness; opportunities to raise evidentiary objections.',
-  'Synthesising evidence, addressing force majeure and mitigation arguments, and concluding advocacy.',
-  'The presiding judge delivers oral reasons and enters judgment.',
-];
 
 /**
  * Returns a contextually accurate AI waiting message based on the current
@@ -75,27 +75,53 @@ function getAiWaitingMessage(stage: number): string {
     case 1:
       return 'Opposing Counsel is preparing a responsive submission…';
     case 2:
-      return 'The witness is formulating a response under oath…';
+      return 'The witness is preparing a response to the question…';
     case 3:
-      return 'The witness is responding to cross-examination…';
+      return 'The witness is responding to the questions…';
     case 4:
-      return 'Opposing Counsel is preparing closing arguments…';
+      return 'Opposing Counsel is preparing closing submissions…';
     case 5:
-      return 'The Presiding Judge is deliberating and preparing the final determination…';
+      return 'The Presiding Judge is reviewing the record and preparing a determination…';
     default:
       return 'The court is processing the proceeding…';
   }
 }
 
+const EVALUATION_LOADING_MESSAGE = 'Generating and retrieving an evaluation of the saved transcript…';
+
+function readDeliveryAggregate(sessionId: number | string | null | undefined) {
+  const sessionKey = sessionId == null ? 'pending' : String(sessionId);
+  const aggregate = createDeliveryAggregate(sessionKey);
+  if (typeof window === 'undefined' || sessionId == null) return aggregate;
+  try {
+    const raw = window.localStorage.getItem(deliveryStorageKey(sessionKey));
+    return raw ? parseDeliveryAggregate(raw, sessionKey) : aggregate;
+  } catch {
+    return aggregate;
+  }
+}
+
 export default function CourtroomPage() {
+  const activeBackendSessionId = useAppStore((state) => state.activeSession?.id || state.guestSession?.id || null);
+  return <CourtroomSession key={activeBackendSessionId == null ? 'no-session' : String(activeBackendSessionId)} />;
+}
+
+function CourtroomSession() {
   const router = useRouter();
+  const [cameraSessionOwner] = useState<PresentationCameraSessionOwner>(() => createPresentationCameraSessionOwner(({ event, reason, trackCount }) => {
+    if (process.env.NODE_ENV === 'development') console.info('[Courtly camera lifecycle]', { event, reason, trackCount });
+  }));
   const {
     activeSimulation,
+    currentUser,
+    isAuthInitialized,
     activeCaseFile,
     activeSession,
     guestSession,
     setActiveCaseFile,
+    setActiveSimulation,
     setActiveSession,
+    setGuestSession,
     setLiveTranscript,
     setAdmittedEvidenceIds,
     setRecordedObjections,
@@ -117,8 +143,6 @@ export default function CourtroomPage() {
     setSelectedDifficulty,
     setVoiceMode,
     isVoiceMode,
-    isMicMuted,
-    setMicMuted,
     setSpeechSynthesisEnabled,
     startCourtroomSession,
     pauseCourtroomSession,
@@ -134,14 +158,126 @@ export default function CourtroomPage() {
     resetCourtroomSession,
   } = useAppStore();
 
-  // ── Component state ──────────────────────────────────────────────────────
+  const activeBackendSessionId = activeSession?.id || guestSession?.id || null;
+
+  // â”€â”€ Component state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [inputText, setInputText] = useState('');
+  const [microphoneState, setMicrophoneState] = useState<'idle' | 'requesting' | 'listening' | 'processing' | 'error'>('idle');
+  const [microphoneError, setMicrophoneError] = useState<string | null>(null);
+  const [speechFallbackActive, setSpeechFallbackActive] = useState(false);
+  const [microphonePaused, setMicrophonePaused] = useState(false);
+  const [recordingElapsedMs, setRecordingElapsedMs] = useState(0);
+  const [microphoneLevel, setMicrophoneLevel] = useState(0);
+  const [voiceActivityDetected, setVoiceActivityDetected] = useState(false);
+  const [initialDeliveryAggregate] = useState(() => readDeliveryAggregate(activeBackendSessionId));
+  const [vocalDeliverySummary, setVocalDeliverySummary] = useState<VocalDeliverySummary>(() => buildVocalDeliverySummary(initialDeliveryAggregate));
+  const [pendingSpeech, setPendingSpeech] = useState('');
+  const [hasRetryableAudio, setHasRetryableAudio] = useState(false);
+  const [speechPlaybackStatus, setSpeechPlaybackStatus] = useState<CourtlySpeechStatus>(() => speechService.getStatus());
+  const [speechQueueCount, setSpeechQueueCount] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const microphoneAudioChunksRef = useRef<Blob[]>([]);
+  const microphoneRecordingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputTextRef = useRef('');
+  const draftBaseRef = useRef('');
+  const lastAutoDraftRef = useRef('');
+  const speechSegmentsRef = useRef<Array<{ segmentIndex: number; revision: number; text: string }>>([]);
+  const segmentIndexRef = useRef(0);
+  const segmentRevisionRef = useRef(0);
+  const transcriptionQueueRef = useRef<Array<{ segmentIndex: number; revision: number; blob: Blob }>>([]);
+  const transcriptionBusyRef = useRef(false);
+  const activeSessionIdRef = useRef<number | string | null>(null);
+  const recordingStartedAtRef = useRef(0);
+  const deliveryAggregateRef = useRef(initialDeliveryAggregate);
+  const deliveryRecordingRef = useRef<DeliveryRecordingAggregate | null>(null);
+  const deliveryRecordingIdRef = useRef<string | null>(null);
+  const deliveryRecordingActiveRef = useRef(false);
+  const deliveryRecordingSequenceRef = useRef(0);
+  const lastDeliveryPersistAtRef = useRef(0);
+  const lastMicrophoneUiUpdateAtRef = useRef(0);
+  const speechPlaybackStatusRef = useRef(speechPlaybackStatus);
+  const hiddenPagePauseRef = useRef(false);
+  const microphonePausedRef = useRef(false);
+  const lastSnapshotAtRef = useRef(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const rollingSegmentRef = useRef(false);
+  const startRecorderSegmentRef = useRef<(() => void) | null>(null);
+  const accumulatedRecordingMsRef = useRef(0);
+  const activeRecordingSinceRef = useRef(0);
+  const currentSegmentStartedAtRef = useRef(0);
+  const audioFrameRef = useRef<number | null>(null);
+  const microphoneStreamRef = useRef<MediaStream | null>(null);
+  const microphoneRequestInFlight = useRef(false);
+  const microphoneRequestVersion = useRef(0);
+  const submissionInFlightRef = useRef(false);
+  const beginRequestedSessionIds = useRef<Set<string>>(new Set());
+  const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
+
+  const persistDeliveryRecording = useCallback((recording: DeliveryRecordingAggregate) => {
+    const sessionId = activeSessionIdRef.current ?? activeBackendSessionId;
+    if (sessionId == null) return;
+    const sessionKey = String(sessionId);
+    if (deliveryAggregateRef.current.sessionId !== sessionKey) {
+      deliveryAggregateRef.current = createDeliveryAggregate(sessionKey);
+    }
+    deliveryAggregateRef.current = upsertDeliveryRecording(deliveryAggregateRef.current, recording);
+    try {
+      window.localStorage.setItem(deliveryStorageKey(sessionKey), JSON.stringify(deliveryAggregateRef.current));
+    } catch {
+      // Keep the verified aggregate in memory if browser storage is unavailable.
+    }
+    setVocalDeliverySummary(buildVocalDeliverySummary(deliveryAggregateRef.current));
+  }, [activeBackendSessionId]);
+  const persistDeliveryRecordingRef = useRef(persistDeliveryRecording);
+  useEffect(() => { persistDeliveryRecordingRef.current = persistDeliveryRecording; }, [persistDeliveryRecording]);
+
+  useEffect(() => { speechPlaybackStatusRef.current = speechPlaybackStatus; }, [speechPlaybackStatus]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const recorder = mediaRecorderRef.current;
+      if (document.visibilityState === 'hidden') {
+        if (recorder?.state === 'recording') {
+          accumulatedRecordingMsRef.current += Date.now() - activeRecordingSinceRef.current;
+          try {
+            recorder.pause();
+            microphonePausedRef.current = true;
+            hiddenPagePauseRef.current = true;
+            setMicrophonePaused(true);
+            setVoiceActivityDetected(false);
+          } catch {
+            hiddenPagePauseRef.current = false;
+          }
+        }
+        if (deliveryRecordingRef.current) {
+          deliveryRecordingRef.current = breakDeliveryAudioInterval(deliveryRecordingRef.current);
+          persistDeliveryRecordingRef.current(deliveryRecordingRef.current);
+        }
+        return;
+      }
+      if (hiddenPagePauseRef.current && recorder?.state === 'paused') {
+        activeRecordingSinceRef.current = Date.now();
+        currentSegmentStartedAtRef.current = Date.now();
+        try {
+          recorder.resume();
+          microphonePausedRef.current = false;
+          hiddenPagePauseRef.current = false;
+          setMicrophonePaused(false);
+        } catch {
+          hiddenPagePauseRef.current = false;
+          setMicrophoneError('Recording could not resume after returning to the courtroom. Stop and retry the saved audio.');
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
 
   /**
    * isSubmittingTurn: true while the student turn POST is in flight.
    * isAwaitingAI: true from the moment the student turn is confirmed by the
    *   backend until the orchestration response is fully applied. Provides
-   *   a distinct visual phase ("Opposing Counsel is responding…").
+   *   a distinct visual phase ("Opposing Counsel is respondingâ€¦").
    */
   const [isSubmittingTurn, setIsSubmittingTurn] = useState(false);
   const [isAwaitingAI, setIsAwaitingAI] = useState(false);
@@ -153,12 +289,37 @@ export default function CourtroomPage() {
    * the recovery path to inform the user their text was saved.
    */
   const [lastSavedTurnId, setLastSavedTurnId] = useState<string | null>(null);
+  const [lastSavedTurnText, setLastSavedTurnText] = useState<string | null>(null);
 
   const [isAdvancingStage, setIsAdvancingStage] = useState(false);
   const [stageError, setStageError] = useState<string | null>(null);
   const [isSessionCompleted, setIsSessionCompleted] = useState(false);
-  const [rightPanelTab, setRightPanelTab] = useState<'transcript' | 'evidence' | 'notes'>('transcript');
+  const [isEarlyEvaluationPending, setIsEarlyEvaluationPending] = useState(false);
+  const [isFinishingProceeding, setIsFinishingProceeding] = useState(false);
+  const [evaluationReportUnavailable, setEvaluationReportUnavailable] = useState(false);
+  const [evaluationEligibilityBlocked, setEvaluationEligibilityBlocked] = useState(false);
+  const [evaluationFailureMessage, setEvaluationFailureMessage] = useState('Your recorded hearing is preserved. No score is shown until a real report is available. Retry to check again.');
+  const [rightPanelTab, setRightPanelTab] = useState<'case' | 'evidence' | 'notes' | 'objections'>('case');
+  const [clientConsultationOpen, setClientConsultationOpen] = useState(false);
+  const [clientConsultationQuestion, setClientConsultationQuestion] = useState<{ question: string; nonce: number } | null>(null);
+  const [clientOrganisationName, setClientOrganisationName] = useState<string | null>(null);
+  const [clientContactName, setClientContactName] = useState<string | null>(null);
+  const [clientContactRole, setClientContactRole] = useState<string | null>(null);
+  const [clientContactLabel, setClientContactLabel] = useState('');
+  const clientConsultationQuestionNonce = useRef(0);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    cameraSessionOwner.updateContext({
+      sessionId: activeBackendSessionId,
+      hearingActive: isCourtroomActive && !isSessionCompleted,
+      hearingCompleted: isSessionCompleted,
+    });
+  }, [activeBackendSessionId, cameraSessionOwner, isCourtroomActive, isSessionCompleted]);
+
+  useEffect(() => () => {
+    cameraSessionOwner.release('courtroom-left');
+  }, [cameraSessionOwner]);
 
   /**
    * Ref to track which turn IDs have already been spoken aloud. Prevents
@@ -166,9 +327,24 @@ export default function CourtroomPage() {
    */
   const spokenTurnIds = useRef<Set<string>>(new Set());
 
-  const activeBackendSessionId = activeSession?.id || guestSession?.id || null;
+  const isCurrentSession = (sessionId: string) => {
+    const state = useAppStore.getState();
+    return isActiveSessionId(sessionId, state.activeSession?.id, state.guestSession?.id);
+  };
 
-  const isRealSession = isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
+  const witnessTurns = liveTranscript.filter((entry) => entry.speakerId === 'part-witness');
+  const studentTurns = liveTranscript.filter((entry) => entry.speakerId === 'part-student');
+  const evaluationEligibility = calculateEvaluationEligibility(liveTranscript, Boolean(lastSavedTurnId));
+  const currentlySpeakingSpeakerId = liveTranscript.find((entry) => entry.id === speakingTurnId)?.speakerId;
+  const judgeIsSpeaking = currentlySpeakingSpeakerId === 'part-judge';
+  const counselIsSpeaking = currentlySpeakingSpeakerId === 'part-opp-counsel';
+  const witnessIsSpeaking = currentlySpeakingSpeakerId === 'part-witness';
+
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [liveTranscript.length, isAwaitingAI]);
+
+  const isRealSession = isGuestMode || !IS_MOCK_MODE;
   const FOUNDATION_SLUG = 'contract_breach_demo';
 
   /**
@@ -177,21 +353,44 @@ export default function CourtroomPage() {
    * Used to disable mutually exclusive controls such as "Raise Objection"
    * and "Advance Stage" while another operation completes.
    */
-  const isCourtroomBusy = isSubmittingTurn || isAwaitingAI || isAdvancingStage;
+  const isCourtroomBusy = isSubmittingTurn || isAwaitingAI || isAdvancingStage || isFinishingProceeding;
+  const isEvaluationEligible = evaluationEligibility.eligible;
 
-  // ── Case Dossier Loading ─────────────────────────────────────────────────
+  // â”€â”€ Case Dossier Loading â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [isDossierLoading, setIsDossierLoading] = useState(isRealSession);
   const [dossierError, setDossierError] = useState<string | null>(null);
   const [fetchedDossier, setFetchedDossier] = useState<CaseFile | null>(null);
+  const [restorationResult, setRestorationResult] = useState<{
+    key: string;
+    error: string | null;
+  } | null>(null);
+  const restorationCandidateId = activeSession?.id || guestSession?.id || null;
+  const restorationKey = restorationCandidateId == null
+    ? null
+    : `${restorationCandidateId}:${currentUser.id || activeSession?.userId || guestSession?.userId || 'guest'}`;
+  const hasRestorationCandidate = restorationCandidateId !== null;
+  const restorationError = restorationKey && restorationResult?.key === restorationKey
+    ? restorationResult.error
+    : null;
+  const isRestorationPending = isRealSession && (
+    !isAuthInitialized ||
+    (hasRestorationCandidate && Boolean(getAuthToken()) && restorationResult?.key !== restorationKey)
+  );
 
-  const loadDossierFromBackend = async () => {
-    const slug =
+  const expectedSimulationId = activeSession?.simulationId || (
       activeSimulation?.id && !activeSimulation.id.startsWith('sim-')
         ? activeSimulation.id
-        : FOUNDATION_SLUG;
-    const dossier = await httpSimulationService.getCaseFile(slug);
+        : FOUNDATION_SLUG
+    );
+
+  const loadDossierFromBackend = async () => {
+    const slug = expectedSimulationId;
+    const dossier = await httpSimulationService.getCaseFile(slug, activeSession?.id);
     if (!dossier) {
       throw new Error('The case dossier could not be retrieved from the server.');
+    }
+    if (String(dossier.simulationId) !== String(slug)) {
+      throw new Error('The server returned a case dossier that does not match this session.');
     }
     return dossier;
   };
@@ -242,7 +441,7 @@ export default function CourtroomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRealSession, activeSimulation?.id]);
 
-  // ── Timer interval ───────────────────────────────────────────────────────
+  // â”€â”€ Timer interval â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
     if (isCourtroomActive && !isCourtroomPaused) {
@@ -251,15 +450,13 @@ export default function CourtroomPage() {
     return () => { if (interval) clearInterval(interval); };
   }, [isCourtroomActive, isCourtroomPaused, tickTimer]);
 
-  // ── Auto-scroll transcript ───────────────────────────────────────────────
-  useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [liveTranscript]);
-
-  // ── Determine active dossier ─────────────────────────────────────────────
-  const caseData: CaseFile | null = isRealSession
-    ? (fetchedDossier || activeCaseFile)
-    : activeCaseFile;
+  // â”€â”€ Determine active dossier â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const caseData: CaseFile | null = selectCourtroomCaseData({
+    isRealSession,
+    expectedSimulationId,
+    fetchedDossier,
+    activeCaseFile,
+  });
 
   // Participant derivation from case data
   const claimantParty = caseData?.parties?.find(
@@ -270,20 +467,40 @@ export default function CourtroomPage() {
   );
   const witness1 = caseData?.witnesses?.[0] ?? null;
   const witness2 = caseData?.witnesses?.[1] ?? null;
-  const activeWitness = courtroomStage === 3 && witness2 ? witness2 : witness1;
+  const studentIsClaimant = selectedRole === 'plaintiff_counsel';
+  const studentWitness = studentIsClaimant
+    ? caseData?.witnesses?.find((w) => /claimant/i.test(w.role || '')) || witness1
+    : caseData?.witnesses?.find((w) => /defendant/i.test(w.role || '')) || witness2 || witness1;
+  const opposingWitness = studentIsClaimant
+    ? caseData?.witnesses?.find((w) => /defendant/i.test(w.role || '')) || witness2 || witness1
+    : caseData?.witnesses?.find((w) => /claimant/i.test(w.role || '')) || witness1;
+  const activeWitness = courtroomStage === 3 ? opposingWitness : studentWitness;
+  const assignedClient = studentIsClaimant ? claimantParty : defendantParty;
+  const assignedClientName = assignedClient?.name || (studentIsClaimant ? 'Claimant' : 'Defendant');
+  const clientConsultationAvailable = isRealSession && Boolean(activeBackendSessionId) && !isSessionCompleted && courtroomStage < 5;
+  const handleClientIdentity = useCallback((clientName: string, contactName: string | null, role: string | null, label: string) => {
+    setClientOrganisationName(clientName);
+    setClientContactName(contactName);
+    setClientContactRole(role);
+    setClientContactLabel(label);
+  }, []);
 
-  // Stage metadata
-  const currentStageName = isRealSession
-    ? (NOVA_STAGE_NAMES[courtroomStage] || NOVA_STAGE_NAMES[0])
-    : (COURTROOM_SCRIPT[courtroomStage]?.stageName || NOVA_STAGE_NAMES[0]);
-  const currentStageDesc = isRealSession
-    ? (NOVA_STAGE_DESCRIPTIONS[courtroomStage] || NOVA_STAGE_DESCRIPTIONS[0])
-    : (COURTROOM_SCRIPT[courtroomStage]?.stageDescription || NOVA_STAGE_DESCRIPTIONS[0]);
+  // Keep the detailed Nova stage copy for that case; other case dossiers use
+  // neutral shared stage labels so Level 2â€“5 hearings do not inherit Nova facts.
+  const genericStageMetadata = getCourtroomStageMetadata(null, courtroomStage);
+  const currentStageMetadata = isRealSession
+    ? getCourtroomStageMetadata(caseData, courtroomStage, selectedRole)
+    : {
+        stageName: COURTROOM_SCRIPT[courtroomStage]?.stageName || genericStageMetadata.stageName,
+        stageDescription: COURTROOM_SCRIPT[courtroomStage]?.stageDescription || genericStageMetadata.stageDescription,
+      };
+  const currentStageName = currentStageMetadata.stageName;
+  const currentStageDesc = currentStageMetadata.stageDescription;
 
-  // ── Session synchronization ──────────────────────────────────────────────
+  // â”€â”€ Session synchronization â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const syncSessionRecords = async (sessionIdToSync?: string) => {
     const targetSessionId = sessionIdToSync || activeBackendSessionId;
-    if (!isRealSession || !targetSessionId || !getAuthToken()) return;
+    if (!isRealSession || !targetSessionId || !getAuthToken()) return null;
     try {
       const [sessionInfo, persistedTurns, presentedIds, objections] = await Promise.all([
         httpCourtroomService.getSession(targetSessionId),
@@ -291,46 +508,144 @@ export default function CourtroomPage() {
         httpCourtroomService.getPresentedEvidence(targetSessionId),
         httpCourtroomService.getObjections(targetSessionId),
       ]);
+      if (!isCurrentSession(targetSessionId)) return null;
       if (sessionInfo && typeof sessionInfo.currentStageIndex === 'number') {
         setCourtroomStage(sessionInfo.currentStageIndex);
       }
-      if (sessionInfo && sessionInfo.status === 'completed') {
+      if (sessionInfo && (sessionInfo.status === 'completed' || sessionInfo.earlyEvaluationPending)) {
         setIsSessionCompleted(true);
       }
-      // Replace the full transcript from backend — adaptTurnToTranscriptEntry
+      setIsEarlyEvaluationPending(Boolean(sessionInfo?.earlyEvaluationPending));
+      // Replace the full transcript from backend â€” adaptTurnToTranscriptEntry
       // uses String(turn.id) as the canonical ID, matching the IDs used in
       // applyOrchestrationResult. addTranscriptEntry deduplicates by ID so
       // calling setLiveTranscript here is safe and idempotent.
       setLiveTranscript(persistedTurns);
       setAdmittedEvidenceIds(presentedIds);
       setRecordedObjections(objections);
+      return persistedTurns;
     } catch {
       // Non-fatal on initial sync; action-level errors surface explicitly.
+      return null;
     }
   };
 
   useEffect(() => {
-    if (!isRealSession || !activeBackendSessionId || !getAuthToken()) return;
-    let isCancelled = false;
+    if (!isRealSession) return;
+    if (!isAuthInitialized) return;
 
-    Promise.resolve().then(() => {
-      if (!isCancelled) {
-        void syncSessionRecords();
+    const candidate = activeSession || guestSession;
+    const candidateId = candidate?.id;
+    if (!candidateId || !getAuthToken()) return;
+
+    let cancelled = false;
+    const currentRestorationKey = `${candidateId}:${currentUser.id || candidate?.userId || 'guest'}`;
+
+    const restore = async () => {
+      try {
+        // Read-only GETs restore state; this path never posts turns or calls
+        // orchestration, so refresh cannot generate duplicate model replies.
+        const sessionInfo = await httpCourtroomService.getSession(candidateId);
+        if (!sessionInfo) {
+          if (cancelled) return;
+          setActiveSession(null);
+          if (guestSession?.id === candidateId) setGuestSession(null);
+          resetCourtroomSession();
+          router.replace('/dashboard');
+          return;
+        }
+
+        const outcome = classifySessionRestoration({
+          session: sessionInfo,
+          // The session GET is owner-authorized. A just-created guest may not
+          // yet have completed the separate /auth/me bootstrap in this tab.
+          userId: currentUser.id || candidate?.userId,
+          activeMarker: isCourtroomActive,
+          transcriptLength: 0,
+        });
+        if (outcome === 'invalid' || outcome === 'completed') {
+          if (cancelled) return;
+          setActiveSession(null);
+          if (guestSession?.id === candidateId) setGuestSession(null);
+          resetCourtroomSession();
+          router.replace('/dashboard');
+          return;
+        }
+
+        const [turns, presentedIds, objections] = await Promise.all([
+          httpCourtroomService.getTranscript(candidateId),
+          httpCourtroomService.getPresentedEvidence(candidateId),
+          httpCourtroomService.getObjections(candidateId),
+        ]);
+        if (cancelled) return;
+
+        const transcript = uniqueTranscriptInOrder(turns);
+        const restoredSession = {
+          ...sessionInfo,
+          transcript,
+          isGuestSession: Boolean(candidate?.isGuestSession || isGuestMode),
+        };
+        if (outcome === 'docket') {
+          // Keep a fresh session at its setup screen; a saved hearing with any
+          // server turns is promoted to resume below.
+          if (transcript.length > 0) {
+            // Continue into the active restoration path.
+          } else {
+            setActiveSession(restoredSession);
+            setCourtroomStage(sessionInfo.currentStageIndex || 0);
+            setLiveTranscript([]);
+            setAdmittedEvidenceIds(presentedIds);
+            setRecordedObjections(objections);
+            return;
+          }
+        }
+
+        const restoredSimulation = await simulationService.getSimulationById(sessionInfo.simulationId);
+        const dossier = await httpSimulationService.getCaseFile(sessionInfo.simulationId, candidateId);
+        if (cancelled) return;
+        if (!dossier) throw new Error('The saved session case could not be loaded.');
+
+        setActiveSimulation(restoredSimulation);
+        setFetchedDossier(dossier);
+        setActiveCaseFile(dossier);
+        setActiveSession(restoredSession);
+        if (guestSession?.id === candidateId) setGuestSession(restoredSession);
+        setIsSessionCompleted(Boolean(restoredSession.earlyEvaluationPending));
+        setIsEarlyEvaluationPending(Boolean(restoredSession.earlyEvaluationPending));
+        setCourtroomStage(sessionInfo.currentStageIndex || 0);
+        setLiveTranscript(transcript);
+        setAdmittedEvidenceIds(presentedIds);
+        setRecordedObjections(objections);
+        startCourtroomSession(sessionInfo.simulationId, restoredSession);
+      } catch (error) {
+        if (!cancelled) {
+          setRestorationResult({
+            key: currentRestorationKey,
+            error: error instanceof Error ? error.message : 'Unable to restore this hearing.',
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setRestorationResult((current) => current?.key === currentRestorationKey
+            ? current
+            : { key: currentRestorationKey, error: null });
+        }
       }
-    });
-    return () => {
-      isCancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRealSession, activeBackendSessionId, isCourtroomActive]);
 
-  // ── Speech helper ────────────────────────────────────────────────────────
+    void restore();
+    return () => { cancelled = true; };
+    // Restoration is intentionally keyed to the persisted session/auth state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRealSession, isAuthInitialized, activeBackendSessionId, currentUser.id]);
+
+  // â”€â”€ Speech helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /**
    * Speaks an AI turn aloud, guarded by:
    *  1. speechSynthesisEnabled toggle.
-   *  2. spokenTurnIds set — prevents the same turn ID being spoken twice
+   *  2. spokenTurnIds set â€” prevents the same turn ID being spoken twice
    *     (e.g. after a transcript sync that re-adds an already-spoken entry).
-   *  3. Only AI speaker types are spoken — student turns are never narrated.
+   *  3. Only AI speaker types are spoken â€” student turns are never narrated.
    */
   const speakAiTurn = useCallback((
     turnId: string,
@@ -350,28 +665,359 @@ export default function CourtroomPage() {
         ? 'opposing_counsel'
         : 'witness';
 
-    // SpeechSynthesis.speak() is fire-and-forget; errors are caught inside
-    // CourtlySpeechService.speak() and never propagate to the caller.
-    speechService.speak(text, role);
+    speechService.speak(
+      text,
+      role,
+      () => setSpeakingTurnId(turnId),
+      () => setSpeakingTurnId((current) => current === turnId ? null : current),
+      () => setSpeechPlaybackStatus('unavailable'),
+    );
   }, [speechSynthesisEnabled]);
 
-  // ── Orchestration result applier ─────────────────────────────────────────
+  useEffect(() => speechService.subscribe((status, queued) => {
+    setSpeechPlaybackStatus(status);
+    setSpeechQueueCount(queued);
+  }), []);
+
+  const replayTranscriptEntry = useCallback((entry: (typeof liveTranscript)[number]) => {
+    if (entry.speakerId === 'part-student') return;
+    const role = entry.speakerId === 'part-judge' ? 'judge' : entry.speakerId === 'part-opp-counsel' ? 'opposing_counsel' : 'witness';
+    speechService.speak(entry.text, role, () => setSpeakingTurnId(entry.id), () => setSpeakingTurnId((current) => current === entry.id ? null : current), () => setSpeechPlaybackStatus('unavailable'));
+  }, []);
+
+  const updateSpeechDraft = useCallback(() => {
+    const speech = mergeTranscriptSegments(speechSegmentsRef.current);
+    if (deliveryRecordingRef.current && deliveryRecordingIdRef.current) {
+      const recognized = setRecognizedSpeech(deliveryRecordingRef.current, speech);
+      deliveryRecordingRef.current = recognized;
+      persistDeliveryRecording(recognized);
+    }
+    const result = applyProgressiveTranscript({
+      baseDraft: draftBaseRef.current,
+      speech,
+      currentDraft: inputTextRef.current,
+      lastAutoDraft: lastAutoDraftRef.current,
+    });
+    if (inputTextRef.current === lastAutoDraftRef.current) {
+      inputTextRef.current = result.draft;
+      inputTextRef.current = result.draft; setInputText(result.draft);
+    }
+    lastAutoDraftRef.current = result.lastAutoDraft;
+    setPendingSpeech(result.pendingSpeech);
+  }, [persistDeliveryRecording]);
+
+  const drainTranscriptionQueue = useCallback(async () => {
+    if (transcriptionBusyRef.current) return;
+    transcriptionBusyRef.current = true;
+    try {
+      while (transcriptionQueueRef.current.length) {
+        const item = transcriptionQueueRef.current.shift()!;
+        const sessionId = activeSessionIdRef.current;
+        const requestVersion = microphoneRequestVersion.current;
+        if (sessionId == null) continue;
+        try {
+          const result = await httpCourtroomService.transcribeAudio(String(sessionId), item.blob);
+          if (requestVersion !== microphoneRequestVersion.current) continue;
+          const current = speechSegmentsRef.current.find((entry) => entry.segmentIndex === item.segmentIndex);
+          if (!current || item.revision >= current.revision) {
+            speechSegmentsRef.current = speechSegmentsRef.current.filter((entry) => entry.segmentIndex !== item.segmentIndex);
+            speechSegmentsRef.current.push({ segmentIndex: item.segmentIndex, revision: item.revision, text: result.text || '' });
+            updateSpeechDraft();
+          }
+          setHasRetryableAudio(false);
+          setMicrophoneError(null);
+        } catch (error) {
+          if (requestVersion !== microphoneRequestVersion.current) continue;
+          if (!isExpectedNoSpeechError(error)) {
+            transcriptionQueueRef.current.unshift(item);
+            setHasRetryableAudio(true);
+            setMicrophoneError(error instanceof Error ? `${error.message} Recorded audio is retained. Retry transcription when ready.` : 'Transcription failed. Recorded audio is retained.');
+            if (!mediaRecorderRef.current && !microphoneStreamRef.current) setMicrophoneState('error');
+            break;
+          }
+        }
+      }
+    } finally {
+      transcriptionBusyRef.current = false;
+      if (!transcriptionQueueRef.current.length && !mediaRecorderRef.current && !microphoneStreamRef.current) setMicrophoneState('idle');
+    }
+  }, [updateSpeechDraft]);
+
+  const enqueueSnapshot = useCallback((final = false) => {
+    const recorder = mediaRecorderRef.current;
+    const chunks = microphoneAudioChunksRef.current;
+    if (!chunks.length) return;
+    const blob = combineRecorderChunks(chunks, recorder?.mimeType || chunks[0]?.type || 'audio/webm');
+    if (!blob) return;
+    if (blob.size > MAX_AUDIO_SEGMENT_BYTES) {
+      setMicrophoneError('A recording segment exceeded the 10 MB upload limit. Stop and submit the recognized words, or use typed input.');
+      setMicrophoneState('error');
+      rollingSegmentRef.current = false;
+      if (recorder && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch { /* Final cleanup runs through the recorder stop handler. */ }
+      } else {
+        stopMediaStream(microphoneStreamRef.current);
+        microphoneStreamRef.current = null;
+      }
+      return;
+    }
+    const segmentIndex = segmentIndexRef.current;
+    const revision = ++segmentRevisionRef.current;
+    transcriptionQueueRef.current = transcriptionQueueRef.current.filter((item) => item.segmentIndex !== segmentIndex);
+    transcriptionQueueRef.current.push({ segmentIndex, revision, blob });
+    if (final) segmentIndexRef.current += 1;
+    void drainTranscriptionQueue();
+  }, [drainTranscriptionQueue]);
+
+  const startRecorderSegment = useCallback(() => {
+    const stream = microphoneStreamRef.current;
+    if (!stream) return;
+    const mimeType = selectAudioRecordingMimeType(MediaRecorder);
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    mediaRecorderRef.current = recorder;
+    microphoneAudioChunksRef.current = [];
+    segmentRevisionRef.current = 0;
+    lastSnapshotAtRef.current = 0;
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) microphoneAudioChunksRef.current.push(event.data);
+    };
+    recorder.onerror = () => {
+      setMicrophoneError('Microphone recording was interrupted. Finalizing the captured audio for transcription.');
+      setMicrophoneState('processing');
+      try {
+        if (recorder.state !== 'inactive') recorder.stop();
+      } catch {
+        enqueueSnapshot(true);
+        mediaRecorderRef.current = null;
+        stopMediaStream(microphoneStreamRef.current);
+        microphoneStreamRef.current = null;
+      }
+    };
+    recorder.onstop = () => {
+      if (rollingSegmentRef.current && microphoneStreamRef.current) {
+        rollingSegmentRef.current = false;
+        currentSegmentStartedAtRef.current = Date.now();
+        enqueueSnapshot(true);
+        setMicrophoneState('listening');
+        startRecorderSegmentRef.current?.();
+        return;
+      }
+      enqueueSnapshot(true);
+      mediaRecorderRef.current = null;
+      stopMediaStream(microphoneStreamRef.current);
+      microphoneStreamRef.current = null;
+      deliveryRecordingActiveRef.current = false;
+      setVoiceActivityDetected(false);
+      if (deliveryRecordingRef.current && deliveryRecordingIdRef.current) {
+        const activeDurationMs = accumulatedRecordingMsRef.current + (microphonePausedRef.current ? 0 : Date.now() - activeRecordingSinceRef.current);
+        const recognized = setRecognizedSpeech(deliveryRecordingRef.current, mergeTranscriptSegments(speechSegmentsRef.current));
+        const finished = finishDeliveryRecording(recognized, { activeDurationMs });
+        deliveryRecordingRef.current = finished;
+        persistDeliveryRecordingRef.current(finished);
+      }
+      if (!transcriptionBusyRef.current && !transcriptionQueueRef.current.length) setMicrophoneState('idle');
+    };
+    recorder.start(250);
+  }, [enqueueSnapshot]);
+  useEffect(() => { startRecorderSegmentRef.current = startRecorderSegment; }, [startRecorderSegment]);
+
+  const stopMicrophone = useCallback((abort = false) => {
+    const recorder = mediaRecorderRef.current;
+    if (microphoneRecordingTimeoutRef.current) {
+      clearInterval(microphoneRecordingTimeoutRef.current);
+      microphoneRecordingTimeoutRef.current = null;
+    }
+    if (audioFrameRef.current != null) cancelAnimationFrame(audioFrameRef.current);
+    audioFrameRef.current = null;
+    if (audioContextRef.current) { void audioContextRef.current.close(); audioContextRef.current = null; }
+    setMicrophoneLevel(0);
+    setVoiceActivityDetected(false);
+    if (abort) {
+      microphoneRequestVersion.current += 1;
+      microphoneRequestInFlight.current = false;
+      transcriptionQueueRef.current = [];
+      if (recorder) {
+        recorder.ondataavailable = null; recorder.onerror = null; recorder.onstop = null;
+        try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* Already stopped. */ }
+      }
+      mediaRecorderRef.current = null;
+      microphoneAudioChunksRef.current = [];
+      stopMediaStream(microphoneStreamRef.current); microphoneStreamRef.current = null;
+      if (deliveryRecordingActiveRef.current && deliveryRecordingIdRef.current) {
+        deliveryAggregateRef.current = removeDeliveryRecording(deliveryAggregateRef.current, deliveryRecordingIdRef.current);
+        try {
+          window.localStorage.setItem(deliveryStorageKey(deliveryAggregateRef.current.sessionId), JSON.stringify(deliveryAggregateRef.current));
+        } catch { /* The cancelled recording is also discarded from memory below. */ }
+        setVocalDeliverySummary(buildVocalDeliverySummary(deliveryAggregateRef.current));
+      }
+      deliveryRecordingActiveRef.current = false;
+      deliveryRecordingRef.current = null;
+      deliveryRecordingIdRef.current = null;
+      hiddenPagePauseRef.current = false;
+      setMicrophonePaused(false); setMicrophoneState('idle');
+      return;
+    }
+    if (recorder && recorder.state !== 'inactive') {
+      setMicrophoneState('processing');
+      try { recorder.stop(); } catch { /* Browser may already be stopping. */ }
+    } else {
+      stopMediaStream(microphoneStreamRef.current); microphoneStreamRef.current = null;
+    }
+  }, []);
+
+  const startMicrophone = async () => {
+    if (microphoneRequestInFlight.current || mediaRecorderRef.current || isCourtroomBusy || isSessionCompleted || (isRealSession && courtroomStage >= 5)) return;
+    if (isAwaitingAI) { setMicrophoneError('Wait for the AI participant to finish generating a response before recording.'); setMicrophoneState('error'); return; }
+    if (!isRealSession || !activeBackendSessionId || !getAuthToken()) { setSpeechFallbackActive(true); setMicrophoneState('error'); setMicrophoneError('Whisper voice input requires an authenticated live courtroom session. Text-only fallback is active.'); return; }
+    if (typeof navigator === 'undefined' || !supportsAudioRecording(window)) { setMicrophoneState('error'); setSpeechFallbackActive(true); setMicrophoneError('Microphone recording is unsupported in this browser. Text-only fallback is active.'); return; }
+    setMicrophoneError(null); microphoneRequestInFlight.current = true;
+    speechService.cancel();
+    setSpeakingTurnId(null);
+    const requestVersion = ++microphoneRequestVersion.current; setMicrophoneState('requesting');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (requestVersion !== microphoneRequestVersion.current) { stopMediaStream(stream); return; }
+      microphoneRequestInFlight.current = false;
+      if (isCourtroomBusy || isSessionCompleted || courtroomStage >= 5) { stopMediaStream(stream); setMicrophoneState('idle'); return; }
+      microphoneStreamRef.current = stream; activeSessionIdRef.current = activeBackendSessionId;
+      deliveryRecordingSequenceRef.current += 1;
+      const deliveryRecordingId = `${Date.now().toString(36)}-${deliveryRecordingSequenceRef.current}`;
+      deliveryRecordingIdRef.current = deliveryRecordingId;
+      deliveryRecordingRef.current = createDeliveryRecording(deliveryRecordingId, courtroomStage);
+      deliveryRecordingActiveRef.current = true;
+      hiddenPagePauseRef.current = false;
+      persistDeliveryRecordingRef.current(deliveryRecordingRef.current);
+      draftBaseRef.current = inputTextRef.current; lastAutoDraftRef.current = inputTextRef.current;
+      speechSegmentsRef.current = []; segmentIndexRef.current = 0; segmentRevisionRef.current = 0;
+      transcriptionQueueRef.current = []; setPendingSpeech(''); setRecordingElapsedMs(0);
+      accumulatedRecordingMsRef.current = 0; activeRecordingSinceRef.current = Date.now(); currentSegmentStartedAtRef.current = Date.now();
+      recordingStartedAtRef.current = Date.now(); setSpeechFallbackActive(false);
+      try {
+        const context = new AudioContext(); const analyser = context.createAnalyser(); analyser.fftSize = 256;
+        context.createMediaStreamSource(stream).connect(analyser); audioContextRef.current = context;
+        const samples = new Uint8Array(analyser.fftSize);
+        const meter = () => {
+          const now = performance.now();
+          if (now - lastMicrophoneUiUpdateAtRef.current >= 100) {
+            lastMicrophoneUiUpdateAtRef.current = now;
+            analyser.getByteTimeDomainData(samples);
+            const level = measureAudioFrame(samples);
+            if (level) {
+              const paused = microphonePausedRef.current;
+              const aiSpeechActive = speechPlaybackStatusRef.current === 'speaking' || speechPlaybackStatusRef.current === 'queued';
+              const voiceActive = level.rms >= Math.max(0.012, (deliveryRecordingRef.current?.noiseFloorRms ?? 0.005) * 2.5);
+              const eligible = isEligibleAudioObservation({
+                pageVisible: !document.hidden,
+                micActive: deliveryRecordingActiveRef.current,
+                paused,
+                aiSpeechActive,
+              });
+              setMicrophoneLevel(paused ? 0 : Math.min(100, Math.round(level.rms * 350)));
+              setVoiceActivityDetected(eligible && voiceActive);
+              if (deliveryRecordingRef.current && deliveryRecordingIdRef.current) {
+                const activeDurationMs = accumulatedRecordingMsRef.current + (paused ? 0 : Date.now() - activeRecordingSinceRef.current);
+                const next = addDeliveryAudioFrame(deliveryRecordingRef.current, {
+                  rms: level.rms,
+                  peak: level.peak,
+                  timestampMs: now,
+                  activeDurationMs,
+                  eligible,
+                });
+                deliveryRecordingRef.current = next;
+                if (now - lastDeliveryPersistAtRef.current >= 1000) {
+                  lastDeliveryPersistAtRef.current = now;
+                  persistDeliveryRecordingRef.current(next);
+                }
+              }
+            }
+          }
+          audioFrameRef.current = requestAnimationFrame(meter);
+        };
+        meter();
+      } catch { setMicrophoneLevel(0); }
+      setMicrophoneState('listening'); microphonePausedRef.current = false; setMicrophonePaused(false); startRecorderSegment();
+      microphoneRecordingTimeoutRef.current = setInterval(() => {
+        const elapsed = accumulatedRecordingMsRef.current + (microphonePausedRef.current ? 0 : Date.now() - activeRecordingSinceRef.current); setRecordingElapsedMs(elapsed);
+        if (elapsed >= MAX_CONTINUOUS_RECORDING_MS) { setMicrophoneError('The 10 minute recording limit was reached. Your transcription is being finalized.'); stopMicrophone(); return; }
+        const recorder = mediaRecorderRef.current;
+        if (!recorder || recorder.state !== 'recording') return;
+        const segmentElapsed = Date.now() - currentSegmentStartedAtRef.current;
+        if (segmentElapsed >= AUDIO_SEGMENT_DURATION_MS - 500) { rollingSegmentRef.current = true; recorder.stop(); return; }
+        if (shouldTakeTranscriptionSnapshot(segmentElapsed, lastSnapshotAtRef.current)) {
+          // MediaRecorder already emits timesliced chunks every 250 ms. Snapshot
+          // only those delivered chunks. requestData() plus a guessed timeout
+          // could race ondataavailable and produce an incomplete WebM snapshot.
+          lastSnapshotAtRef.current = segmentElapsed;
+          enqueueSnapshot(false);
+        }
+      }, 500);
+    } catch (error) {
+      if (requestVersion !== microphoneRequestVersion.current) return;
+      microphoneRequestInFlight.current = false; stopMediaStream(microphoneStreamRef.current); microphoneStreamRef.current = null;
+      const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError');
+      setMicrophoneError(denied ? 'Microphone permission was denied. Allow microphone access in browser settings. Text-only fallback is active.' : 'Microphone could not be started. Check browser permission and try again. Text-only fallback is active.');
+      setSpeechFallbackActive(true); setMicrophoneState('error');
+    }
+  };
+
+  const toggleMicrophonePause = () => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder) return;
+    if (recorder.state === 'recording') { accumulatedRecordingMsRef.current += Date.now() - activeRecordingSinceRef.current; recorder.pause(); microphonePausedRef.current = true; setMicrophonePaused(true); setVoiceActivityDetected(false); }
+    else if (recorder.state === 'paused') { activeRecordingSinceRef.current = Date.now(); currentSegmentStartedAtRef.current = Date.now(); recorder.resume(); microphonePausedRef.current = false; setMicrophonePaused(false); }
+  };
+
+  const retryTranscription = () => { setMicrophoneError(null); void drainTranscriptionQueue(); };
+
+  useEffect(() => () => {
+    microphoneRequestVersion.current += 1;
+    microphoneRequestInFlight.current = false;
+    if (microphoneRecordingTimeoutRef.current) clearInterval(microphoneRecordingTimeoutRef.current);
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.onerror = null;
+      recorder.ondataavailable = null;
+      try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* Already stopped. */ }
+    }
+    mediaRecorderRef.current = null;
+    microphoneAudioChunksRef.current = [];
+    stopMediaStream(microphoneStreamRef.current);
+    microphoneStreamRef.current = null;
+    speechService.cancel();
+  }, []);
+
+  // â”€â”€ Orchestration result applier â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /**
    * Applies the OrchestrationResultOut returned from POST /orchestrate.
    *
    * Key Phase 7 fix (DEF-7B-01):
-   *   AI turns are now identified by String(t.id) — the canonical backend ID —
+   *   AI turns are now identified by String(t.id) â€” the canonical backend ID â€”
    *   instead of the previous `orch-turn-${t.id}` prefix. This matches the ID
    *   produced by adaptTurnToTranscriptEntry, so after a page refresh and
    *   syncSessionRecords(), addTranscriptEntry's deduplication guard correctly
    *   prevents the same turn appearing twice.
    */
+  const opposingCounselName = (studentIsClaimant ? defendantParty?.counsel : claimantParty?.counsel) || 'Opposing Counsel';
+  const firstWitnessName = studentWitness?.name || 'Witness';
+  const secondWitnessName = opposingWitness?.name || 'Witness';
+  const currentSpeakerNames = {
+    counselName: opposingCounselName,
+    firstWitnessName,
+    secondWitnessName,
+  };
+
   const applyOrchestrationResult = useCallback((
     orchResult: BackendOrchestrationResult,
-    stageOverride?: number,
+    stageOverride: number | undefined,
+    speakerNames: { counselName: string; firstWitnessName: string; secondWitnessName: string },
   ) => {
+    if (!activeBackendSessionId || !isCurrentSession(activeBackendSessionId)) return;
     const activeStage = stageOverride ?? orchResult.current_stage ?? courtroomStage;
     if (orchResult?.turns_generated && orchResult.turns_generated.length > 0) {
+      setLastSavedTurnId(null);
+      setLastSavedTurnText(null);
+      setTurnError(null);
       for (const t of orchResult.turns_generated) {
         const speakerId =
           t.speaker_type === 'judge'
@@ -384,10 +1030,10 @@ export default function CourtroomPage() {
           t.speaker_type === 'judge'
             ? 'Presiding Judge'
             : t.speaker_type === 'opposing_counsel'
-            ? (defendantParty?.counsel || 'Opposing Counsel')
-            : (activeStage === 3
-                ? (witness2?.name || 'Witness')
-                : (witness1?.name || 'Witness'));
+            ? speakerNames.counselName
+            : (typeof t.metadata?.witness_name === 'string'
+                ? t.metadata.witness_name
+                : (activeStage === 3 ? speakerNames.secondWitnessName : speakerNames.firstWitnessName));
 
         const speakerRole =
           t.speaker_type === 'judge'
@@ -396,7 +1042,7 @@ export default function CourtroomPage() {
             ? 'Opposing Counsel'
             : 'Sworn Witness';
 
-        // Canonical ID: String(t.id) — matches adaptTurnToTranscriptEntry.
+        // Canonical ID: String(t.id) â€” matches adaptTurnToTranscriptEntry.
         const canonicalId = String(t.id);
 
         addTranscriptEntry({
@@ -405,16 +1051,28 @@ export default function CourtroomPage() {
           speakerName,
           speakerRole,
           text: t.text,
+          // Eligibility is computed from the persisted transcript contract,
+          // which requires an explicit stage for the Judge opening.
+          stage: String(t.stage_index),
           timestamp: new Date(t.created_at || Date.now()).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
           }),
+          generationSource: typeof t.metadata?.generation_source === 'string'
+            ? t.metadata.generation_source
+            : undefined,
           isKeyMoment: t.speaker_type === 'judge' && Boolean(orchResult.session_completed),
         });
 
         // Task 7F: speak the AI turn if synthesis is enabled.
         speakAiTurn(canonicalId, t.text, t.speaker_type);
+      }
+      const deferredWitnessRequest = orchResult.turns_generated.find(
+        (turn) => turn.metadata?.procedural_action === 'witness_request_deferred',
+      );
+      if (deferredWitnessRequest) {
+        setStageError('Witness request noted. Use Advance stage to complete the opening submissions and enter Examination-in-Chief.');
       }
     }
 
@@ -452,12 +1110,83 @@ export default function CourtroomPage() {
       toast.info('The court proceeding has formally concluded.');
     }
   }, [
-    courtroomStage, defendantParty, witness1, witness2,
+    activeBackendSessionId,
+    courtroomStage,
     addTranscriptEntry, addRecordedObjection, setRecentRuling,
     setActiveSpeaker, setCourtroomStage, speakAiTurn,
   ]);
 
-  // ── Stage 5: Final Judgment ───────────────────────────────────────────────
+  const beginHearing = useCallback(async (
+    sessionId: string,
+    speakerNames: typeof currentSpeakerNames,
+  ) => {
+    if (beginRequestedSessionIds.current.has(sessionId)) return;
+    beginRequestedSessionIds.current.add(sessionId);
+    setStageError(null);
+    setIsAwaitingAI(true);
+    setActiveSpeaker('part-judge');
+    try {
+      const result = await httpCourtroomService.orchestrate(
+        sessionId,
+        { requested_action: 'begin' },
+        { timeoutMs: 120_000 },
+      );
+      if (!isCurrentSession(sessionId)) return;
+      if (!hasInitialJudgeInstruction(result)) {
+        throw new Error('The backend returned no initial Judge instruction. The hearing has not started; please retry after the service is available.');
+      }
+      applyOrchestrationResult(result, 0, speakerNames);
+    } catch (error) {
+      if (!isCurrentSession(sessionId)) return;
+      beginRequestedSessionIds.current.delete(sessionId);
+      setActiveSpeaker('part-student');
+      const message = error instanceof Error ? error.message : 'The Judge could not begin the hearing.';
+      setStageError(`The opening instruction could not be generated: ${message}`);
+    } finally {
+      setIsAwaitingAI(false);
+    }
+  }, [applyOrchestrationResult, setActiveSpeaker]);
+
+  // Start a new Stage 0 hearing only after the owner-validated session,
+  // dossier, and active-hearing marker have all restored. Keeping this out of
+  // the GET-only restoration effect avoids the race where the session is
+  // classified as a docket before startCourtroomSession updates the marker.
+  const beginInitialHearing = useEffectEvent((sessionId: string) => {
+    void beginHearing(sessionId, currentSpeakerNames);
+  });
+
+  useEffect(() => {
+    const candidate = activeSession || guestSession;
+    if (
+      !isRealSession ||
+      !isAuthInitialized ||
+      !isCourtroomActive ||
+      isRestorationPending ||
+      isDossierLoading ||
+      !activeBackendSessionId ||
+      !getAuthToken() ||
+      isSessionCompleted ||
+      courtroomStage !== 0 ||
+      liveTranscript.length > 0 ||
+      !shouldBeginInitialHearing({
+        session: candidate,
+        activeMarker: isCourtroomActive,
+        transcriptLength: liveTranscript.length,
+      })
+    ) {
+      return;
+    }
+
+    const sessionId = activeBackendSessionId;
+    const startRequest = window.setTimeout(() => beginInitialHearing(sessionId), 0);
+    return () => window.clearTimeout(startRequest);
+  }, [
+    activeSession, activeBackendSessionId, courtroomStage,
+    guestSession, isAuthInitialized, isCourtroomActive, isDossierLoading,
+    isRealSession, isRestorationPending, isSessionCompleted, liveTranscript.length,
+  ]);
+
+  // â”€â”€ Stage 5: Final Judgment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleDeliverFinalJudgment = async () => {
     if (!isRealSession || !activeBackendSessionId || !getAuthToken() || isSessionCompleted) return;
     if (isCourtroomBusy) return;
@@ -465,13 +1194,14 @@ export default function CourtroomPage() {
     setStageError(null);
     setActiveSpeaker('part-judge');
     try {
-      // Allow 120 s for final judgment — Judge makes a single LLM call.
+      // Allow 120 s for final judgment â€” Judge makes a single LLM call.
       const orchResult = await httpCourtroomService.orchestrate(
         activeBackendSessionId,
         {},
         { timeoutMs: 120_000 },
       );
-      applyOrchestrationResult(orchResult, 5);
+      if (!isCurrentSession(activeBackendSessionId)) return;
+      applyOrchestrationResult(orchResult, 5, currentSpeakerNames);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to deliver final judgment.';
       if (msg.includes('HTTP 409')) {
@@ -488,7 +1218,7 @@ export default function CourtroomPage() {
     }
   };
 
-  // ── Stage advancement ─────────────────────────────────────────────────────
+  // â”€â”€ Stage advancement â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleAdvanceStage = async () => {
     if (isAdvancingStage || courtroomStage >= 5 || isCourtroomBusy) return;
 
@@ -508,11 +1238,13 @@ export default function CourtroomPage() {
 
       try {
         const result = await httpCourtroomService.advanceStage(activeBackendSessionId);
+        if (!isCurrentSession(activeBackendSessionId)) return;
         setCourtroomStage(result.current_stage);
+        const nextStageName = isRealSession
+          ? getCourtroomStageMetadata(caseData, result.current_stage, selectedRole).stageName
+          : COURTROOM_SCRIPT[result.current_stage]?.stageName || getCourtroomStageMetadata(null, result.current_stage).stageName;
         toast.success(
-          `Advancing to Stage ${result.current_stage + 1}: ${
-            NOVA_STAGE_NAMES[result.current_stage] || 'Next Stage'
-          }`
+          `Advancing to Stage ${result.current_stage + 1}: ${nextStageName}`
         );
         if (result.current_stage === 5) {
           setActiveSpeaker('part-judge');
@@ -521,7 +1253,8 @@ export default function CourtroomPage() {
             {},
             { timeoutMs: 120_000 },
           );
-          applyOrchestrationResult(orchResult, 5);
+          if (!isCurrentSession(activeBackendSessionId)) return;
+          applyOrchestrationResult(orchResult, 5, currentSpeakerNames);
         }
       } catch (err: unknown) {
         const rawMsg = err instanceof Error ? err.message : 'Failed to advance courtroom stage.';
@@ -547,7 +1280,7 @@ export default function CourtroomPage() {
     advanceStage();
   };
 
-  // ── Enter Courtroom ───────────────────────────────────────────────────────
+  // â”€â”€ Enter Courtroom â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleEnterCourtroom = async () => {
     if (isRealSession && !fetchedDossier && !activeCaseFile) {
       toast.error('Case dossier has not loaded yet. Please wait or retry.');
@@ -578,16 +1311,21 @@ export default function CourtroomPage() {
     startCourtroomSession();
 
     if (isRealSession && currentSessionId) {
-      await syncSessionRecords(currentSessionId);
+      const turns = await syncSessionRecords(currentSessionId);
+      if (courtroomStage === 0 && (!turns || turns.length === 0)) {
+        await beginHearing(currentSessionId, currentSpeakerNames);
+      }
     }
   };
 
-  // ── Student turn submission ───────────────────────────────────────────────
-  const handleStudentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = inputText.trim();
-    if (!trimmed || isSubmittingTurn || isAwaitingAI) return;
+  // â”€â”€ Student turn submission â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const submitStudentUtterance = async (submissionText: string) => {
+    if (lastSavedTurnId || !submissionText.trim() || isSubmittingTurn || isAwaitingAI || isFinishingProceeding) return;
     if (isRealSession && (isSessionCompleted || courtroomStage >= 5)) return;
+    const spokenRecordingId = deliveryRecordingIdRef.current;
+    const recognizedSpeech = mergeTranscriptSegments(speechSegmentsRef.current).trim();
+    const isUneditedRecognizedSpeech = Boolean(recognizedSpeech && submissionText.trim() === lastAutoDraftRef.current.trim());
+    stopMicrophone(true);
 
     if (isRealSession) {
       const token = getAuthToken();
@@ -600,20 +1338,32 @@ export default function CourtroomPage() {
         return;
       }
 
-      // ── Phase 1: Persist the student turn ──────────────────────────────
+      // â”€â”€ Phase 1: Persist the student turn â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
       setIsSubmittingTurn(true);
       setTurnError(null);
       setLastSavedTurnId(null);
+      setLastSavedTurnText(null);
       setActiveSpeaker('part-student');
 
       let savedTurnId: string | null = null;
 
       try {
-        const savedTurn = await httpCourtroomService.postTurn(activeBackendSessionId, trimmed);
+        const savedTurn = await httpCourtroomService.postTurn(activeBackendSessionId, submissionText);
+        if (!isCurrentSession(activeBackendSessionId)) return;
         savedTurnId = savedTurn.id;
+        if (spokenRecordingId) {
+          const recorded = deliveryAggregateRef.current.recordings.find((item) => item.recordingId === spokenRecordingId);
+          if (recorded && isUneditedRecognizedSpeech) persistDeliveryRecording(markDeliveryRecordingSubmitted(recorded));
+          if (deliveryRecordingIdRef.current === spokenRecordingId) {
+            deliveryRecordingRef.current = null;
+            deliveryRecordingIdRef.current = null;
+          }
+        }
         setLastSavedTurnId(savedTurnId);
+        setLastSavedTurnText(submissionText);
         addTranscriptEntry(savedTurn);
-        setInputText('');
+
+        inputTextRef.current = ''; setPendingSpeech(''); setInputText('');
       } catch (err: unknown) {
         const rawMsg = err instanceof Error ? err.message : 'Failed to submit argument.';
         let friendlyMsg = rawMsg;
@@ -635,34 +1385,39 @@ export default function CourtroomPage() {
         setIsSubmittingTurn(false);
       }
 
-      // ── Phase 2: AI orchestration ───────────────────────────────────────
+      // â”€â”€ Phase 2: AI orchestration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+      const initialRespondingSpeaker = courtroomStage === 2 || courtroomStage === 3
+        ? 'part-witness'
+        : courtroomStage === 5
+        ? 'part-judge'
+        : 'part-opp-counsel';
+      setActiveSpeaker(initialRespondingSpeaker);
       setIsAwaitingAI(true);
 
       try {
         // 120 s timeout: stage 0 chains two sequential LLM calls (OppCounsel + Judge).
         const orchResult = await httpCourtroomService.orchestrate(
           activeBackendSessionId,
-          { user_prompt: trimmed },
+          { user_prompt: submissionText },
           { timeoutMs: 120_000 },
         );
-        applyOrchestrationResult(orchResult);
+        if (!isCurrentSession(activeBackendSessionId)) return;
+        applyOrchestrationResult(orchResult, undefined, currentSpeakerNames);
+        setLastSavedTurnId(null);
+        setLastSavedTurnText(null);
       } catch (orchErr: unknown) {
         const orchMsg = orchErr instanceof Error ? orchErr.message : 'AI courtroom participant failed to respond.';
         if (orchMsg.includes('HTTP 409')) {
           setIsSessionCompleted(true);
         } else if (isTimeoutError(orchErr)) {
-          // The student turn was saved. Inform the user they can re-submit to
-          // trigger the AI response — the backend will recognise the existing
-          // learner turn and respond to it.
+          // The student turn was saved; retries request the missing AI response only.
           setTurnError(
-            'The AI response timed out. Your submission was saved. ' +
-            'Submit any follow-up argument to continue, or reload the page to resync the transcript.'
+            'The AI response timed out, but your saved submission is preserved. Use Retry AI Response to request only the missing participant turn; do not submit the argument again.'
           );
           toast.error('AI response timed out. Your submission was saved to the transcript.');
         } else {
           setTurnError(
-            `AI response failed: ${orchMsg} — Your submission was saved. ` +
-            'Submit a follow-up to continue the proceeding.'
+            `AI response failed: ${orchMsg} Your saved submission is preserved. Use Retry AI Response to request only the missing participant turn; do not submit the argument again.`
           );
           toast.error('AI response could not be generated. Your submission is preserved.');
         }
@@ -672,18 +1427,19 @@ export default function CourtroomPage() {
       return;
     }
 
-    // ── Mock/demo flow ────────────────────────────────────────────────────
+    // â”€â”€ Mock/demo flow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     setActiveSpeaker('part-student');
     addTranscriptEntry({
       id: `student-tr-${Date.now()}`,
       speakerId: 'part-student',
       speakerName: 'You (Advocate)',
       speakerRole: selectedRole === 'plaintiff_counsel' ? 'Claimant Counsel' : 'Defendant Counsel',
-      text: trimmed,
+      text: submissionText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       isKeyMoment: true,
     });
-    setInputText('');
+
+    inputTextRef.current = ''; setPendingSpeech(''); setInputText('');
     setTimeout(() => {
       setActiveSpeaker('part-judge');
       addTranscriptEntry({
@@ -699,7 +1455,149 @@ export default function CourtroomPage() {
     }, 1200);
   };
 
-  const handleFinishProceeding = () => {
+  const triggerStudentSubmission = (transcript: string) => {
+    if (submissionInFlightRef.current) return;
+    const privateRequest = classifyPrivateClientUtterance(transcript);
+    if (privateRequest) {
+      if (!clientConsultationAvailable) {
+        setTurnError('Private client consultation is available only while an active courtroom session is in progress.');
+        return;
+      }
+      if (privateRequest.kind === 'question') {
+        clientConsultationQuestionNonce.current += 1;
+        setClientConsultationQuestion({ question: privateRequest.question || transcript, nonce: clientConsultationQuestionNonce.current });
+      } else {
+        setClientConsultationQuestion(null);
+      }
+      inputTextRef.current = '';
+      setInputText('');
+      setPendingSpeech('');
+      setClientConsultationOpen(true);
+      return;
+    }
+    submissionInFlightRef.current = true;
+    void submitStudentUtterance(transcript).finally(() => {
+      submissionInFlightRef.current = false;
+    });
+  };
+
+  const handleStudentSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (microphoneState === 'requesting') return;
+    const raw = inputTextRef.current;
+    if (!raw.trim()) return;
+    triggerStudentSubmission(raw);
+  };
+
+  const handleFinishStudentSubmission = () => {
+    if (isCourtroomBusy) return;
+    if (mediaRecorderRef.current && microphoneState === 'listening') {
+      stopMicrophone();
+      return;
+    }
+    if (microphoneState === 'requesting' || microphoneState === 'processing') return;
+    if (!inputTextRef.current.trim()) return;
+    triggerStudentSubmission(inputTextRef.current);
+  };
+
+  const handleRetryAiResponse = async () => {
+    if (!isRealSession || !activeBackendSessionId || isCourtroomBusy || isSessionCompleted) return;
+    setTurnError(null);
+    setIsAwaitingAI(true);
+    try {
+      // The student turn is already persisted. Re-run orchestration against the
+      // existing transcript; never post the learner text a second time.
+      const result = await httpCourtroomService.orchestrate(
+        activeBackendSessionId,
+        { user_prompt: lastSavedTurnText || studentTurns[studentTurns.length - 1]?.text },
+        { timeoutMs: 120_000 },
+      );
+      if (!isCurrentSession(activeBackendSessionId)) return;
+      applyOrchestrationResult(result, undefined, currentSpeakerNames);
+      const refreshedTurns = await syncSessionRecords(activeBackendSessionId);
+      if (refreshedTurns === null) {
+        throw new Error('The AI response may be saved, but the hearing transcript could not be refreshed. Reload to resync before retrying.');
+      }
+      if (!isCurrentSession(activeBackendSessionId)) return;
+      setLastSavedTurnId(null);
+      setLastSavedTurnText(null);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'The AI response could not be generated.';
+      setTurnError(`AI response retry failed: ${message} Your saved argument is unchanged; you can retry again.`);
+      toast.error('The AI response could not be generated. Your saved argument is preserved.');
+    } finally {
+      setIsAwaitingAI(false);
+    }
+  };
+
+  const handleFinishProceeding = async () => {
+    if (isFinishingProceeding || isCourtroomBusy) return;
+    if (isRealSession) {
+      if (!activeBackendSessionId || !getAuthToken()) {
+        toast.error('Your active courtroom session could not be verified. Please return to the docket and reopen it.');
+        return;
+      }
+      if (!isSessionCompleted && !isEvaluationEligible) {
+        setEvaluationEligibilityBlocked(true);
+        setEvaluationFailureMessage(evaluationEligibility.missing.join('; '));
+        setEvaluationReportUnavailable(true);
+        return;
+      }
+      if (!isSessionCompleted && !window.confirm(
+    `End this proceeding at Stage ${courtroomStage + 1} of 6 and evaluate the Student Advocate's recorded submissions? An early evaluation does not count toward level progress.`
+      )) return;
+      setEvaluationReportUnavailable(false);
+      setEvaluationEligibilityBlocked(false);
+      setIsFinishingProceeding(true);
+      stopMicrophone(true);
+      try {
+        const report = await httpCourtroomService.completeSession(activeBackendSessionId);
+        setIsSessionCompleted(true);
+        setIsEarlyEvaluationPending(false);
+        speechService.cancel();
+        toast.success(report.completedEarly
+          ? 'Early evaluation saved. Opening your performance report...'
+          : 'Evaluation saved. Opening your performance report...');
+        router.push(`/performance?sessionId=${encodeURIComponent(activeBackendSessionId)}`);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const requestError = error instanceof CourtroomEvaluationRequestError ? error : null;
+        const phase = requestError?.phase || 'unknown';
+        const method = requestError?.method || 'unknown method';
+        const endpoint = requestError?.endpoint || 'unknown endpoint';
+        const status = requestError?.status == null ? 'no HTTP response' : `HTTP ${requestError.status}`;
+        const body = requestError?.responseBody ? ` Response body: ${requestError.responseBody}` : '';
+        console.error(
+          `[Courtly evaluation] session ${activeBackendSessionId} ${phase} request ${method} ${endpoint} failed (${status}). ${errorMessage}${body}`,
+        );
+        const eligibilityBlocked = error instanceof CourtroomEvaluationRequestError
+          && error.phase === 'submit'
+          && /HTTP 409:\s*The saved transcript is not yet eligible for evaluation/i.test(errorMessage);
+        setEvaluationEligibilityBlocked(eligibilityBlocked);
+        if (eligibilityBlocked) {
+          // Participation validation runs before the backend locks the session.
+          // Leave the hearing open so the student can meet the listed requirements.
+          setEvaluationFailureMessage(errorMessage.replace(/^HTTP 409:\s*/i, ''));
+          setIsSessionCompleted(false);
+          setIsEarlyEvaluationPending(false);
+          try {
+            setLiveTranscript(await httpCourtroomService.getTranscript(activeBackendSessionId));
+          } catch {
+            // Keep the current saved transcript visible if the refresh request fails.
+          }
+        } else {
+          // Model/report failures preserve the transcript and leave the same
+          // finalization path retryable without replaying student submissions.
+          setEvaluationFailureMessage('Evaluation could not be completed or retrieved right now. Your recorded hearing is preserved and no score is shown unless a genuine report is saved. Retry Evaluation to check again.');
+          setIsSessionCompleted(true);
+          setIsEarlyEvaluationPending(true);
+        }
+        setEvaluationReportUnavailable(true);
+      } finally {
+        setIsFinishingProceeding(false);
+      }
+      return;
+    }
     speechService.cancel();
     toast.success('Proceeding concluded. Reviewing performance evaluation...');
     router.push('/performance');
@@ -711,26 +1609,20 @@ export default function CourtroomPage() {
     return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
   };
 
-  const getInitials = (name: string) =>
-    name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((n) => n[0].toUpperCase())
-      .join('');
-
-  // ── Loading state ─────────────────────────────────────────────────────────
-  if (isRealSession && isDossierLoading) {
+  // â”€â”€ Loading state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  if (isRealSession && (isRestorationPending || isDossierLoading)) {
     return (
       <div className="flex flex-col h-[calc(100vh-4rem)] items-center justify-center bg-background text-foreground gap-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-foreground">Retrieving case dossier…</p>
+        <p className="text-sm font-medium text-foreground">
+          {isRestorationPending ? 'Restoring your courtroom session…' : 'Retrieving case dossier…'}
+        </p>
         <p className="text-xs text-muted-foreground">Loading Nova Systems v. Solis Logistics</p>
       </div>
     );
   }
 
-  // ── Error state ───────────────────────────────────────────────────────────
+  // â”€â”€ Error state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   if (isRealSession && dossierError && !fetchedDossier && !activeCaseFile) {
     return (
       <div className="flex flex-col h-[calc(100vh-4rem)] items-center justify-center bg-background text-foreground gap-6 max-w-md mx-auto text-center px-4">
@@ -757,16 +1649,60 @@ export default function CourtroomPage() {
         </div>
         <p className="text-[11px] text-muted-foreground">
           Ensure the backend server is running at{' '}
-          <span className="font-mono">{process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'}</span>
+          <span className="font-mono">{getApiBaseUrl()}</span>
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-background text-foreground overflow-hidden">
+    <div className="courtroom-app-shell flex flex-col bg-background text-foreground overflow-hidden">
+      <header className="court-topbar">
+        <button type="button" className="court-brand" onClick={() => router.push('/dashboard')} aria-label="Courtly dashboard">
+          <span className="court-brand-mark"><Scale size={19} /></span>
+          <span>courtly<span className="court-brand-period">.</span></span>
+        </button>
+        <nav className="court-primary-nav" aria-label="Main navigation">
+          <button type="button" onClick={() => router.push('/dashboard')}><LayoutDashboard size={15} />Dashboard</button>
+          <button type="button" onClick={() => router.push('/workspace')}><BriefcaseBusiness size={15} />Cases</button>
+          <button type="button" className="is-current" aria-current="page"><Gavel size={15} />Courtroom</button>
+          <button type="button" onClick={() => router.push('/dashboard')}><BarChart3 size={15} />Progress</button>
+          <button type="button" onClick={() => router.push('/performance')}><ScrollText size={15} />Reports</button>
+        </nav>
+        <div className="court-topbar-session">
+          <span className="court-level-chip">{String(selectedDifficulty).replaceAll('_', ' ')}</span>
+          <span className="court-stage-caption">Stage {courtroomStage + 1} <span>{currentStageName}</span></span>
+          <div className="court-stage-track" aria-label={`Stage ${courtroomStage + 1} of 6`}>
+            {Array.from({ length: 6 }, (_, index) => <span key={index} className={index <= courtroomStage ? 'is-complete' : ''} />)}
+          </div>
+          <span className="court-session-clock"><Clock size={14} />{formatTimer(sessionTimerSeconds)}</span>
+          <button type="button" className="court-icon-button" onClick={() => isCourtroomActive ? (isCourtroomPaused ? resumeCourtroomSession() : pauseCourtroomSession()) : undefined} aria-label={isCourtroomPaused ? 'Resume hearing' : 'Pause hearing'} title={isCourtroomPaused ? 'Resume hearing' : 'Pause hearing'} disabled={!isCourtroomActive || isSessionCompleted}>
+            {isCourtroomPaused ? <Play size={15} /> : <Pause size={15} />}
+          </button>
+          <button type="button" className="court-icon-button" onClick={() => { const next = !speechSynthesisEnabled; setSpeechSynthesisEnabled(next); speechService.setMuted(!next); }} aria-label={speechSynthesisEnabled ? 'Mute spoken court audio' : 'Enable spoken court audio'} title={speechSynthesisEnabled ? 'Mute spoken court audio' : 'Enable spoken court audio'}>
+            {speechSynthesisEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
+          <button type="button" className="court-icon-button" onClick={() => speechService.cancel()} aria-label="Stop spoken response" title="Stop spoken response"><Square size={14} /></button>
+          <button type="button" className="court-icon-button" onClick={() => document.getElementById('presentation-analysis')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} aria-label="Go to live webcam panel" title="Live webcam"><Video size={16} /></button>
+          <button type="button" className="court-icon-button" onClick={openCaseFileModal} aria-label="Open case file" title="Case file"><Settings2 size={15} /></button>
+        </div>
+      </header>
+      {restorationError && (
+        <div role="alert" className="mx-auto mt-3 w-full max-w-6xl rounded border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          The saved hearing could not be restored: {restorationError}
+        </div>
+      )}
+      {!isRealSession && (
+        <div
+          role="status"
+          data-testid="courtroom-demo-mode-banner"
+          className="mx-auto mt-2 w-full max-w-6xl rounded border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900"
+        >
+          Demo mode is active. Courtroom responses are scripted; Ollama inference and real evaluation are not being used.
+        </div>
+      )}
 
-      {/* ── VIEW A: COURTROOM SETUP ──────────────────────────────────────── */}
+      {/* â”€â”€ VIEW A: COURTROOM SETUP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {!isCourtroomActive ? (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-8">
 
@@ -778,7 +1714,7 @@ export default function CourtroomPage() {
               <Badge variant="secondary" className="text-xs">
                 {caseData?.proceedingType || 'Commercial Bench Trial'}
               </Badge>
-              <span className="text-xs text-muted-foreground">• {caseData?.jurisdiction || 'Demo Jurisdiction'}</span>
+              <span className="text-xs text-muted-foreground">• {caseData?.jurisdiction || 'Fictional educational jurisdiction'}</span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-foreground">
               {caseData?.title || 'Nova Systems v. Solis Logistics'}
@@ -842,7 +1778,7 @@ export default function CourtroomPage() {
               <div className="space-y-2.5">
                 <span className="text-xs font-semibold text-foreground uppercase tracking-wider">Judicial Rigor & Difficulty</span>
                 <div className="grid grid-cols-3 gap-2">
-                  {['beginner', 'intermediate', 'advanced'].map((lvl) => (
+                  {['beginner', 'intermediate', 'advanced', 'expert', 'expert_plus'].map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
@@ -853,7 +1789,7 @@ export default function CourtroomPage() {
                           : 'border-border text-muted-foreground hover:bg-muted/50'
                       }`}
                     >
-                      {lvl}
+                      {lvl === 'expert_plus' ? 'Expert+' : lvl}
                     </button>
                   ))}
                 </div>
@@ -1004,7 +1940,7 @@ export default function CourtroomPage() {
                               {item.exhibitNumber || item.referenceNumber || item.id}
                             </Badge>
                             <div className="flex items-center gap-1.5">
-                              {isAdmitted && <Badge variant="default" className="text-[9px]">Admitted</Badge>}
+                              {isAdmitted && <Badge variant="default" className="text-[9px]">Presented</Badge>}
                               {item.date && <span className="text-[10px] text-muted-foreground">{item.date}</span>}
                             </div>
                           </div>
@@ -1021,514 +1957,166 @@ export default function CourtroomPage() {
         </div>
 
       ) : (
-        /* ── VIEW B: LIVE COURTROOM ──────────────────────────────────────── */
-        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-
-          {/* ── LEFT: COURTROOM STAGE ─────────────────────────────────── */}
-          <div className="flex-1 flex flex-col overflow-hidden border-r border-border bg-background">
-
-            {/* Top Control Bar */}
-            <div className="p-3 sm:px-6 border-b border-border bg-card/60 backdrop-blur-md flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-serif font-bold text-sm">
-                  {courtroomStage + 1}
-                </div>
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-foreground">{currentStageName}</span>
-                    <Badge variant="outline" className="text-[9px] font-mono">Stage {courtroomStage + 1}/6</Badge>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground hidden sm:block">{currentStageDesc}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted font-mono text-xs font-semibold text-foreground">
-                  <Clock className="w-3.5 h-3.5 text-primary" />
-                  <span>{formatTimer(sessionTimerSeconds)}</span>
-                </div>
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => isCourtroomPaused ? resumeCourtroomSession() : pauseCourtroomSession()}
-                  className="h-8 w-8 text-muted-foreground"
-                >
-                  {isCourtroomPaused
-                    ? <Play className="w-4 h-4 text-emerald-500 fill-current" />
-                    : <Pause className="w-4 h-4" />}
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    setSpeechSynthesisEnabled(!speechSynthesisEnabled);
-                    if (speechSynthesisEnabled) speechService.cancel();
-                  }}
-                  className="h-8 w-8 text-muted-foreground"
-                  title={speechSynthesisEnabled ? 'Mute speech' : 'Enable speech'}
-                >
-                  {speechSynthesisEnabled
-                    ? <Volume2 className="w-4 h-4 text-primary" />
-                    : <VolumeX className="w-4 h-4 text-destructive" />}
-                </Button>
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleFinishProceeding}
-                  className="text-xs h-8 gap-1.5 border-border hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <span>Conclude</span>
-                </Button>
-              </div>
+        /* â”€â”€ VIEW B: LIVE COURTROOM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+        <div className="courtroom-workspace">
+          <aside className="court-left-rail" aria-label="Courtroom navigation">
+            <div className="court-case-card">
+              <span className="court-eyebrow">Active matter</span>
+              <h1>{caseData?.title || activeSimulation?.title || 'Court session'}</h1>
+              <p>{caseData?.proceedingType || 'Commercial hearing'}</p>
+              <div className="court-case-meta"><span>{caseData?.caseNumber || 'Case file'}</span><span>{caseData?.jurisdiction || 'Jurisdiction pending'}</span></div>
+              <div className="court-role-line"><span className="court-role-dot" />{selectedRole === 'plaintiff_counsel' ? `Counsel for ${claimantParty?.name || 'Claimant'}` : `Counsel for ${defendantParty?.name || 'Defendant'}`}</div>
             </div>
-
-            {/* Virtual Courtroom Bench */}
-            <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6 flex flex-col justify-between">
-
-              {/* Row 1: Judge's Bench */}
-              <div className="flex justify-center">
-                <div
-                  className={`w-full max-w-lg p-4 rounded-2xl border transition-all ${
-                    activeSpeakerId === 'part-judge' || isAwaitingAI
-                      ? 'border-primary bg-primary/10 shadow-lg shadow-primary/10 ring-2 ring-primary/40'
-                      : 'border-border bg-card/80 opacity-90'
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-border/60">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold">
-                        <Gavel className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-foreground">Presiding Judge</div>
-                        <div className="text-[10px] text-muted-foreground">Commercial Court</div>
-                      </div>
-                    </div>
-                    {activeSpeakerId === 'part-judge' && !isAwaitingAI && (
-                      <Badge className="bg-primary text-primary-foreground text-[9px] animate-pulse">
-                        Speaking to Court
-                      </Badge>
-                    )}
-                    {isAwaitingAI && (
-                      <Badge className="bg-primary/80 text-primary-foreground text-[9px]">
-                        <Loader2 className="w-2.5 h-2.5 animate-spin mr-1 inline" />
-                        Deliberating
-                      </Badge>
-                    )}
-                  </div>
-
-                  {(activeSpeakerId === 'part-judge' && !isAwaitingAI) && (
-                    <div className="flex items-center justify-center gap-1 py-2">
-                      {[16, 28, 12, 32, 20, 36, 14, 24, 30, 18].map((h, i) => (
-                        <span key={i} style={{ height: `${h}px` }} className="w-1 bg-primary rounded-full animate-bounce" />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 2: Opposing Counsel + Witness */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto w-full">
-
-                <div
-                  className={`p-3.5 rounded-xl border transition-all ${
-                    activeSpeakerId === 'part-opp-counsel'
-                      ? 'border-destructive bg-destructive/10 shadow-md ring-2 ring-destructive/40'
-                      : 'border-border bg-card/80 opacity-85'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-destructive/15 text-destructive flex items-center justify-center font-bold text-xs">
-                        OC
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-foreground">
-                          {selectedRole === 'plaintiff_counsel'
-                            ? (defendantParty?.counsel || 'Defendant Counsel')
-                            : (claimantParty?.counsel || 'Claimant Counsel')}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          {selectedRole === 'plaintiff_counsel' ? 'Defendant Counsel' : 'Claimant Counsel'}
-                        </div>
-                      </div>
-                    </div>
-                    {activeSpeakerId === 'part-opp-counsel' && (
-                      <Badge variant="destructive" className="text-[9px] animate-pulse">Speaking</Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div
-                  className={`p-3.5 rounded-xl border transition-all ${
-                    activeSpeakerId === 'part-witness'
-                      ? 'border-amber-500 bg-amber-500/10 shadow-md ring-2 ring-amber-500/40'
-                      : 'border-border bg-card/80 opacity-85'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center font-bold text-xs">
-                        {activeWitness ? getInitials(activeWitness.name) : 'W'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-foreground">
-                          {activeWitness?.name || 'Witness'}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          {activeWitness?.role || 'Witness Box'}
-                        </div>
-                      </div>
-                    </div>
-                    {activeSpeakerId === 'part-witness' && (
-                      <Badge className="bg-amber-500 text-white text-[9px] animate-pulse">Giving Evidence</Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 3: Student Podium */}
-              <div className="flex justify-center">
-                <div
-                  className={`w-full max-w-md p-3.5 rounded-xl border text-center transition-all ${
-                    activeSpeakerId === 'part-student'
-                      ? 'border-emerald-500 bg-emerald-500/10 shadow-md ring-2 ring-emerald-500/40'
-                      : 'border-border bg-card/80'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
-                        YO
-                      </div>
-                      <div className="text-left">
-                        <div className="text-xs font-bold text-foreground">You (Advocate)</div>
-                        <div className="text-[10px] text-muted-foreground">
-                          {selectedRole === 'plaintiff_counsel' ? 'Claimant Counsel Podium' : 'Defendant Counsel Podium'}
-                        </div>
-                      </div>
-                    </div>
-                    {activeSpeakerId === 'part-student' && !isSubmittingTurn && !isAwaitingAI && (
-                      <Badge className="bg-emerald-600 text-white text-[9px]">At the Lectern</Badge>
-                    )}
-                    {isSubmittingTurn && (
-                      <Badge className="bg-emerald-600/80 text-white text-[9px]">
-                        <Loader2 className="w-2.5 h-2.5 animate-spin mr-1 inline" />
-                        Submitting
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* AI Waiting Banner — appears between podiums when AI is responding */}
-              {isAwaitingAI && (
-                <div className="flex justify-center">
-                  <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-primary/30 bg-primary/5 max-w-lg w-full">
-                    <Zap className="w-4 h-4 text-primary shrink-0 animate-pulse" />
-                    <span className="text-xs text-primary font-medium">
-                      {getAiWaitingMessage(courtroomStage)}
-                    </span>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0 ml-auto" />
-                  </div>
-                </div>
-              )}
+            <div className="court-rail-label">Proceedings</div>
+            <nav className="court-side-nav" aria-label="Case sections">
+              <button type="button" className="is-current"><Gavel size={16} /><span>Courtroom</span></button>
+              <button type="button" onClick={() => setClientConsultationOpen(true)} disabled={!clientConsultationAvailable}><MessageSquareText size={16} /><span>Consult client privately</span><ChevronRight size={13} /></button>
+              <button type="button" onClick={openCaseFileModal}><ScrollText size={16} /><span>Case brief</span><ChevronRight size={13} /></button>
+              <button type="button" onClick={() => setRightPanelTab('evidence')}><FileText size={16} /><span>Exhibits</span><small>{caseData?.evidence?.length || 0}</small></button>
+              <button type="button" onClick={() => setRightPanelTab('notes')}><UsersRound size={16} /><span>Witnesses</span><small>{caseData?.witnesses?.length || 0}</small></button>
+              <button type="button" onClick={() => setRightPanelTab('objections')}><Gavel size={16} /><span>Objections</span><small>{recordedObjections.length}</small></button>
+              <button type="button" onClick={openCaseFileModal}><NotebookPen size={16} /><span>Notes & docket</span><ChevronRight size={13} /></button>
+            </nav>
+            <div className="court-client-card">
+              <span className="court-eyebrow">Client representative</span>
+              <div className="court-client-identity"><Image className="court-client-avatar" src="/assets/courtroom/characters/client-representative.png" alt="Illustrative client portrait; dossier identities are shown as written" width={64} height={64} sizes="32px" /><div><strong>{clientOrganisationName || assignedClientName}</strong><span>{clientContactName ? `${clientContactLabel}: ${clientContactName}${clientContactRole ? ` · ${clientContactRole}` : ''}` : 'No eligible human witness named'}</span></div></div>
+              <button type="button" onClick={() => setClientConsultationOpen(true)} disabled={!clientConsultationAvailable}>Consult Client <ArrowRight size={13} /></button>
             </div>
+          </aside>
 
-            {/* ── BOTTOM ACTION DOCK ──────────────────────────────────── */}
-            <div className="p-3 sm:p-4 border-t border-border bg-card/80 backdrop-blur-md space-y-3">
+          <main className="court-center-column">
+            <section className="court-scene-wrap" aria-label="Live courtroom">
+              <div className="court-scene-photo" role="img" aria-label="Warm walnut courtroom with judge, counsel and witness at their places" />
+              <div className="court-scene-shade" />
+              <div className="court-scene-header"><div><span className="court-live-indicator"><i />{isSessionCompleted ? 'HEARING CLOSED' : isCourtroomPaused ? 'HEARING PAUSED' : 'LIVE HEARING'}</span><span className="court-scene-stage" title={currentStageDesc}>{currentStageName}</span></div><button type="button" className="court-pause-control" onClick={() => isCourtroomPaused ? resumeCourtroomSession() : pauseCourtroomSession()} disabled={!isCourtroomActive || isSessionCompleted}>{isCourtroomPaused ? <Play size={14} /> : <Pause size={14} />}{isCourtroomPaused ? 'Resume' : 'Pause'}</button></div>
+              <div className={`court-nameplate court-nameplate-judge ${(judgeIsSpeaking && (activeSpeakerId === 'part-judge')) || (isAwaitingAI && activeSpeakerId === 'part-judge') ? 'is-speaking' : ''}`}><span className="court-nameplate-icon"><Gavel size={14} /></span><span><strong>Presiding Judge</strong><small>{caseData?.court || 'Commercial Court'}</small></span>{isAwaitingAI && activeSpeakerId === 'part-judge' && <span className="court-speaking-pill">Deliberating</span>}</div>
+              <div className={`court-nameplate court-nameplate-opposing ${(counselIsSpeaking && (activeSpeakerId === 'part-opp-counsel')) || (isAwaitingAI && activeSpeakerId === 'part-opp-counsel') ? 'is-speaking' : ''}`}><span><strong>{selectedRole === 'plaintiff_counsel' ? defendantParty?.counsel || 'Opposing Counsel' : claimantParty?.counsel || 'Opposing Counsel'}</strong><small>{selectedRole === 'plaintiff_counsel' ? 'Defendant counsel' : 'Claimant counsel'}</small></span>{(counselIsSpeaking || isAwaitingAI) && activeSpeakerId === 'part-opp-counsel' && <Radio size={14} className="court-speaking-icon" />}</div>
+              <div className={`court-nameplate court-nameplate-witness ${(witnessIsSpeaking && (activeSpeakerId === 'part-witness')) || (isAwaitingAI && activeSpeakerId === 'part-witness') ? 'is-speaking' : ''}`}><span><strong>{activeWitness?.name || 'Witness'}</strong><small>{courtroomStage === 2 || courtroomStage === 3 ? `Available for questioning · ${activeWitness?.role || 'listed witness'}` : courtroomStage < 2 && !witnessTurns.length ? 'Awaiting testimony' : activeWitness?.role || 'Witness'}</small></span>{(witnessIsSpeaking || isAwaitingAI) && activeSpeakerId === 'part-witness' && <Radio size={14} className="court-speaking-icon" />}</div>
+              <div className={`court-nameplate court-nameplate-student ${activeSpeakerId === 'part-student' ? 'is-speaking' : ''}`}><span><strong>You · Advocate</strong><small>{selectedRole === 'plaintiff_counsel' ? `Counsel for ${claimantParty?.name || 'Claimant'}` : `Counsel for ${defendantParty?.name || 'Defendant'}`}</small></span>{activeSpeakerId === 'part-student' && !isSubmittingTurn && !isAwaitingAI && <span className="court-speaking-pill">Your turn</span>}</div>
+              {isAwaitingAI && <div className="court-ai-status"><Loader2 size={15} className="animate-spin" />{getAiWaitingMessage(courtroomStage)}</div>}
+            </section>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    onClick={handleAdvanceStage}
-                    disabled={courtroomStage >= 5 || isCourtroomBusy || isSessionCompleted}
-                    className="text-xs font-semibold gap-1.5 bg-primary text-primary-foreground shadow-xs"
-                  >
-                    {isAdvancingStage
-                      ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      : <Play className="w-3.5 h-3.5 fill-current" />}
-                    <span>{isAdvancingStage ? 'Advancing…' : 'Advance Stage'}</span>
-                  </Button>
-
-                  {isRealSession && courtroomStage === 5 && !isSessionCompleted && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleDeliverFinalJudgment}
-                      disabled={isCourtroomBusy}
-                      className="text-xs font-semibold gap-1.5 shadow-xs"
-                    >
-                      <Scale className="w-3.5 h-3.5" />
-                      <span>Deliver Final Judgment</span>
-                    </Button>
-                  )}
-
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={openObjectionModal}
-                    disabled={isSessionCompleted || isCourtroomBusy}
-                    className="text-xs font-semibold gap-1.5 shadow-xs"
-                  >
-                    <Gavel className="w-3.5 h-3.5" />
-                    <span>Raise Objection</span>
-                  </Button>
-
-                  {caseData?.evidence && caseData.evidence.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const nextExhibit =
-                          caseData.evidence.find((e) => !admittedEvidenceIds.includes(e.id)) ||
-                          caseData.evidence[0];
-                        setRightPanelTab('evidence');
-                        openEvidenceViewer(nextExhibit);
-                      }}
-                      disabled={isCourtroomBusy}
-                      className="text-xs gap-1.5 border-border"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Tender Exhibit</span>
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={openCaseFileModal}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 mr-1" />
-                    <span>Docket</span>
-                  </Button>
-                </div>
-              </div>
-
-              {/* Stage error banner */}
-              {stageError && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px]">
-                  <span className="flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{stageError}</span>
-                  </span>
-                  <button type="button" onClick={() => setStageError(null)} className="text-[10px] underline hover:opacity-80 shrink-0">
-                    Dismiss
-                  </button>
-                </div>
-              )}
-
-              {/* Turn error banner — with recovery hint when student turn was saved */}
-              {turnError && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-[11px]">
-                  <span className="flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{turnError}</span>
-                    {lastSavedTurnId && !isSubmittingTurn && !isAwaitingAI && (
-                      <span className="ml-1 text-muted-foreground">
-                        Your argument was saved (turn #{lastSavedTurnId}). Submit a follow-up to continue.
-                      </span>
-                    )}
-                  </span>
-                  <button type="button" onClick={() => setTurnError(null)} className="text-[10px] underline hover:opacity-80 shrink-0">
-                    Dismiss
-                  </button>
-                </div>
-              )}
-
-              {/* Session completed banner */}
-              {isSessionCompleted && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-primary/40 bg-primary/10 text-primary text-[11px]">
-                  <span className="font-medium">
-                    Proceeding Concluded — Final judicial determination has been delivered.
-                  </span>
-                  <Button size="sm" variant="default" onClick={handleFinishProceeding} className="h-7 text-[10px]">
-                    View Performance
-                  </Button>
-                </div>
-              )}
-
-              {/* Text Input Form */}
-              <form onSubmit={handleStudentSubmit} className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    placeholder={
-                      isSessionCompleted
-                        ? 'This proceeding has concluded.'
-                        : isRealSession && courtroomStage >= 5
-                        ? 'Judicial Determination in progress — awaiting final judgment…'
-                        : isAwaitingAI
-                        ? getAiWaitingMessage(courtroomStage)
-                        : isSubmittingTurn
-                        ? 'Submitting your argument to the court record…'
-                        : 'Type your submission to the Court…'
-                    }
-                    value={inputText}
-                    onChange={(e) => {
-                      setInputText(e.target.value);
-                      if (turnError) setTurnError(null);
-                    }}
-                    disabled={isSubmittingTurn || isAwaitingAI || isSessionCompleted || (isRealSession && courtroomStage >= 5)}
-                    className="h-10 text-xs pl-3 pr-10"
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!inputText.trim() || isSubmittingTurn || isAwaitingAI || isSessionCompleted || (isRealSession && courtroomStage >= 5)}
-                    className="absolute right-1 top-1 h-8 w-8 text-primary-foreground"
-                  >
-                    {isSubmittingTurn || isAwaitingAI
-                      ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      : <Send className="w-3.5 h-3.5" />}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          {/* ── RIGHT PANEL: TRANSCRIPT, EVIDENCE, WITNESSES ──────────── */}
-          <div className="w-full lg:w-96 flex flex-col bg-card/50 border-t lg:border-t-0 lg:border-l border-border h-72 lg:h-auto overflow-hidden">
-
-            <Tabs value={rightPanelTab} onValueChange={(v) => setRightPanelTab(v as 'transcript' | 'evidence' | 'notes')} className="flex-1 flex flex-col overflow-hidden">
-              <TabsList className="grid grid-cols-3 h-10 w-full rounded-none border-b border-border bg-muted/40 p-1">
-                <TabsTrigger value="transcript" className="text-xs">Live Transcript</TabsTrigger>
-                <TabsTrigger value="evidence" className="text-xs">Exhibits</TabsTrigger>
-                <TabsTrigger value="notes" className="text-xs">Witnesses</TabsTrigger>
-              </TabsList>
-
-              {/* Transcript */}
-              <TabsContent value="transcript" className="flex-1 overflow-y-auto p-3 space-y-3 m-0 text-xs">
-                {liveTranscript.length === 0 && !isAwaitingAI && (
-                  <p className="text-center text-muted-foreground text-[11px] py-6">
-                    The transcript will appear here as the proceeding progresses.
-                  </p>
-                )}
-
-                {/* AI waiting placeholder in transcript */}
-                {isAwaitingAI && liveTranscript.length === 0 && (
-                  <div className="flex items-center gap-2 p-3 rounded-xl border border-primary/20 bg-primary/5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
-                    <span className="text-[11px] text-primary">{getAiWaitingMessage(courtroomStage)}</span>
-                  </div>
-                )}
-
-                {liveTranscript.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className={`p-3 rounded-xl border space-y-1 ${
-                      entry.speakerId === 'part-judge'
-                        ? 'border-primary/30 bg-primary/5'
-                        : entry.speakerId === 'part-student'
-                        ? 'border-emerald-500/30 bg-emerald-500/5'
-                        : entry.speakerId === 'part-opp-counsel'
-                        ? 'border-destructive/30 bg-destructive/5'
-                        : 'border-amber-500/30 bg-amber-500/5'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-foreground">{entry.speakerName}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono">{entry.timestamp}</span>
-                    </div>
-                    <p className="text-muted-foreground text-[11px] leading-relaxed">{entry.text}</p>
-                    {entry.isKeyMoment && (
-                      <div className="pt-1 flex items-center gap-1 text-[9px] font-semibold text-primary">
-                        <Sparkles className="w-2.5 h-2.5" />
-                        <span>Recorded as Key Moment in Evaluation</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-
-                {/* Inline AI waiting in transcript when entries already exist */}
-                {isAwaitingAI && liveTranscript.length > 0 && (
-                  <div className="flex items-center gap-2 p-3 rounded-xl border border-primary/20 bg-primary/5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
-                    <span className="text-[11px] text-primary">{getAiWaitingMessage(courtroomStage)}</span>
-                  </div>
-                )}
-
-                {recordedObjections.length > 0 && (
-                  <div className="pt-2 border-t border-border space-y-2">
-                    <div className="text-[10px] font-semibold text-foreground uppercase tracking-wider">
-                      Recorded Objections ({recordedObjections.length})
-                    </div>
-                    {recordedObjections.map((obj) => (
-                      <div key={obj.id} className="p-2.5 rounded-lg border border-destructive/30 bg-destructive/5 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-foreground capitalize">{obj.type}</span>
-                          <Badge variant="outline" className="text-[9px] capitalize">{obj.ruling}</Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">{obj.reasoning}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
+            <section className="court-transcript-panel" aria-label="Chronological hearing transcript">
+              <div className="court-panel-heading"><div><span className="court-panel-kicker"><span className="court-live-dot" />COURT RECORD</span><h2>Live transcript</h2></div><span className="court-transcript-count">{liveTranscript.length} entries</span></div>
+              <div className="court-transcript-list" aria-live="polite">
+                {liveTranscript.length === 0 && !isAwaitingAI && <div className="court-transcript-empty"><ScrollText size={19} /><span>The official transcript will appear here as the hearing progresses.</span></div>}
+                {liveTranscript.map((entry) => <article key={entry.id} className={`court-transcript-entry speaker-${entry.speakerId?.replace('part-', '') || 'unknown'}`}><div className="court-transcript-entry-head"><strong>{entry.speakerName}</strong>{entry.generationSource === 'deterministic_recovery' && <span className="court-key-moment" data-testid="counsel-recovery-provenance">Grounded procedural recovery</span>}<time>{entry.timestamp}</time>{entry.speakerId !== 'part-student' && <Button type="button" size="sm" variant="ghost" aria-label={`Replay ${entry.speakerName}`} title="Replay voice response" onClick={() => replayTranscriptEntry(entry)} disabled={!speechSynthesisEnabled || speechPlaybackStatus === 'unavailable'}><Volume2 size={13} /></Button>}</div><p>{entry.text}</p>{entry.isKeyMoment && <span className="court-key-moment"><Sparkles size={12} />Marked as an evaluation moment</span>}</article>)}
+                {isAwaitingAI && <div className="court-transcript-wait"><Loader2 size={14} className="animate-spin" />{getAiWaitingMessage(courtroomStage)}</div>}
                 <div ref={transcriptEndRef} />
-              </TabsContent>
+              </div>
+            </section>
 
-              {/* Exhibits */}
-              <TabsContent value="evidence" className="flex-1 overflow-y-auto p-3 space-y-2.5 m-0 text-xs">
-                <div className="text-[11px] font-semibold text-foreground uppercase tracking-wider mb-2">
-                  Case Bundle Exhibits
+            <section className="court-interaction-dock" aria-label="Hearing controls and submission">
+              <div className="court-action-row"><div className="court-procedure-actions">
+                <Button size="sm" onClick={handleAdvanceStage} disabled={courtroomStage >= 5 || isCourtroomBusy || isSessionCompleted || Boolean(lastSavedTurnId)} className="court-advance-button">{isAdvancingStage ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} {isAdvancingStage ? 'Advancing' : 'Advance stage'}</Button>
+                <Button size="sm" variant="outline" onClick={openObjectionModal} disabled={isSessionCompleted || isCourtroomBusy || Boolean(lastSavedTurnId)} className="court-secondary-action"><Gavel size={13} />Raise objection</Button>
+                {caseData?.evidence?.length ? <Button size="sm" variant="outline" disabled={isCourtroomBusy || Boolean(lastSavedTurnId)} className="court-secondary-action" onClick={() => { const item = caseData.evidence.find((e) => !admittedEvidenceIds.includes(e.id)) || caseData.evidence[0]; setRightPanelTab('evidence'); openEvidenceViewer(item); }}><FileText size={13} />Tender exhibit</Button> : null}
+                {isRealSession && courtroomStage === 5 && !isSessionCompleted && <Button size="sm" variant="outline" onClick={handleDeliverFinalJudgment} disabled={isCourtroomBusy} className="court-secondary-action"><Scale size={13} />Conclude hearing</Button>}
+              </div><button type="button" className="court-docket-link" onClick={openCaseFileModal}><BookOpen size={14} />Docket</button></div>
+              {stageError && <div className="court-inline-alert"><AlertTriangle size={14} /><span>{stageError}</span><button type="button" onClick={() => setStageError(null)} aria-label="Dismiss stage error"><X size={14} /></button></div>}
+              {turnError && <div className="court-inline-alert"><AlertTriangle size={14} /><span>{turnError}{lastSavedTurnId && !isSubmittingTurn && !isAwaitingAI ? ` Your argument is saved as turn ${lastSavedTurnId}.` : ''}</span>{lastSavedTurnId && !isSubmittingTurn && !isAwaitingAI && <Button type="button" size="sm" variant="outline" onClick={handleRetryAiResponse} className="h-7 text-[10px]">Retry AI Response</Button>}{!lastSavedTurnId && <button type="button" onClick={() => setTurnError(null)} aria-label="Dismiss turn error"><X size={14} /></button>}</div>}
+              {isSessionCompleted && <div className="court-session-complete"><Check size={15} />{isEarlyEvaluationPending ? 'Hearing closed; evaluation pending' : 'Hearing concluded'}<button type="button" onClick={handleFinishProceeding}>{isEarlyEvaluationPending ? 'Retry Evaluation' : 'View evaluation'} <ArrowRight size={13} /></button></div>}
+              {isRealSession && !isSessionCompleted && activeBackendSessionId && <div className="court-evaluation-status" data-testid="evaluation-eligibility"><strong>Evaluation readiness: {isEvaluationEligible ? 'Ready' : 'More participation needed'}</strong><small>Judge opening: {evaluationEligibility.judgeOpening ? 'saved' : 'needed'} · Student submissions: {evaluationEligibility.studentSubmissions}/2 · Counsel responses: {evaluationEligibility.counselResponses}/1</small>{!isEvaluationEligible && <small>To continue: {evaluationEligibility.missing.join(' · ')}</small>}<Button size="sm" variant="outline" onClick={handleFinishProceeding} disabled={isCourtroomBusy || !isEvaluationEligible}>{isFinishingProceeding ? 'Evaluating…' : 'End session & evaluate'}</Button></div>}
+              {speechSynthesisEnabled && <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300" role="status" data-testid="court-voice-status"><span>{speechPlaybackStatus === 'speaking' ? 'AI voice is speaking' : speechPlaybackStatus === 'queued' ? `AI voice queued${speechQueueCount ? ` (${speechQueueCount} waiting)` : ''}` : speechPlaybackStatus === 'unavailable' ? 'Voice playback unavailable in this browser; transcript text is available.' : speechPlaybackStatus === 'muted' ? 'Voice playback is muted' : 'AI voice ready'}</span>{(speechPlaybackStatus === 'speaking' || speechPlaybackStatus === 'queued') && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { speechService.cancel(); setSpeakingTurnId(null); }}>Stop AI speech</Button>}</div>}
+              {microphoneError && <p className="court-inline-alert" role="status">{microphoneError}</p>}
+              {speechFallbackActive && <p className="court-inline-alert" role="status" data-testid="speech-text-fallback">Text-only fallback active. Type and submit your argument.</p>}
+              <div className="court-submission-row">
+                <Button type="button" size="sm" variant={microphoneState === 'listening' ? 'destructive' : 'outline'} title={microphoneState === 'listening' ? 'Stop recording' : 'Start voice input'} aria-label={microphoneState === 'listening' ? 'Stop microphone recording' : 'Start microphone recording'} disabled={((isCourtroomBusy || isSessionCompleted || Boolean(lastSavedTurnId) || (isRealSession && courtroomStage >= 5)) && microphoneState !== 'listening') || microphoneState === 'requesting' || microphoneState === 'processing' || Boolean(pendingSpeech.trim())} onClick={() => { if (microphoneState === 'listening') stopMicrophone(); else void startMicrophone(); }} className="court-record-button">{microphoneState === 'requesting' || microphoneState === 'processing' ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}{microphoneState === 'listening' ? 'Stop microphone' : microphoneState === 'requesting' ? 'Requesting…' : 'Start microphone'}</Button>
+                <div className="court-submit-fields">
+                  <p className="court-type-alternative">Speak continuously or type your submission.</p>
+                  <form onSubmit={handleStudentSubmit} className="court-submit-form"><Textarea value={inputText} onChange={(event) => { inputTextRef.current = event.target.value; setInputText(event.target.value); if (turnError) setTurnError(null); }} disabled={isSubmittingTurn || isAwaitingAI || isFinishingProceeding || isSessionCompleted || Boolean(lastSavedTurnId) || (isRealSession && courtroomStage >= 5)} placeholder={isSessionCompleted ? 'This proceeding has concluded.' : isAwaitingAI ? getAiWaitingMessage(courtroomStage) : 'Present your submission to the court...'} rows={2} aria-label="Courtroom submission, including live recognized speech" data-testid="typed-submission" /><Button type="submit" disabled={!inputText.trim() || isSubmittingTurn || isAwaitingAI || isFinishingProceeding || isSessionCompleted || Boolean(lastSavedTurnId) || (isRealSession && courtroomStage >= 5) || microphoneState === 'listening' || microphoneState === 'requesting' || microphoneState === 'processing'} className="court-submit-button">{isSubmittingTurn || isAwaitingAI ? <Loader2 size={15} className="animate-spin" /> : <><Send size={14} />Submit</>}</Button></form>
+              {microphoneState === 'listening' && <div className="mt-2 flex items-center gap-2" data-testid="microphone-meter"><span className="text-xs text-muted-foreground">{microphonePaused ? 'Paused' : `Live ${Math.floor(recordingElapsedMs / 60000)}:${String(Math.floor(recordingElapsedMs / 1000) % 60).padStart(2, '0')}`}</span><div role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={microphoneLevel} className="h-1.5 flex-1 overflow-hidden rounded bg-slate-700"><div className="h-full bg-emerald-400 transition-[width]" style={{ width: `${microphoneLevel}%` }} /></div><Button type="button" size="sm" variant="outline" onClick={toggleMicrophonePause}>{microphonePaused ? <Play size={13} /> : <Pause size={13} />}{microphonePaused ? 'Resume microphone' : 'Pause microphone'}</Button><Button type="button" size="sm" onClick={handleFinishStudentSubmission} className="court-finish-recording">Stop & transcribe</Button><Button type="button" size="sm" variant="outline" onClick={() => { if (inputTextRef.current === lastAutoDraftRef.current) { inputTextRef.current = draftBaseRef.current; setInputText(draftBaseRef.current); } stopMicrophone(true); setPendingSpeech(''); speechSegmentsRef.current = []; }}>Cancel</Button></div>}
+                  {microphoneState === 'processing' && <Button type="button" size="sm" variant="outline" onClick={() => { if (inputTextRef.current === lastAutoDraftRef.current) { inputTextRef.current = draftBaseRef.current; setInputText(draftBaseRef.current); } stopMicrophone(true); setPendingSpeech(''); speechSegmentsRef.current = []; }}>Cancel recording</Button>}
+                  {pendingSpeech && <div className="mt-2 rounded border border-amber-500/40 p-2 text-xs" data-testid="pending-recognized-speech"><span>New recognized words (your edited draft was kept): </span>{pendingSpeech}<Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const merged = appendTranscriptWithoutOverlap(inputTextRef.current, pendingSpeech); inputTextRef.current = merged; setInputText(merged); setPendingSpeech(''); lastAutoDraftRef.current = merged; }}>Append recognized words</Button></div>}
+                  {microphoneError && hasRetryableAudio && <Button type="button" size="sm" variant="outline" onClick={retryTranscription}>Retry transcription</Button>}
                 </div>
-                {(!caseData?.evidence || caseData.evidence.length === 0) ? (
-                  <p className="text-muted-foreground text-[11px] italic">No exhibits available.</p>
-                ) : (
-                  caseData.evidence.map((item) => {
-                    const isAdmitted = admittedEvidenceIds.includes(item.id);
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => openEvidenceViewer(item)}
-                        className="p-3 rounded-lg border border-border bg-background hover:border-primary/40 cursor-pointer space-y-1"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-foreground text-xs">
-                            {item.exhibitNumber || item.referenceNumber || item.id}
-                          </span>
-                          <Badge variant={isAdmitted ? 'default' : 'secondary'} className="text-[9px]">
-                            {isAdmitted ? 'Admitted' : 'Pending'}
-                          </Badge>
-                        </div>
-                        <div className="font-medium text-foreground">{item.title}</div>
-                        <p className="text-[10px] text-muted-foreground line-clamp-2">{item.description}</p>
-                      </div>
-                    );
-                  })
-                )}
-              </TabsContent>
+              </div>
+              <div className="court-microphone-status" aria-live="polite">{microphoneState === 'requesting' && 'Requesting microphone permission...'}{microphoneState === 'listening' && 'Recording continuously. Recognition updates as speech is processed.'}{microphoneState === 'processing' && 'Whisper is transcribing the latest audio segment...'}{microphoneState === 'error' && microphoneError}</div>
+              {microphoneState === 'listening' && <p className="mt-1 text-[10px] leading-relaxed text-slate-400" role="status" data-testid="live-vocal-delivery">Voice activity: {microphonePaused ? 'paused' : voiceActivityDetected ? 'detected' : 'not detected'}. Recognized-speech pace: {vocalDeliverySummary.speakingPaceWpm === null ? 'insufficient observations' : `approximately ${vocalDeliverySummary.speakingPaceWpm} words per minute`}. These are microphone and transcript estimates, not legal-performance marks.</p>}
+              <p className="ml-0 text-[10px] leading-relaxed text-slate-400">Audio is processed in a queue, with transcript snapshots currently taken about every 10 seconds. Recording auto-stops and finalizes at the 10-minute safety limit. You can pause, stop, cancel, edit the recognized words, or type instead.</p>
+            </section>
+          </main>
 
-              {/* Witnesses */}
-              <TabsContent value="notes" className="flex-1 overflow-y-auto p-3 space-y-3 m-0 text-xs">
-                <div className="text-[11px] font-semibold text-foreground uppercase tracking-wider mb-2">
-                  Witness Profiles
+          <aside className="court-right-rail" aria-label="Live webcam and case bundle">
+            <section className="court-client-presence rounded-lg border border-slate-700 bg-slate-900/80 p-3" aria-label="Client participation">
+              <div className="mb-2 flex items-center justify-between gap-2"><span className="flex items-center gap-2 text-xs font-semibold text-slate-100"><UsersRound size={14} className="text-amber-300" />Client representative</span><span className="rounded-full bg-emerald-950 px-2 py-1 text-[9px] font-medium text-emerald-200">{clientConsultationAvailable ? 'Available' : 'Unavailable'}</span></div>
+              <div className="flex items-center gap-2"><Image src="/assets/courtroom/characters/client-representative.png" alt="Illustrative client portrait" width={44} height={44} sizes="22px" className="h-9 w-9 rounded-full border border-amber-300/30 object-cover" /><div className="min-w-0"><strong className="block truncate text-[11px] text-slate-100">{clientOrganisationName || assignedClientName}</strong><span className="block truncate text-[10px] text-slate-400">{clientContactName ? `${clientContactLabel}: ${clientContactName} · ${clientContactRole || ''}` : 'No eligible human witness named'}</span></div></div>
+              <div className="mt-3 flex flex-wrap gap-2"><Button type="button" size="sm" className="h-7 text-[10px]" disabled={!clientConsultationAvailable} onClick={() => setClientConsultationOpen(true)}><MessageSquareText size={12} className="mr-1" />Consult Client</Button><Button type="button" size="sm" variant="outline" className="h-7 text-[10px]" disabled={!isRealSession || isCourtroomBusy || isSessionCompleted} onClick={() => triggerStudentSubmission('Your Honour, I would like to call my client to testify.')}><UsersRound size={12} className="mr-1" />Call Client Representative</Button></div>
+            </section>
+            <section className="court-camera-card" id="presentation-analysis"><div className="court-right-card-head"><span><Video size={14} />Live camera & presentation</span><span className="court-camera-live"><i />Local processing</span></div>{activeBackendSessionId != null ? <PresentationAnalysis sessionId={String(activeBackendSessionId)} stage={courtroomStage} studentSpeaking={microphoneState === 'listening' && !microphonePaused && voiceActivityDetected} aiSpeechActive={speechPlaybackStatus === 'speaking' || speechPlaybackStatus === 'queued'} cameraSessionOwner={cameraSessionOwner} cameraAllowed={isCourtroomActive && !isSessionCompleted} /> : <p className="court-bundle-empty">Camera analysis is available after a session starts.</p>}</section>
+            <section className="court-bundle-card"><div className="court-right-card-head"><span><BriefcaseBusiness size={14} />Case bundle</span><button type="button" onClick={openCaseFileModal} aria-label="Open full case file"><ArrowRight size={14} /></button></div>
+              <Tabs value={rightPanelTab} onValueChange={(value) => setRightPanelTab(value as 'case' | 'evidence' | 'notes' | 'objections')}>
+                <TabsList className="court-bundle-tabs"><TabsTrigger value="case">Case</TabsTrigger><TabsTrigger value="evidence">Exhibits <span>{caseData?.evidence?.length || 0}</span></TabsTrigger><TabsTrigger value="notes">Witnesses <span>{caseData?.witnesses?.length || 0}</span></TabsTrigger><TabsTrigger value="objections">Law <span>{recordedObjections.length}</span></TabsTrigger></TabsList>
+                <div className="court-bundle-content">
+                  <TabsContent value="case" className="court-bundle-pane"><div className="court-case-summary"><span>{caseData?.caseNumber || 'Case record'}</span><p>{caseData?.summary || 'Review the case file for the facts and issues before the court.'}</p>{caseData?.legalIssues?.slice(0, 3).map((issue, index) => <div key={`${issue}-${index}`}><span>{index + 1}</span>{issue}</div>)}</div><button type="button" className="court-open-docket" onClick={openCaseFileModal}>Open full case file <ArrowRight size={13} /></button></TabsContent>
+                  <TabsContent value="evidence" className="court-bundle-pane">{!caseData?.evidence?.length ? <p className="court-bundle-empty">No exhibits are attached to this case.</p> : caseData.evidence.map((item) => <button type="button" key={item.id} className="court-exhibit-row" onClick={() => openEvidenceViewer(item)}><span className="court-exhibit-code">{item.exhibitNumber || item.referenceNumber || item.id}</span><span className="court-exhibit-copy"><strong>{item.title}</strong><small>{item.date || 'Case exhibit'}</small></span><span className={`court-exhibit-status ${admittedEvidenceIds.includes(item.id) ? 'is-admitted' : ''}`}>{admittedEvidenceIds.includes(item.id) ? 'Presented' : 'View'}</span></button>)}</TabsContent>
+                  <TabsContent value="notes" className="court-bundle-pane">{!caseData?.witnesses?.length ? <p className="court-bundle-empty">No witnesses are listed for this case.</p> : caseData.witnesses.map((witness) => <div key={witness.id} className="court-witness-row"><span className="court-witness-avatar"><UsersRound size={15} /></span><span><strong>{witness.name}</strong><small>{witness.role}</small></span></div>)}</TabsContent>
+                  <TabsContent value="objections" className="court-bundle-pane">{recordedObjections.length === 0 ? <p className="court-bundle-empty">No objections have been recorded.</p> : recordedObjections.map((objection) => <article key={objection.id} className="court-objection-row"><strong>{objection.type} · {objection.ruling}</strong><p>{objection.reasoning}</p></article>)}</TabsContent>
                 </div>
-                {(!caseData?.witnesses || caseData.witnesses.length === 0) ? (
-                  <p className="text-muted-foreground text-[11px] italic">No witness information available.</p>
-                ) : (
-                  caseData.witnesses.map((w) => (
-                    <div key={w.id} className="p-3 rounded-lg border border-border bg-background space-y-1">
-                      <div className="font-semibold text-foreground">{w.name}</div>
-                      <span className="text-[10px] font-medium text-primary">{w.role}</span>
-                      {w.background && (
-                        <p className="text-[11px] text-muted-foreground leading-relaxed">{w.background}</p>
-                      )}
-                      {w.statementSummary && (
-                        <p className="text-[11px] text-muted-foreground italic">&ldquo;{w.statementSummary}&rdquo;</p>
-                      )}
-                    </div>
-                  ))
-                )}
-              </TabsContent>
-            </Tabs>
+              </Tabs>
+              <div className="court-procedure-note"><span><CircleHelp size={14} /></span><p><strong>Procedural guide</strong>Actions follow the current hearing stage and court record.</p><button type="button" onClick={openCaseFileModal} aria-label="Open procedural case brief"><ChevronRight size={15} /></button></div>
+            </section>
+          </aside>
+        </div>      )}
+
+      <PrivateClientConsultationPanel
+        sessionId={activeBackendSessionId == null ? null : String(activeBackendSessionId)}
+        open={clientConsultationOpen}
+        available={clientConsultationAvailable}
+        initialQuestion={clientConsultationQuestion}
+        onClose={() => setClientConsultationOpen(false)}
+        onIdentity={handleClientIdentity}
+      />
+
+      {isFinishingProceeding && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-2xl">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Scale className="h-8 w-8 animate-pulse" />
+            </div>
+            <h2 className="font-serif text-xl font-bold text-foreground">Reviewing your proceeding</h2>
+            <p className="mt-3 min-h-6 text-sm text-muted-foreground">
+              {EVALUATION_LOADING_MESSAGE}
+            </p>
+            <Loader2 className="mx-auto mt-5 h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+            <p className="mt-4 text-xs text-muted-foreground">Your saved transcript is being assessed.</p>
+          </div>
+        </div>
+      )}
+
+      {!isFinishingProceeding && evaluationReportUnavailable && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="evaluation-unavailable-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <Scale className="h-6 w-6" />
+            </div>
+            <h2 id="evaluation-unavailable-title" className="font-serif text-xl font-bold text-foreground">
+              Evaluation report unavailable
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {evaluationEligibilityBlocked
+                ? `This hearing is not eligible for evaluation yet: ${evaluationFailureMessage} Continue the hearing, then try again.`
+                : evaluationFailureMessage}
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" onClick={() => setEvaluationReportUnavailable(false)}>
+                {evaluationEligibilityBlocked ? 'Continue Hearing' : 'Back to Courtroom'}
+              </Button>
+              {!evaluationEligibilityBlocked && (
+                <Button onClick={handleFinishProceeding} disabled={isCourtroomBusy}>
+                  Retry Evaluation
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       )}

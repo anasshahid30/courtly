@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session as DbSession
@@ -19,9 +20,9 @@ from app.models import Session as SessionModel
 
 ACTIVE_SPEAKERS_BY_STAGE: dict[int, str] = {
     0: "Presiding Judge & Counsel (Appearances)",
-    1: "Claimant Counsel (Opening Submissions)",
-    2: "Claimant Counsel examining Witness",
-    3: "Opposing Counsel cross-examining Witness",
+    1: "Student Advocate (Opening Submissions)",
+    2: "Student Advocate examining assigned Witness",
+    3: "Counsel cross-examining opposing Witness",
     4: "Counsel Closing Submissions",
     5: "Presiding Judge (Determination)",
 }
@@ -36,7 +37,7 @@ class CourtroomContextService:
     - Strict session ownership validation and guest JWT session-binding enforcement.
     - Deterministic, chronological ordering of turns and evidentiary exhibits.
     - Absolute bifurcation between established case facts and advocate arguments.
-    - Clear distinction between admitted on-record evidence and unpresented bundle documents.
+    - Clear distinction between presented exhibits (admission status is not stored) and unpresented bundle documents.
     - Configurable transcript sliding window with truncation state indicators.
     """
 
@@ -119,6 +120,39 @@ class CourtroomContextService:
             case_data = json.loads(case.case_json) if isinstance(case.case_json, str) else (case.case_json or {})
         except (json.JSONDecodeError, TypeError):
             case_data = {}
+        # Existing databases intentionally keep their original case rows. Fill
+        # only absent dossier fields from the matching source file in memory;
+        # never overwrite stored case facts or write this enrichment to SQLite.
+        source_file = Path(__file__).resolve().parents[2] / "data" / "cases" / f"{case.slug}.json"
+        source_data = {}
+        if source_file.is_file():
+            try:
+                with source_file.open("r", encoding="utf-8") as source_handle:
+                    source_data = json.load(source_handle)
+                if isinstance(source_data, dict):
+                    for key, value in source_data.items():
+                        if key not in case_data:
+                            case_data[key] = value
+            except (OSError, json.JSONDecodeError):
+                pass
+        source_parties = source_data.get("parties", []) if isinstance(source_data, dict) else []
+        if isinstance(case_data.get("parties"), list) and isinstance(source_parties, list):
+            for stored_party in case_data["parties"]:
+                if not isinstance(stored_party, dict):
+                    continue
+                source_party = next(
+                    (
+                        item for item in source_parties
+                        if isinstance(item, dict)
+                        and ((stored_party.get("id") and item.get("id") == stored_party.get("id"))
+                             or (stored_party.get("name") and item.get("name") == stored_party.get("name")))
+                    ),
+                    None,
+                )
+                if source_party:
+                    for key in ("authorized_representative", "authorized_representative_name", "client_representative"):
+                        if key not in stored_party and key in source_party:
+                            stored_party[key] = source_party[key]
 
         # 5. Build Case Context
         parties = [
@@ -128,6 +162,17 @@ class CourtroomContextService:
                 role=p.get("role", ""),
                 counsel=p.get("counsel", ""),
                 description=p.get("description", ""),
+                authorized_representative=(
+                    p.get("authorized_representative", {}).get("name")
+                    if isinstance(p.get("authorized_representative"), dict)
+                    else p.get("authorized_representative")
+                    or p.get("authorized_representative_name")
+                    or (
+                        p.get("client_representative", {}).get("name")
+                        if isinstance(p.get("client_representative"), dict)
+                        else p.get("client_representative")
+                    )
+                ),
             )
             for p in case_data.get("parties", [])
             if isinstance(p, dict)
@@ -141,6 +186,7 @@ class CourtroomContextService:
                 role=w.get("role", ""),
                 background=w.get("background", ""),
                 statement_summary=w.get("statement_summary", ""),
+                party=w.get("party") or w.get("party_name"),
             )
             for w in case_data.get("witnesses", [])
             if isinstance(w, dict)
@@ -226,7 +272,9 @@ class CourtroomContextService:
 
         # 9. Session Context & Advocate Roles
         claimant_party = next((p for p in parties if p.role.lower() == "claimant"), None)
-        student_role = claimant_party.counsel if claimant_party else "Claimant Counsel"
+        student_role = getattr(session, "student_role", None) or (
+            claimant_party.counsel if claimant_party else "Claimant Counsel"
+        )
         student_name = user.full_name or "Advocate"
         stage_name = get_stage_name(session.current_stage)
         active_speaker = ACTIVE_SPEAKERS_BY_STAGE.get(
@@ -254,8 +302,12 @@ class CourtroomContextService:
             jurisdiction=case.jurisdiction,
             domain_slug=case.domain_slug,
             level_number=case.level_number,
+            summary=str(case_data.get("summary", "")),
             parties=parties,
             agreed_facts=agreed_facts,
+            disputed_facts=[str(item) for item in case_data.get("disputed_facts", [])],
+            party_positions=[str(item) for item in case_data.get("party_positions", [])],
+            requested_remedies=[str(item) for item in case_data.get("requested_remedies", [])],
             legal_issues=legal_issues,
             witnesses=witnesses,
             evidence_bundle=evidence_bundle,

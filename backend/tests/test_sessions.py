@@ -10,8 +10,9 @@ from app.core.scoring import (
 )
 from app.db import SessionLocal
 from app.main import app
-from app.models import Case
+from app.models import UserSubscription
 from app.seed import seed
+from tests.scoring_helpers import complete_with_server_evaluation
 
 client = TestClient(app)
 
@@ -137,44 +138,42 @@ def test_existing_user_without_rows_initializes_on_levels_route():
         assert lvl["status"] == "NOT_STARTED"
 
 
-def test_user_can_start_level_3_before_completing_levels_1_and_2():
-    """A user can start Level 3 before completing Levels 1 and 2 (no level locking)."""
-    # Seed a case for level 3 if not present
+def test_free_access_is_independent_and_pro_can_start_level_five_directly():
+    """Free includes Levels 1-2; Pro case access does not depend on earlier assessment results."""
+    seed()
+    free_token = register_and_login("direct_free_level2")
+    free_headers = {"Authorization": f"Bearer {free_token}"}
+    level_two = client.post(
+        "/api/v1/sessions",
+        json={"case_slug": "level2_caldera_medical_supply"},
+        headers=free_headers,
+    )
+    assert level_two.status_code == 201
+    free_progress = client.get("/api/v1/me/progress", headers=free_headers).json()
+    assert free_progress["levels"][0]["status"] == "NOT_STARTED"
+    assert free_progress["levels"][1]["status"] == "IN_PROGRESS"
+    blocked = client.post("/api/v1/sessions", json={"case_slug": "level5_northquay_port_consortium"}, headers=free_headers)
+    assert blocked.status_code == 403
+    assert "Courtly Pro" in blocked.json()["detail"]
+
+    pro_token = register_and_login("direct_pro_level5")
+    pro_headers = {"Authorization": f"Bearer {pro_token}"}
+    user_id = client.get("/api/v1/auth/me", headers=pro_headers).json()["id"]
     db = SessionLocal()
-    case_l3 = db.query(Case).filter(Case.slug == "level3_direct_case").first()
-    if not case_l3:
-        case_l3 = Case(
-            slug="level3_direct_case",
-            title="Level 3 Direct Case",
-            jurisdiction="Demo jurisdiction",
-            domain_slug="contract",
-            level_number=3,
-            case_json="{}",
-        )
-        db.add(case_l3)
-        db.commit()
+    db.add(UserSubscription(user_id=user_id, tier="pro", status="active", source="test"))
+    db.commit()
     db.close()
 
-    # Brand new user with levels 1 and 2 NOT_STARTED
-    token = register_and_login("direct_level3_user")
-    headers = {"Authorization": f"Bearer {token}"}
-
-    # Start session on Level 3 immediately
-    res_sess = client.post(
-        "/api/v1/sessions",
-        json={"case_slug": "level3_direct_case"},
-        headers=headers,
-    )
+    res_sess = client.post("/api/v1/sessions", json={"case_slug": "level5_northquay_port_consortium"}, headers=pro_headers)
     assert res_sess.status_code == 201
-    assert res_sess.json()["level_number"] == 3
-    assert res_sess.json()["status"] == "IN_PROGRESS"
+    assert res_sess.json()["case_slug"] == "level5_northquay_port_consortium"
+    assert res_sess.json()["level_number"] == 5
 
-    # Level 3 is now IN_PROGRESS, while Levels 1 and 2 remain NOT_STARTED
-    res_levels = client.get("/api/v1/levels", headers=headers)
+    res_levels = client.get("/api/v1/levels", headers=pro_headers)
     levels = res_levels.json()
-    assert levels[0]["status"] == "NOT_STARTED"  # Level 1
-    assert levels[1]["status"] == "NOT_STARTED"  # Level 2
-    assert levels[2]["status"] == "IN_PROGRESS"  # Level 3
+    assert [level["unlocked"] for level in levels] == [True] * 5
+    assert levels[4]["status"] == "IN_PROGRESS"
+    assert all(levels[index]["status"] == "NOT_STARTED" for index in range(4))
 
 
 def test_session_lifecycle_and_score_updates():
@@ -201,12 +200,7 @@ def test_session_lifecycle_and_score_updates():
     assert res_levels1.json()[0]["status"] == "IN_PROGRESS"
 
     # 2. Complete session with 84.9 (fails)
-    fail_scores = make_scores_payload(84.9)
-    res_fail = client.post(
-        f"/api/v1/sessions/{session_id}/complete",
-        json=fail_scores,
-        headers=headers,
-    )
+    res_fail = complete_with_server_evaluation(client, token, session_id, 84.9)
     assert res_fail.status_code == 200
     assert res_fail.json()["passed"] is False
 
@@ -225,12 +219,7 @@ def test_session_lifecycle_and_score_updates():
     )
     retry_id = res_retry.json()["id"]
 
-    pass_scores = make_scores_payload(88.0)
-    res_pass = client.post(
-        f"/api/v1/sessions/{retry_id}/complete",
-        json=pass_scores,
-        headers=headers,
-    )
+    res_pass = complete_with_server_evaluation(client, token, retry_id, 88.0)
     assert res_pass.status_code == 200
     assert res_pass.json()["passed"] is True
 

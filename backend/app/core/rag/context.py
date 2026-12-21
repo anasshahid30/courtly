@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 from app.core.rag.models import RetrievalResponse, RetrievalResult
@@ -115,6 +116,20 @@ def _format_single_result(idx: int, result: RetrievalResult) -> str:
             f"Issuing authority: {result.issuing_authority or 'UNKNOWN'}; "
             f"relevance: {result.similarity_score:.4f}"
         ),
+        (
+            f"Author/publisher: {result.author or 'UNKNOWN'} / {result.publisher or 'UNKNOWN'}; "
+            f"location: {result.source_location or 'UNKNOWN'}; "
+            f"source URL: {result.source_url or 'UNKNOWN'}; "
+            f"publication: {result.publication_date or result.publication_year or 'UNKNOWN'}; "
+            f"license: {result.license_status} ({result.license_url or 'link not recorded'}); "
+            f"attribution: {result.attribution_requirement or 'not recorded'}; "
+            f"training permission: {result.training_permission}; "
+            f"commercial use: {result.commercial_use}; "
+            f"provenance: {result.source_provenance_status}; "
+            f"ingestion permission: {result.ingestion_permission}; "
+            f"processing permission: {result.processing_permission}; "
+            f"indexing permission: {result.indexing_permission}"
+        ),
         f"Passage: {passage}",
     ]
     return "\n".join(lines)
@@ -162,14 +177,26 @@ async def retrieve_prompt_rag_context(
     stage: int = 0,
     jurisdiction: str | None = None,
     top_k: int = 3,
-    timeout_seconds: float = 5.0,
+    timeout_seconds: float = 10.0,
 ) -> tuple[str, list[str]]:
     """
     Shared fail-open helper for JudgeService and OpposingCounselService.
     Retrieves bounded educational context within timeout_seconds, returning
     (formatted_prompt_section, source_references). Never raises on RAG errors.
     """
-    if retrieval_service is None or not query or not query.strip():
+    started_at = perf_counter()
+    if retrieval_service is None:
+        logger.info(
+            "Courtroom RAG retrieval status=unavailable stage=%s reason=service_missing "
+            "context_ready=false latency_ms=0",
+            stage,
+        )
+        return "", []
+    if not query or not query.strip():
+        logger.info(
+            "Courtroom RAG retrieval status=no_query stage=%s context_ready=false latency_ms=0",
+            stage,
+        )
         return "", []
 
     clean_jur = (jurisdiction or "").strip()
@@ -186,13 +213,78 @@ async def retrieve_prompt_rag_context(
             ),
             timeout=timeout_seconds,
         )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Courtroom RAG retrieval failed open at stage %s: %s", stage, exc)
+    except TimeoutError:
+        elapsed_ms = round((perf_counter() - started_at) * 1000)
+        logger.warning(
+            "Courtroom RAG retrieval status=timeout stage=%s error_type=TimeoutError "
+            "context_ready=false latency_ms=%s",
+            stage,
+            elapsed_ms,
+        )
+        return "", []
+    except Exception as exc:  # noqa: BLE001 - retrieval must not block a hearing.
+        elapsed_ms = round((perf_counter() - started_at) * 1000)
+        logger.warning(
+            "Courtroom RAG retrieval status=failed stage=%s error_type=%s "
+            "context_ready=false latency_ms=%s",
+            stage,
+            type(exc).__name__,
+            elapsed_ms,
+        )
         return "", []
 
-    if not has_rag_context(response):
+    elapsed_ms = round((perf_counter() - started_at) * 1000)
+    if not response.rag_available:
+        logger.info(
+            "Courtroom RAG retrieval status=unavailable stage=%s mode=%s result_count=0 "
+            "context_ready=false latency_ms=%s",
+            stage,
+            response.rag_mode,
+            elapsed_ms,
+        )
+        return "", []
+    if not response.results:
+        logger.info(
+            "Courtroom RAG retrieval status=no_results stage=%s mode=%s result_count=0 "
+            "context_ready=false latency_ms=%s",
+            stage,
+            response.rag_mode,
+            elapsed_ms,
+        )
         return "", []
 
-    prompt_section = build_rag_prompt_section(response, max_results=top_k)
-    sources = [r.source_reference for r in response.results[:top_k]]
+    try:
+        prompt_section = build_rag_prompt_section(response, max_results=top_k)
+        results = response.results[:top_k]
+        sources = [result.source_reference for result in results]
+    except Exception as exc:  # noqa: BLE001 - context formatting also fails open.
+        elapsed_ms = round((perf_counter() - started_at) * 1000)
+        logger.warning(
+            "Courtroom RAG retrieval status=context_failed stage=%s error_type=%s "
+            "result_count=%s context_ready=false latency_ms=%s",
+            stage,
+            type(exc).__name__,
+            len(response.results),
+            elapsed_ms,
+        )
+        return "", []
+
+    elapsed_ms = round((perf_counter() - started_at) * 1000)
+    safe_document_ids = tuple(
+        re.sub(r"[^A-Za-z0-9_-]", "_", result.document_id)[:100] for result in results
+    )
+    safe_scores = tuple(round(result.similarity_score, 4) for result in results)
+    logger.info(
+        "Courtroom RAG retrieval status=%s stage=%s mode=%s result_count=%s "
+        "document_ids=%s scores=%s context_ready=%s context_chars=%s latency_ms=%s",
+        "success" if prompt_section else "context_empty",
+        stage,
+        response.rag_mode,
+        len(results),
+        safe_document_ids,
+        safe_scores,
+        str(bool(prompt_section)).lower(),
+        len(prompt_section),
+        elapsed_ms,
+    )
     return prompt_section, sources

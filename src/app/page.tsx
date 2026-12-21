@@ -16,14 +16,8 @@ import {
   Users,
   GraduationCap,
   Building2,
-  Award,
-  ChevronRight,
-  Sparkles,
   Volume2,
   Send,
-  HelpCircle,
-  Clock,
-  Check,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
@@ -74,46 +68,46 @@ export default function HomePage() {
   const learningLevels = [
     {
       num: 1,
-      name: 'Foundation',
-      description: 'Courtroom etiquette, fundamental procedural terms, and basic opening submissions.',
+      name: 'Foundation law student',
+      description: 'Introductory contractual obligations, evidence and clear legal arguments.',
       skills: ['Judicial Forms of Address', 'Procedural Sequence', 'Basic Case Summaries'],
     },
     {
       num: 2,
-      name: 'Developing Advocate',
-      description: 'Structured examination-in-chief and identifying hearsay vs. relevant evidence.',
+      name: 'Developing law student',
+      description: 'Commercial transactions, product-condition disputes, remedies and causation.',
       skills: ['Non-leading Questioning', 'Relevance Testing', 'Document Identification'],
     },
     {
       num: 3,
-      name: 'Practicing Advocate',
-      description: 'Controlled cross-examination, dynamic objections, and tendering contested exhibits.',
+      name: 'Advanced law student',
+      description: 'Partnership records, credibility questions and cross-examination.',
       skills: ['Leading Questions', 'Impeachment with Prior Inconsistent Statements', 'Tendering Contested Exhibits'],
     },
     {
       num: 4,
-      name: 'Advanced Advocate',
-      description: 'Statutory interpretation, handling judicial interventions, and legal submissions.',
+      name: 'Final-year law student',
+      description: 'Complex commercial agreements, technical evidence and competing interpretations.',
       skills: ['Statutory Construction', 'Managing Active Judicial Interventions', 'Closing Argument Synthesis'],
     },
     {
       num: 5,
-      name: 'Courtroom Proficiency',
-      description: 'Full unassisted simulated trials under realistic judicial scrutiny.',
+      name: 'New advocate',
+      description: 'Advanced multi-issue disputes, evidence conflicts and commercial remedies.',
       skills: ['Complete Multi-Stage Trial', 'Real-time Submissions', 'Comprehensive Evidentiary Mastery'],
     },
   ];
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
-      
+
       {/* ══════════════════════════════════════════════════════════
           1. HERO SECTION
          ══════════════════════════════════════════════════════════ */}
       <section className="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-32 border-b border-border/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center text-center max-w-3xl mx-auto space-y-6">
-            
+
             {/* Status Pill */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
@@ -157,7 +151,7 @@ export default function HomePage() {
           {/* ── Refined Courtroom Interface Preview Mockup ── */}
           <div className="mt-14 max-w-5xl mx-auto rounded-2xl border border-border/80 bg-card p-2 sm:p-3 shadow-xl shadow-primary/5">
             <div className="rounded-xl border border-border/60 bg-muted/20 overflow-hidden">
-              
+
               {/* Mockup Header Bar */}
               <div className="h-10 bg-muted/60 border-b border-border/60 px-4 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -177,7 +171,7 @@ export default function HomePage() {
 
               {/* Mockup Courtroom Canvas */}
               <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 bg-gradient-to-b from-background to-muted/10">
-                
+
                 {/* Visual Bench Scene */}
                 <div className="lg:col-span-2 space-y-4">
                   <div className="p-4 rounded-xl border border-border/60 bg-card/80 flex items-center justify-between">
@@ -197,14 +191,14 @@ export default function HomePage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-3.5 rounded-xl border border-border/50 bg-card/60 space-y-1">
-                      <p className="text-[11px] font-semibold text-foreground">Eleanor Sterling KC</p>
+                      <p className="text-[11px] font-semibold text-foreground">Eleanor Sterling</p>
                       <p className="text-[10px] text-muted-foreground">Opposing Counsel</p>
-                      <p className="text-[11px] text-muted-foreground italic pt-1">&quot;Objection, My Lord — Counsel is assuming facts not in evidence.&quot;</p>
+                      <p className="text-[11px] text-muted-foreground italic pt-1">&quot;Objection, Your Honour. Counsel is assuming facts not established by this record.&quot;</p>
                     </div>
                     <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-1">
                       <p className="text-[11px] font-semibold text-primary">Student Advocate (You)</p>
                       <p className="text-[10px] text-muted-foreground">Claimant Counsel</p>
-                      <p className="text-[11px] text-foreground pt-1">&quot;Respectfully, My Lord, the foundation was established in Exhibit C-1.&quot;</p>
+                      <p className="text-[11px] text-foreground pt-1">&quot;Respectfully, Your Honour, the foundation is shown in Exhibit C-1.&quot;</p>
                     </div>
                   </div>
                 </div>
@@ -223,13 +217,13 @@ export default function HomePage() {
                       </div>
                       <div className="p-2 rounded bg-muted/20 border border-border/20">
                         <span className="font-semibold text-foreground">Exhibit C-1: </span>
-                        <span>Admitted into evidence under CPR 32.1.</span>
+                        <span>Marked for the exercise record after the judge&apos;s ruling.</span>
                       </div>
                     </div>
                   </div>
                   <div className="pt-2 border-t border-border/40 flex items-center justify-between text-[11px]">
                     <span className="text-muted-foreground">Speech Engine: Active</span>
-                    <span className="text-primary font-medium">Common Law UK</span>
+                    <span className="text-primary font-medium">Pakistan product focus</span>
                   </div>
                 </div>
 
@@ -245,7 +239,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section id="about" className="py-20 md:py-28 border-b border-border/40 bg-muted/5 scroll-mt-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="max-w-2xl space-y-4">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">About Courtly</span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
@@ -264,7 +258,7 @@ export default function HomePage() {
             </div>
             <div className="space-y-4">
               <p>
-                Every simulation is grounded in established Common Law rules of evidence, civil procedure, and judicial decorum. Students receive objective, structured feedback on their legal analysis, factual grounding, and advocacy delivery.
+                Courtly uses fictional case exercises to help students practice issue spotting, evidence handling, and oral advocacy. It does not treat a legal proposition as authoritative unless a suitable verified source is supplied.
               </p>
               <p>
                 Whether you are preparing for your first moot court competition, bar vocational assessment, or pupillage interview, Courtly gives you the confidence and experience to advocate effectively.
@@ -280,7 +274,7 @@ export default function HomePage() {
               </div>
               <h3 className="text-sm font-semibold text-foreground">Procedural Authenticity</h3>
               <p className="text-xs text-muted-foreground">
-                Calibrated to Common Law procedural standards including Civil Procedure Rules and the Civil Evidence Act.
+                A Pakistan-focused Business and Commercial Law learning product, with source jurisdiction shown wherever comparative legal materials are displayed.
               </p>
             </div>
 
@@ -313,7 +307,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section className="py-20 md:py-28 border-b border-border/40 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Platform Capabilities</span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
@@ -325,7 +319,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
+
             {/* Feature 1: Virtual Courtroom */}
             <div className="p-6 rounded-2xl border border-border/70 bg-card space-y-4 hover:border-primary/40 transition-colors">
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
@@ -414,7 +408,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section className="py-20 md:py-28 border-b border-border/40 bg-muted/10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Simple Workflow</span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
@@ -426,7 +420,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            
+
             <div className="p-5 rounded-xl border border-border/60 bg-card space-y-3 relative">
               <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-bold text-primary">
                 1
@@ -477,14 +471,14 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section className="py-20 md:py-28 border-b border-border/40 bg-background">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Structured Curriculum</span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-              Advocacy Progression System
+              Practice Areas & Difficulty
             </h2>
             <p className="text-sm text-muted-foreground">
-              Build your courtroom skills through five progressive tiers calibrated to Common Law advocacy standards.
+              Choose the practice difficulty available under your subscription. Academic results are recorded separately and do not gate case access.
             </p>
           </div>
 
@@ -525,7 +519,7 @@ export default function HomePage() {
 
           <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 text-center text-xs text-muted-foreground max-w-xl mx-auto">
             <p>
-              Visitors can practice any level immediately in <strong>Guest Mode</strong>. Registered students unlock formal milestone tracking and future accredited certifications.
+              Courtly Free includes independent practice access to Levels 1 and 2. Courtly Pro includes all five levels; academic results do not control subscription access.
             </p>
           </div>
 
@@ -537,7 +531,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section className="py-20 md:py-28 border-b border-border/40 bg-muted/5">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
+
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Audience</span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
@@ -546,7 +540,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            
+
             <div className="p-5 rounded-xl border border-border/60 bg-card space-y-3">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                 <GraduationCap className="w-4 h-4" />
@@ -598,14 +592,14 @@ export default function HomePage() {
       <section className="py-20 md:py-28 border-b border-border/40 bg-background">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl border border-border/80 bg-gradient-to-b from-card to-muted/20 p-8 sm:p-10 space-y-8">
-            
+
             <div className="space-y-2 text-center max-w-xl mx-auto">
               <span className="text-xs font-semibold uppercase tracking-wider text-primary">Account Benefits</span>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-foreground">
                 Enhance your practice with a student account
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground">
-                Courtly is fully accessible to guests. Creating a free student account unlocks permanent tracking and advanced learning features.
+                Guests can explore Free practice. A student account saves assessments and progress, while Courtly Pro access is managed separately.
               </p>
             </div>
 
@@ -661,7 +655,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section className="py-20 md:py-28 border-b border-border/40 bg-muted/10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          
+
           <div className="text-center space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">FAQ</span>
             <h2 className="font-serif text-3xl font-bold text-foreground">Frequently Asked Questions</h2>
@@ -692,7 +686,7 @@ export default function HomePage() {
                 How does the virtual courtroom work?
               </AccordionTrigger>
               <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                The courtroom simulates a six-stage Common Law hearing with interactive AI judges, opposing counsel, and witnesses. You can speak directly using your microphone or submit arguments via text. The virtual participants respond dynamically according to evidence and procedural rules.
+                The courtroom runs a six-stage fictional hearing with interactive AI judges, opposing counsel, and witnesses. You can speak directly using your microphone or submit arguments via text. Responses follow the supplied case record and do not assume unsupplied national law.
               </AccordionContent>
             </AccordionItem>
 
@@ -728,7 +722,7 @@ export default function HomePage() {
                 What legal areas and jurisdictions are supported?
               </AccordionTrigger>
               <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                Courtly is primarily calibrated to Common Law jurisprudence, featuring commercial transactions, contract disputes, civil litigation, and sale of goods statutes (England & Wales). Additional jurisdictions and subject domains are under continuous expansion.
+                Courtly&apos;s product focus is Pakistan Business and Commercial Law education. Current cases are fictional and do not automatically apply Pakistani or foreign law. The present retrieval corpus has not yet been verified as a comprehensive authoritative Pakistani-law collection.
               </AccordionContent>
             </AccordionItem>
 
@@ -791,7 +785,7 @@ export default function HomePage() {
          ══════════════════════════════════════════════════════════ */}
       <section id="contact" className="py-20 md:py-28 border-b border-border/40 bg-muted/5 scroll-mt-16">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          
+
           <div className="text-center space-y-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Get In Touch</span>
             <h2 className="font-serif text-3xl font-bold text-foreground">Contact Us</h2>

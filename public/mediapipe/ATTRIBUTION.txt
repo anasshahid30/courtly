@@ -1,0 +1,10 @@
+Courtly's optional on-device presentation analysis uses MediaPipe Tasks Vision.
+
+JavaScript/WASM package: @mediapipe/tasks-vision 1.4.0 (Apache-2.0).
+Face Landmarker model: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+Pose Landmarker Lite model: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+Hand Landmarker model: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+Hand Landmarker model version: float16/1; SHA-256 fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1 (7,819,105 bytes).
+
+The copied JavaScript/WASM runtime files are generated from the installed npm package by scripts/copy-mediapipe-assets.mjs.
+The application uses camera frames only for local browser inference and stores aggregate counts only.

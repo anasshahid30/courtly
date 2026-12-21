@@ -22,7 +22,7 @@ def certificate_eligible(
     Returns True only if {1, 2, 3, 4, 5} is a subset of the passed set
     AND the average of the best scores is at least 90.
     """
-    if not passed_levels or not best_scores:
+    if not passed_levels or not best_scores or len(best_scores) != FINAL_LEVEL:
         return False
 
     required_levels = {1, 2, 3, 4, 5}

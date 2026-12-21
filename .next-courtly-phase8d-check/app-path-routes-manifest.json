@@ -1,0 +1,18 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/page": "/admin",
+  "/api-test/page": "/api-test",
+  "/certificates/page": "/certificates",
+  "/client-consultation/page": "/client-consultation",
+  "/courtroom/page": "/courtroom",
+  "/dashboard/page": "/dashboard",
+  "/favicon.ico/route": "/favicon.ico",
+  "/history/page": "/history",
+  "/page": "/",
+  "/performance/page": "/performance",
+  "/profile/page": "/profile",
+  "/progress/page": "/progress",
+  "/subscription/page": "/subscription",
+  "/workspace/page": "/workspace"
+}

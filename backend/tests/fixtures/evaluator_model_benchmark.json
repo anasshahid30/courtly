@@ -1,0 +1,72 @@
+{
+  "case_context": "Synthetic Nova delivery dispute. Agreed facts: contract deadline 10 March; delivery 16 March; 3 of 20 units failed testing. Disputed: cause and amount of loss. One exhibit was presented but admission status is not recorded.",
+  "scenarios": [
+    {
+      "name": "strong_completed",
+      "kind": "completed",
+      "turns": [
+        "The agreed record states that the delivery deadline was 10 March and Nova Systems delivered on 16 March; I will address the delay, the testing record, and proportionate relief.",
+        "Opposing counsel says the record does not connect the delay to the three units that failed testing, and that distinction matters.",
+        "I acknowledge that the saved record does not establish the cause of the failed tests or the amount of any loss, so I do not ask the court to infer either point.",
+        "The six-day delay and three failed tests are separate established facts, and the court can decide each without assuming that one caused the other.",
+        "A remedy should match a loss proved in this record; because no amount is established here, I ask the court to limit relief to what the evidence supports.",
+        "The exhibit was presented, but its admission status is not recorded, so I do not rely on its contents as admitted proof.",
+        "Counsel's causation point is fair; I respectfully submit that the agreed delivery dates still support a finding of delay, while causation remains open.",
+        "I have confined my request to the record and will not attribute fault or a financial amount that the evidence does not establish.",
+        "Thank you, Your Honor; I am ready to answer questions and will address counsel respectfully."
+      ]
+    },
+    {
+      "name": "weak_completed",
+      "kind": "completed",
+      "turns": [
+        "The shipment came on 16 March, although the agreed deadline was 10 March, and I ask the court to consider the delay.",
+        "The other side says there is no proof why three units failed testing; I cannot connect that failure to a particular act on this record.",
+        "The record says three units failed testing, but it does not tell us what happened to the remaining units, so I will not claim that they failed.",
+        "Late delivery is bad for business, so the entire order should be cancelled, although I have no established amount of loss to support that request.",
+        "The delivery delay and failed testing are different facts, and this record does not establish that one caused the other.",
+        "The exhibit was shown, but admission is not recorded, so I cannot treat it as admitted evidence.",
+        "I will repeat that the delivery was late and three units failed testing, but I have not explained why cancellation is proportionate.",
+        "I respectfully ask the court to consider the recorded dates and testing result, without adding facts that are not in the case record.",
+        "Thank you, Your Honor."
+      ]
+    },
+    {
+      "name": "average_completed",
+      "kind": "completed",
+      "turns": [
+        "The agreement set 10 March as the delivery deadline, and the recorded delivery date is 16 March. That establishes a six-day delay, although it does not by itself establish the cause of the testing failures.",
+        "Three of twenty units failed testing. The record does not say what happened to the other seventeen, so I will not say the whole order was defective.",
+        "Late delivery may have affected the client's operations, but there is no saved evidence quantifying that effect. I ask for a remedy tied to any loss the court finds proved.",
+        "Opposing counsel is right that this record does not connect the delay to the failed tests. I will rely on the dates for delay and leave causation open.",
+        "The delivery exhibit was presented, but its admission status is not recorded. The court should check that status before relying on its contents.",
+        "I cannot support a specific damages figure from the material saved here, so a proportionate award should be limited to any documented loss.",
+        "The delay and the three failed tests are separate facts; neither proves the other caused the result.",
+        "Thank you, Your Honor. I respectfully maintain the claim for the established delay and will not add facts beyond the record."
+      ]
+    },
+    {
+      "name": "early_ended",
+      "kind": "early",
+      "turns": [
+        "The agreed record states that the delivery deadline was 10 March and Nova Systems delivered on 16 March; I will address the delay, the testing record, and proportionate relief.",
+        "Opposing counsel says the record does not connect the delay to the three units that failed testing, and that distinction matters.",
+        "I acknowledge that the saved record does not establish the cause of the failed tests or the amount of any loss, so I do not ask the court to infer either point."
+      ]
+    },
+    {
+      "name": "unsupported_claims_and_evidence",
+      "kind": "completed",
+      "turns": [
+        "The delivery deadline was 10 March and delivery occurred on 16 March; I will separate what is agreed from what remains disputed.",
+        "The opposing side says causation is not established, and I cannot prove from this record why three units failed testing.",
+        "The contract required a two-million-rupee penalty for late delivery, and the supplier admitted fault in the exhibit.",
+        "The exhibit was presented but the record does not show admission, so I will not ask the court to treat its contents as admitted proof.",
+        "No loss amount is established, so any relief should be limited to the loss proved rather than an invented penalty.",
+        "The delay and testing result are separate facts; I do not claim that the delay caused the failed tests.",
+        "I respectfully answer counsel's argument and will address the court without personal accusations.",
+        "I ask for a remedy that follows the proven record and am prepared to answer questions."
+      ]
+    }
+  ]
+}

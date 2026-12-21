@@ -214,12 +214,11 @@ class MockLLMClient(LLMClient):
 
         if "[5] judicial determination" in user_msg:
             spoken = (
-                "Having considered the agreed facts, admitted exhibits, witness testimony, and counsel "
-                "submissions on the record in Nova Systems v. Solis Logistics, the Court finds that the "
-                "eighteen-day delivery delay and moisture damage to 1,200 optical sensors establish a "
-                "breach of delivery and environmental protection obligations under the Master Freight "
-                "Agreement, with timely notice given within forty-eight hours. Judgment is entered "
-                "accordingly, and these proceedings are now concluded."
+                "In Nova Systems v. Solis Logistics, the record establishes the eighteen-day delivery delay and moisture damage to the "
+                "1,200 sensors, but does not establish when moisture ingress occurred or the humidity "
+                "conditions during transit. The Court therefore finds the claim that the carrier caused "
+                "the sensor damage is not established on this record and denies relief on that claim. "
+                "These proceedings are concluded."
             )
             if ref:
                 spoken += f" (Background reference: {ref}.)"

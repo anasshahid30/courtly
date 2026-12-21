@@ -24,7 +24,7 @@ from app.core.trial import (
 
 STAGE_NAMES: dict[int, str] = {
     0: "Preliminary Submissions",
-    1: "Claimant Opening Submissions",
+    1: "Opening Submissions",
     2: "Examination-in-Chief",
     3: "Cross-Examination",
     4: "Closing Submissions",
@@ -33,9 +33,9 @@ STAGE_NAMES: dict[int, str] = {
 
 STAGE_DESCRIPTIONS: dict[int, str] = {
     0: "Preliminary housekeeping, appearances, and procedural clarifications.",
-    1: "Claimant opening submissions followed by defendant's responsive overview.",
-    2: "Direct examination of the claimant's factual witness.",
-    3: "Cross-examination of defense witness under scrutiny.",
+    1: "Opening submissions by the student advocate followed by the opposing party's response.",
+    2: "Direct examination of a factual witness for the student's party.",
+    3: "Cross-examination of a factual witness for the opposing party.",
     4: "Final synthesised legal arguments and closing submissions.",
     5: "Oral judicial determination delivered by the presiding judge.",
 }
@@ -69,31 +69,30 @@ def is_witness_permitted(stage: int) -> bool:
     return stage in WITNESS_ALLOWED_STAGES
 
 
-def resolve_default_witness(stage: int, witnesses: list[Any]) -> str | None:
+def resolve_default_witness(stage: int, witnesses: list[Any], student_side: str = "claimant") -> str | None:
     """
     Selects the contextually appropriate witness from the case dossier based on
     the trial stage and witness role.
-    Stage 2 (Direct): Claimant witness (e.g. wit-1 Elena Rostova)
-    Stage 3 (Cross): Defendant witness (e.g. wit-2 Marcus Vance)
+    Stage 2 (Direct): a witness for the student's party.
+    Stage 3 (Cross): a witness for the opposing party.
     """
     if not witnesses:
         return None
 
-    if stage == 2:
-        # Prefer Claimant witness or first witness
-        claimant_wit = next(
-            (w for w in witnesses if "claimant" in getattr(w, "role", "").lower()),
-            witnesses[0],
-        )
-        return getattr(claimant_wit, "id", None) or claimant_wit.get("id")
+    if stage in (2, 3):
+        student_side = student_side.lower().strip()
+        wanted_side = student_side if stage == 2 else ("defendant" if student_side == "claimant" else "claimant")
+        def witness_role(witness: Any) -> str:
+            return str(witness.get("role", "") if isinstance(witness, dict) else getattr(witness, "role", "")).lower()
 
-    if stage == 3:
-        # Prefer Defendant witness if available, else second or first witness
-        defendant_wit = next(
-            (w for w in witnesses if "defendant" in getattr(w, "role", "").lower()),
-            witnesses[1] if len(witnesses) > 1 else witnesses[0],
+        selected = next(
+            (w for w in witnesses if wanted_side in witness_role(w)),
+            None,
         )
-        return getattr(defendant_wit, "id", None) or defendant_wit.get("id")
+        if selected is None:
+            # Case bundles conventionally list claimant witness before defendant witness.
+            selected = witnesses[0] if wanted_side == "claimant" or len(witnesses) == 1 else witnesses[1]
+        return selected.get("id") if isinstance(selected, dict) else getattr(selected, "id", None)
 
     return None
 

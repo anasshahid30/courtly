@@ -4,21 +4,62 @@
 // All existing connectivity, auth, and error-parsing behavior preserved.
 // ============================================================
 
-let inMemoryToken: string | null = null;
+import { writeStoredAuthToken } from './auth-token-storage.mjs';
+import { shouldInvalidateAuthToken } from './auth-token-storage.mjs';
+
+let cookieSessionAvailable = false;
+let csrfToken: string | null = null;
 
 /** Sentinel error name used to distinguish client-side timeouts from other abort causes. */
 export const COURTLY_TIMEOUT_ERROR = 'CourtroomRequestTimeout';
 
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly method: string,
+    public readonly url: string,
+    public readonly status: number,
+    public readonly responseBody: string,
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
 export function setAuthToken(token: string | null): void {
-  inMemoryToken = token;
+  cookieSessionAvailable = Boolean(token);
+  if (typeof window !== 'undefined') {
+    writeStoredAuthToken(null, window);
+    if (token) window.dispatchEvent(new Event('courtly:auth-token-set'));
+  }
+  if (!token) csrfToken = null;
 }
 
 export function getAuthToken(): string | null {
-  return inMemoryToken;
+  return cookieSessionAvailable ? 'cookie-session' : null;
+}
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  writeStoredAuthToken(null, window);
+  return null;
+}
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+export function getCsrfToken(): string | null {
+  return csrfToken;
 }
 
 export function getApiBaseUrl(): string {
   const envUrl = process.env.NEXT_PUBLIC_API_URL;
+  // The merged Courtly checkout uses port 8001. A leftover local
+  // NEXT_PUBLIC_API_URL=...:8000 points this frontend at the legacy checkout,
+  // which cannot evaluate a session concluded before Stage 5. Allow an
+  // explicit NEXT_PUBLIC_COURTLY_API_PORT override for local setups.
+  const localApiPort = process.env.NEXT_PUBLIC_COURTLY_API_PORT || '8001';
 
   // In browser environments, align the target host with the current origin host when appropriate
   if (typeof window !== 'undefined' && window.location) {
@@ -28,7 +69,8 @@ export function getApiBaseUrl(): string {
     if (envUrl) {
       try {
         const parsed = new URL(envUrl);
-        const port = parsed.port || '8000';
+        const configuredPort = parsed.port || localApiPort;
+        const port = configuredPort === '8000' ? localApiPort : configuredPort;
 
         // Only adapt local/loopback environment targets; never tamper with external/production domains
         const isLocalTarget = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
@@ -57,10 +99,10 @@ export function getApiBaseUrl(): string {
       return envUrl;
     }
 
-    return `${protocol}//${originHost}:8000`;
+    return `${protocol}//${originHost}:${localApiPort}`;
   }
 
-  return envUrl || 'http://127.0.0.1:8000';
+  return envUrl || `http://127.0.0.1:${localApiPort}`;
 }
 
 /**
@@ -103,9 +145,15 @@ export async function apiFetch<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const effectiveToken = token !== undefined ? token : inMemoryToken;
-  if (effectiveToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${effectiveToken}`);
+  const effectiveAuth = token !== undefined ? Boolean(token) : cookieSessionAvailable;
+  const method = (options.method || 'GET').toUpperCase();
+  if (
+    effectiveAuth &&
+    !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method) &&
+    csrfToken &&
+    !headers.has('X-CSRF-Token')
+  ) {
+    headers.set('X-CSRF-Token', csrfToken);
   }
 
   // ── Timeout via AbortController ─────────────────────────────────────────
@@ -158,6 +206,7 @@ export async function apiFetch<T>(
   try {
     response = await fetch(url, {
       ...nativeOptions,
+      credentials: options.credentials ?? 'include',
       headers,
       ...(effectiveSignal ? { signal: effectiveSignal } : {}),
     });
@@ -197,30 +246,42 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    let detailMessage = response.statusText;
-    try {
-      const errorData = await response.json();
-      if (typeof errorData?.detail === 'string') {
-        detailMessage = errorData.detail;
-      } else if (Array.isArray(errorData?.detail)) {
-        detailMessage = errorData.detail
-          .map((d: { msg?: string; loc?: string[] }) => d.msg || JSON.stringify(d))
-          .join('; ');
-      } else if (errorData?.message) {
-        detailMessage = errorData.message;
-      } else if (errorData) {
-        detailMessage = JSON.stringify(errorData);
-      }
-    } catch {
-      try {
-        const text = await response.text();
-        if (text) detailMessage = text;
-      } catch {
-        // fallback to statusText
+    if (shouldInvalidateAuthToken(response.status) && effectiveAuth) {
+      setAuthToken(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('courtly:auth-invalid'));
       }
     }
+    let detailMessage = response.statusText;
+    let responseBody = '';
+    try {
+      responseBody = await response.text();
+      if (responseBody) {
+        const errorData = JSON.parse(responseBody);
+        if (typeof errorData?.detail === 'string') {
+          detailMessage = errorData.detail;
+        } else if (Array.isArray(errorData?.detail)) {
+          detailMessage = errorData.detail
+            .map((d: { msg?: string; loc?: string[] }) => d.msg || JSON.stringify(d))
+            .join('; ');
+        } else if (errorData?.message) {
+          detailMessage = errorData.message;
+        } else if (errorData) {
+          detailMessage = JSON.stringify(errorData);
+        }
+      }
+    } catch {
+      if (responseBody) detailMessage = responseBody;
+    }
 
-    throw new Error(`HTTP ${response.status}: ${detailMessage}`);
+    const method = (options.method || 'GET').toUpperCase();
+    throw new ApiRequestError(
+      `HTTP ${response.status}: ${detailMessage}`,
+      method,
+      url,
+      response.status,
+      responseBody,
+    );
   }
 
   if (response.status === 204) {

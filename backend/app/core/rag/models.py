@@ -39,9 +39,22 @@ class DocumentMetadata(BaseModel):
     jurisdiction: str = "educational_synthetic"
     document_type: str = "synthetic_educational"
     issuing_authority: str = ""
+    author: str = "UNKNOWN"
+    publisher: str = "UNKNOWN"
     source_url: str = ""
+    source_location: str = ""
+    source_provenance_status: str = "UNVERIFIED"
     verification_status: str = "SYNTHETIC"
     ingestion_permission: str = "NOT_APPLICABLE_SYNTHETIC"
+    processing_permission: str = "NOT_APPLICABLE_SYNTHETIC"
+    indexing_permission: str = "NOT_APPLICABLE_SYNTHETIC"
+    training_permission: str = "UNVERIFIED"
+    redistribution_permission: str = "UNVERIFIED"
+    commercial_use: str = "UNKNOWN"
+    copyright_status: str = "UNVERIFIED"
+    license_status: str = "UNKNOWN"
+    license_url: str = ""
+    attribution_requirement: str = ""
     classification_notes: str = ""
     source_type: str = SourceType.SYNTHETIC_EDUCATIONAL
     authority_level: str = AuthorityLevel.NON_AUTHORITATIVE
@@ -55,6 +68,8 @@ class DocumentMetadata(BaseModel):
     page_number: int | None = None
     effective_date: str | None = None
     publication_date: str | None = None
+    publication_year: str | None = None
+    edition: str | None = None
     document_hash: str = ""
     ingestion_timestamp: str = ""
     embedding_model: str = ""
@@ -91,9 +106,24 @@ class RetrievalResult(BaseModel):
     jurisdiction: str
     document_type: str = "unknown"
     issuing_authority: str = ""
+    author: str = "UNKNOWN"
+    publisher: str = "UNKNOWN"
     source_url: str = ""
+    source_location: str = ""
     verification_status: str = "UNVERIFIED"
     ingestion_permission: str = "UNVERIFIED"
+    processing_permission: str = "UNVERIFIED"
+    indexing_permission: str = "UNVERIFIED"
+    copyright_status: str = "UNVERIFIED"
+    license_status: str = "UNKNOWN"
+    license_url: str = ""
+    attribution_requirement: str = ""
+    training_permission: str = "UNVERIFIED"
+    commercial_use: str = "UNKNOWN"
+    source_provenance_status: str = "UNVERIFIED"
+    publication_date: str | None = None
+    publication_year: str | None = None
+    edition: str | None = None
     domain: str
     source_type: str
     authority_level: str

@@ -8,7 +8,7 @@ export function Footer() {
   return (
     <footer className="w-full border-t border-border/60 bg-muted/10 text-muted-foreground text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12 space-y-8">
-        
+
         {/* Top Section */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b border-border/40">
           <div className="space-y-1.5 max-w-sm">
@@ -51,7 +51,7 @@ export function Footer() {
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-muted-foreground/80">
           <div className="flex items-center gap-2">
             <Shield className="w-3.5 h-3.5 text-primary/70 shrink-0" />
-            <span>Educational Simulation Environment — Grounded in Common Law Jurisprudence.</span>
+            <span>Educational simulation with fictional cases. Use jurisdiction-specific rules only from verified case sources.</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">

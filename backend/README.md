@@ -1,97 +1,35 @@
-# Courtly Backend API
+# Courtly backend
 
-The Courtly backend is a FastAPI and SQLAlchemy service powering a virtual courtroom simulation platform for practicing business law advocacy.
+FastAPI service for Courtly authentication, case sessions, courtroom orchestration, evaluation, progress, subscriptions, legal retrieval, and optional audio transcription.
 
----
+## Local setup (PowerShell)
 
-## What the Backend Does
-
-- **Advocate Authentication & Accounts**: Secure user registration, login with Argon2 password hashing, and JWT token issuance.
-- **Simulation Cases & Levels**: Five advocacy progression levels with fictional business dispute cases and evidence documents.
-- **Courtroom Proceedings**: Step-by-step trial dialogue turns, legal evidentiary objections (hearsay, relevance, leading, etc.), and trial stage advances (stages 0 through 5).
-- **Advocacy Scoring**: Standardized scoring across 8 criteria (e.g., radical clarity, evidence handling, anticipating counter-moves) with overall pass threshold of 85.0.
-- **Progress Tracking & Certificates**: Tracks level statuses (`NOT_STARTED`, `IN_PROGRESS`, `PASSED`) and issues tamper-proof certificates when all five levels are passed with an average score of 90.0 or higher.
-- **Appeals & Human Review**: Allows advocates to appeal completed session scores and provides educator/admin review workflows.
-- **Role-Based Access Control**: Three distinct user roles: `learner` (default), `educator`, and `admin`.
-
----
-
-## Windows Setup Guide
-
-### 1. Prerequisites
-- Python 3.12 or newer installed on Windows.
-- PowerShell or Windows Command Prompt.
-
-### 2. Create and Activate Virtual Environment
-Open PowerShell, navigate to the `backend` folder, and run:
+From the repository root:
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-*(If PowerShell execution policies block script activation, run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` once).*
-
-### 3. Install Dependencies
-```powershell
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
----
+Configure a private, untracked `backend/.env`. `JWT_SECRET` must be a persistent random value of at least 32 characters; retain it when reusing the same database. For real local AI, configure `LLM_PROVIDER=ollama`, `LLM_API_KEY=ollama-local`, `LLM_BASE_URL=http://127.0.0.1:11434/v1`, and `LLM_MODEL=qwen2.5:3b`. Configure `DATABASE_URL` to the intended local database file. Never commit `.env` files or database files.
 
-## Running the Server
-
-Start the local development server with auto-reload:
+Use the already installed `qwen2.5:3b` model. From the merged checkout root, start the API with the guarded script:
 
 ```powershell
-uvicorn app.main:app --reload --port 8000
+.\backend\scripts\start_courtly_dev.ps1
 ```
 
-Once running:
-- **API Base URL**: `http://localhost:8000`
-- **Interactive Documentation (Swagger UI)**: `http://localhost:8000/docs`
-- **Alternative Documentation (ReDoc)**: `http://localhost:8000/redoc`
+The script selects only this checkout's `.venv` unless `COURTLY_PYTHON` names an explicit interpreter. It checks the Python version, backend imports, runtime configuration, and port owner before starting. It leaves occupied processes alone.
 
----
+API documentation: `http://127.0.0.1:8001/docs`.
 
-## Running Tests
-
-Run the full automated test suite using `pytest`:
+## Tests and optional local models
 
 ```powershell
-pytest -v
+python -m pytest -q
 ```
 
-All tests execute against SQLite database transactions with automatic state isolation.
-
----
-
-## Environment Variables
-
-Configuration is loaded using `pydantic-settings`. You can copy `.env.example` to create your own local settings.
-
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `COURTLY_ENV` | `development` | Operating environment (`development` or `production`). |
-| `JWT_SECRET` | `dev-only-change-me` | Secret key used to sign access tokens. **In production, the application refuses to start if this is missing or set to the default value.** |
-| `DATABASE_URL` | `sqlite:///./courtly.db` | SQLAlchemy database connection string. |
-| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated list of allowed frontend origins for CORS. |
-
----
-
-## Making a User an Administrator
-
-You can promote any existing registered user to an administrator from the command line:
-
-```powershell
-python app/manage.py make-admin <user-email>
-```
-
-**Example:**
-```powershell
-python app/manage.py make-admin test@courtly.dev
-```
-
-If the user exists, their role is updated immediately to `admin`. If the user does not exist, a clear error message is displayed and the command exits with code 1.
+For local semantic RAG, run `python scripts/download_local_embedding_model.py` to restore the pinned multilingual E5 Small model after installing requirements. Model files and vector databases remain local. Read [RAG_GUIDE.md](RAG_GUIDE.md) before ingesting material; the guide distinguishes synthetic notes from verified legal authority and documents corpus limitations. Faster-Whisper's `base.en` model is downloaded by its runtime when transcription is first used. The Witness is kept outside general legal RAG context.

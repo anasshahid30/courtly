@@ -9,6 +9,13 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-verification/**",
+    ".next-courtly-presentation/**",
+    "**/.next/**",
+    "**/.next-verification/**",
+    "**/.next-courtly-presentation/**",
+    "courtly-worktree-security-upgrade/**",
+    "public/mediapipe/wasm/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

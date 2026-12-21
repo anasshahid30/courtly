@@ -588,15 +588,21 @@ def test_rag_api_search_documents_admin_rbac_and_restart_persistence(tmp_path: P
     assert blocked_ingest.status_code == 409
     assert store1.document_count() == 12
 
-    # Guest user can search & list documents and check status without secrets
+    # Guest user can search/list educational material, but internal runtime
+    # diagnostics are administrator-only.
     guest = client.post("/api/v1/auth/guest", json={"case_slug": "contract_breach_demo"}).json()
     guest_hdr = {"Authorization": f"Bearer {guest['access_token']}"}
 
     status_res = client.get("/api/v1/rag/status", headers=guest_hdr)
-    assert status_res.status_code == 200
-    assert status_res.json()["document_count"] == 12
-    assert status_res.json()["rag_available"] is True
-    assert "api_key" not in json.dumps(status_res.json()).lower()
+    assert status_res.status_code == 403
+
+    admin_status = client.get(
+        "/api/v1/rag/status", headers={"Authorization": f"Bearer {admin_token}"}
+    )
+    assert admin_status.status_code == 200
+    assert admin_status.json()["document_count"] == 12
+    assert admin_status.json()["rag_available"] is True
+    assert "api_key" not in json.dumps(admin_status.json()).lower()
 
     docs_res = client.get("/api/v1/rag/documents", headers=guest_hdr)
     assert docs_res.status_code == 200

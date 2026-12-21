@@ -1,10 +1,12 @@
+import logging
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.context.formatter import get_stage_name
 from app.core.context.service import CourtroomContextService
 from app.core.llm import get_llm_client
-from app.core.llm.base import LLMClient
+from app.core.llm.base import LLMClient, LLMMessage
 from app.core.llm.exceptions import (
     LLMAPIError,
     LLMAuthenticationError,
@@ -23,8 +25,11 @@ from app.core.witness.models import (
 from app.core.witness.prompts import (
     build_witness_prompt,
     parse_witness_llm_response,
+    witness_response_violations,
 )
 from app.models import User
+
+logger = logging.getLogger(__name__)
 
 
 class WitnessService:
@@ -44,7 +49,7 @@ class WitnessService:
         llm_client: LLMClient | None = None,
         context_service: CourtroomContextService | None = None,
     ) -> None:
-        self.llm_client = llm_client or get_llm_client()
+        self.llm_client = llm_client or get_llm_client(agent="witness")
         self.context_service = context_service or CourtroomContextService()
 
     async def respond(
@@ -140,6 +145,91 @@ class WitnessService:
 
         # 6. Parse and normalize response
         parsed = parse_witness_llm_response(llm_resp.text, target_witness.id, target_witness.name)
+        prior_testimony = [
+            turn.text
+            for turn in context.transcript
+            if turn.speaker_type == SPEAKER_WITNESS
+            and turn.stage_index == session.current_stage
+        ]
+        violations = witness_response_violations(
+            parsed.get("spoken_text", ""),
+            target_witness,
+            prior_testimony,
+            established_facts=context.case.agreed_facts,
+        )
+        if violations:
+            logger.warning(
+                "Witness response requires factual repair "
+                "(session_id=%s, stage_index=%s, witness_id=%s, violations=%s)",
+                session.id,
+                session.current_stage,
+                target_witness.id,
+                violations,
+            )
+            # Do not feed the rejected factual claim back to the model: Qwen
+            # tended to echo the unsupported observation while trying to deny
+            # it. The original question and restricted witness context remain
+            # available, along with the validator's precise correction.
+            repair_messages = [
+                *messages,
+                LLMMessage(
+                    role="user",
+                    content=(
+                        "Correct your answer: rely only on the witness's supplied personal materials, "
+                        "do not claim to have reviewed missing records, and remain consistent with prior "
+                        "testimony. Correct these detected issues without adding a new factual claim: "
+                        f"{', '.join(violations)}. The authoritative personal background is: "
+                        f"{target_witness.background}. The authoritative witness statement is: "
+                        f"{target_witness.statement_summary}. Treat any detail absent from these materials "
+                        "as unknown, not as proof that it did or did not happen. Do not claim or deny "
+                        "that you were present, inspected the seals, or observed the humidity conditions "
+                        "unless those materials explicitly say so. State only that the materials do not "
+                        "record it and that you do not know. You may say: 'My statement does not say "
+                        "whether I was present or inspected those conditions. I do not know whether I "
+                        "observed them.' Do not say that you were or were not present, or that you did "
+                        "or did not inspect or observe them. "
+                        "Return only JSON."
+                        f" The agreed case facts for consistency (not personal knowledge) are: "
+                        f"{'; '.join(context.case.agreed_facts)}. Do not describe the 1,200 affected "
+                        "sensors as intact or as passing quality testing; distinguish visible seal or "
+                        "carton moisture from sensor appearance, moisture ingress, function, and QA result."
+                    ),
+                ),
+            ]
+            try:
+                llm_resp = await self.llm_client.complete(
+                    messages=repair_messages, temperature=0.0, max_tokens=500
+                )
+            except LLMTimeoutError:
+                raise HTTPException(
+                    status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                    detail="Witness answer timed out during factual correction. Please retry the question.",
+                )
+            except (LLMAuthenticationError, LLMConfigurationError, LLMAPIError, Exception):  # noqa: BLE001
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Witness could not produce a grounded answer. Please retry the question.",
+                )
+            parsed = parse_witness_llm_response(llm_resp.text, target_witness.id, target_witness.name)
+            violations = witness_response_violations(
+                parsed.get("spoken_text", ""),
+                target_witness,
+                prior_testimony,
+                established_facts=context.case.agreed_facts,
+            )
+            if violations:
+                logger.error(
+                    "Witness repair rejected; no answer persisted "
+                    "(session_id=%s, stage_index=%s, witness_id=%s, violations=%s)",
+                    session.id,
+                    session.current_stage,
+                    target_witness.id,
+                    violations,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Witness answer exceeded personal knowledge or contradicted prior testimony; no answer was saved. Please retry.",
+                )
         decision = WitnessDecision(**parsed)
 
         # 7. Atomic Persistence using existing Turn model

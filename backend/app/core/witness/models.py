@@ -26,6 +26,7 @@ class WitnessRespondIn(BaseModel):
 
     witness_id: str | None = Field(
         default=None,
+        max_length=100,
         description="ID of the witness to examine (e.g. 'wit-1' or 'wit-2'). If omitted, defaults to stage-appropriate witness.",
     )
     user_prompt: str | None = Field(

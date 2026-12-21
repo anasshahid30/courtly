@@ -1,0 +1,70 @@
+{
+  "slug": "level4_harborlink_grid_systems",
+  "title": "Harborlink Renewables v. Pivotal Grid Systems",
+  "jurisdiction": "Fictional educational jurisdiction",
+  "domain_slug": "corporate_commercial",
+  "level_number": 4,
+  "difficulty": "expert",
+  "fictional": true,
+  "summary": "A renewable-energy operator and a grid-control vendor dispute commissioning milestones, a requested change in testing scope, and responsibility for a delayed launch. The case requires separating contract documents, technical observations, and competing explanations for delay.",
+  "learning_objectives": [
+    "Synthesize contract milestones, change-control records, and technical evidence.",
+    "Address competing causes of delay without turning correlation into proof.",
+    "Frame proportionate commercial relief and respond to judicial hypotheticals."
+  ],
+  "parties": [
+    {"id": "party-1", "name": "Harborlink Renewables Ltd", "role": "Claimant", "counsel": "Claimant Counsel", "description": "A fictional project company operating a battery-storage site. It says Pivotal missed a commissioning milestone and seeks the cost of a limited retest and documented delay expense. It accepts that a site access restriction also affected the testing window."},
+    {"id": "party-2", "name": "Pivotal Grid Systems Ltd", "role": "Defendant", "counsel": "Defendant Counsel", "description": "A fictional grid-control contractor. It says Harborlink changed the requested test sequence and restricted site access. It disputes whether the software configuration caused the missed milestone and challenges the claimed expense documentation."}
+  ],
+  "agreed_facts": [
+    "On 10 May 2026, Harborlink Renewables Ltd and Pivotal Grid Systems Ltd signed a commissioning agreement for a battery-control system at Harborlink's fictional North Quay site.",
+    "The agreement summary identifies a 30 June 2026 target for the first commissioning test and a written change-control process for scope changes.",
+    "The first commissioning test did not occur by 30 June 2026.",
+    "Harborlink limited site access from 24 through 28 June 2026 while a separate electrical inspection was completed.",
+    "On 2 July 2026, the parties exchanged written notices disputing the cause of the missed test and the additional work required."
+  ],
+  "disputed_facts": [
+    "Whether Harborlink's requested test-sequence change was formally approved under the change-control process.",
+    "Whether the control-system configuration was ready for the original test window or whether site access was the operative cause of delay.",
+    "Whether the additional retest and staff costs claimed by Harborlink were caused by a breach and are supported by complete records."
+  ],
+  "chronology": [
+    {"date": "2026-05-10", "event": "Commissioning agreement signed", "status": "agreed"},
+    {"date": "2026-06-24 to 2026-06-28", "event": "Harborlink restricts site access for a separate inspection", "status": "agreed; effect disputed"},
+    {"date": "2026-06-30", "event": "Target date for first commissioning test passes without test", "status": "agreed"},
+    {"date": "2026-07-02", "event": "Parties exchange notices disputing cause and scope", "status": "agreed"},
+    {"date": "2026-07-08", "event": "A limited retest is completed", "status": "agreed; technical significance disputed"}
+  ],
+  "documents": [
+    {"id": "doc-1", "title": "Commissioning Agreement Summary", "date": "2026-05-10", "description": "Fictional exhibit summary: sets a 30 June target for first testing and requires written change control for scope changes. The full schedule, remedies, and technical acceptance criteria are not supplied."},
+    {"id": "doc-2", "title": "Change-Control Email Chain", "date": "2026-06-18", "description": "Fictional exhibit summary: staff discuss changing the test sequence. The record does not include a signed change order or an unambiguous final approval."},
+    {"id": "doc-3", "title": "Site Access Log", "date": "2026-06-24", "description": "Fictional exhibit summary: records restricted access from 24 to 28 June for an electrical inspection. It does not establish that the control system was otherwise ready or quantify the critical-path effect."},
+    {"id": "doc-4", "title": "Configuration and Retest Summary", "date": "2026-07-08", "description": "Fictional exhibit summary: describes a limited retest after configuration changes. Raw telemetry, full test criteria, and an independent technical opinion are not supplied."},
+    {"id": "doc-5", "title": "Delay-Cost Schedule", "date": "2026-07-15", "description": "Fictional exhibit summary: Harborlink lists staff and retest expenses. Complete invoices and a causal allocation between access limits and vendor work are not supplied."}
+  ],
+  "witnesses": [
+    {"id": "wit-1", "name": "Leila Morgan", "role": "Harborlink Project Director", "background": "Coordinated the site schedule and received project updates. She did not write Pivotal's software or independently validate its configuration.", "statement_summary": "She can describe site access decisions, project communications she received, and how Harborlink compiled its cost schedule. She cannot identify the technical root cause from personal testing."},
+    {"id": "wit-2", "name": "Ethan Wu", "role": "Pivotal Commissioning Lead", "background": "Managed Pivotal's configuration and test preparation. He did not control Harborlink's site access or approve the claimant's cost schedule.", "statement_summary": "He can explain work personally performed and messages he sent. He cannot claim a signed scope change exists unless he identifies one in the supplied record."}
+  ],
+  "legal_issues": [
+    "How the commissioning milestone and written change-control requirements apply to the disputed test-sequence request.",
+    "Whether the missed test is attributable to vendor readiness, site access, a scope change, or more than one cause.",
+    "Which documented retest and delay expenses, if any, are causally connected and proportionate."
+  ],
+  "party_positions": [
+    "Claimant position: the original milestone remained in force absent an approved change; the configuration delay required a limited retest and caused documented project expense.",
+    "Defendant position: the claimant's requested sequence and access restriction materially changed the testing opportunity; the available record does not isolate a vendor-caused delay or prove the full cost schedule."
+  ],
+  "requested_remedies": ["Claimant requests compensation limited to proven retest and delay expenses, with a declaration on the milestone obligation.", "Defendant requests dismissal of unsupported consequential costs or apportionment to any loss shown to have been caused by its work."],
+  "student_preparation_guide": {
+    "overview": "This fictional corporate-commercial exercise adds contract administration, technical evidence, change control, and competing causes of delay. The record intentionally lacks raw telemetry and a fully executed change order.",
+    "document_scope_note": "All parties, projects, and exhibit descriptions are fictional and are not legal authority. The summaries omit full contract text and raw technical data.",
+    "preparation_questions": ["What was the agreed milestone before the test sequence discussion?", "What would show written approval of the change?", "How would each side separate system readiness from site access?", "Which cost entries have invoices and a demonstrated causal link?", "What limited relief fits the proof actually available?"]
+  },
+  "student_case_materials": [
+    {"title": "Agreement and change control", "source_status": "Fictional summaries; full agreement/change order not supplied", "summary": "The summary identifies a first test target of 30 June and written change control. The email chain discusses a sequence change but does not establish final approval."},
+    {"title": "Technical and access chronology", "source_status": "Agreed dates; causal effect disputed", "summary": "Site access was limited 24-28 June, the test was missed by 30 June, notices followed 2 July, and a limited retest occurred 8 July. The materials do not isolate the cause."},
+    {"title": "Evidence index", "source_status": "Fictional bundle descriptions only", "summary": "EX-01 Commissioning Agreement Summary; EX-02 Change-Control Email Chain; EX-03 Site Access Log; EX-04 Configuration and Retest Summary; EX-05 Delay-Cost Schedule."},
+    {"title": "Witness statements", "source_status": "Fictional statement summaries", "summary": "Leila Morgan describes scheduling and cost compilation but not software testing. Ethan Wu describes his work and messages but not Harborlink's access decisions."}
+  ]
+}

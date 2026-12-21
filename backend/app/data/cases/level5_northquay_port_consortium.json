@@ -1,0 +1,77 @@
+{
+  "slug": "level5_northquay_port_consortium",
+  "title": "North Quay Port Consortium v. Atlas Freight Analytics",
+  "jurisdiction": "Fictional educational jurisdiction",
+  "domain_slug": "advanced_commercial_litigation",
+  "level_number": 5,
+  "difficulty": "expert_plus",
+  "fictional": true,
+  "summary": "A port consortium and a logistics-analytics vendor dispute a staged data-platform rollout, a disputed scope variation, conflicting performance indicators, and the mitigation of a short service interruption. The case requires advocates to confront gaps in causation and quantum while addressing competing contractual theories.",
+  "learning_objectives": [
+    "Synthesize a multi-stage commercial contract and competing documentary records.",
+    "Distinguish measured service events from disputed causal and financial conclusions.",
+    "Present a proportionate remedy while fairly addressing mitigation and alternative causes."
+  ],
+  "parties": [
+    {"id": "party-1", "name": "North Quay Port Consortium Ltd", "role": "Claimant", "counsel": "Claimant Counsel", "description": "A fictional consortium of terminal operators that purchased a logistics-analytics platform. It alleges Atlas missed an agreed operational milestone and claims a limited service credit and documented emergency-routing expense. It accepts that a port authority restriction also affected two test periods."},
+    {"id": "party-2", "name": "Atlas Freight Analytics Ltd", "role": "Defendant", "counsel": "Defendant Counsel", "description": "A fictional analytics provider. It says the rollout milestones were changed by an unsigned scope request, that the claimant's data feed was incomplete during two tests, and that the requested service credit is not calculated under the supplied agreement summary."}
+  ],
+  "agreed_facts": [
+    "On 12 August 2026, North Quay Port Consortium Ltd and Atlas Freight Analytics Ltd signed a staged services agreement for a logistics-analytics platform.",
+    "The supplied agreement summary identifies an initial operational-readiness target of 15 October 2026 and a service-credit review after a qualifying interruption.",
+    "The platform did not pass the consortium's operational-readiness test on 15 October 2026.",
+    "A port authority restriction interrupted two scheduled data-feed tests between 3 and 5 October 2026.",
+    "Atlas deployed a revised data connector on 22 October 2026, and the platform passed a limited readiness test on 28 October 2026.",
+    "The parties exchanged written notices on 2 November 2026 disputing responsibility, service credits, and the consortium's emergency-routing expense."
+  ],
+  "disputed_facts": [
+    "Whether the consortium's unsigned request for additional cargo categories changed the 15 October milestone or remained an unapproved proposal.",
+    "Whether Atlas's connector configuration, the incomplete data feed, the port restriction, or a combination prevented the readiness test from passing.",
+    "Whether the interruption meets the agreement summary's service-credit conditions; the full formula and incident log are not supplied.",
+    "Whether emergency-routing expense was reasonable, actually incurred, and reduced through available mitigation; the complete invoices are absent."
+  ],
+  "chronology": [
+    {"date": "2026-08-12", "event": "Staged services agreement signed", "status": "agreed"},
+    {"date": "2026-09-24", "event": "Consortium requests additional cargo categories", "status": "request agreed; contractual effect disputed"},
+    {"date": "2026-10-03 to 2026-10-05", "event": "Port authority restriction interrupts two scheduled data-feed tests", "status": "agreed; effect on readiness disputed"},
+    {"date": "2026-10-15", "event": "Operational-readiness target; test not passed", "status": "agreed"},
+    {"date": "2026-10-22", "event": "Atlas deploys revised connector", "status": "agreed"},
+    {"date": "2026-10-28", "event": "Limited readiness test passes", "status": "agreed; scope and significance disputed"},
+    {"date": "2026-11-02", "event": "Parties exchange notices on responsibility and requested relief", "status": "agreed"}
+  ],
+  "documents": [
+    {"id": "doc-1", "title": "Staged Services Agreement Summary", "date": "2026-08-12", "description": "Fictional exhibit summary: staged rollout, 15 October readiness target, and service-credit review after a qualifying interruption. The full credit formula, limitation terms, and data dependencies are not supplied."},
+    {"id": "doc-2", "title": "Cargo-Category Change Request", "date": "2026-09-24", "description": "Fictional exhibit summary: consortium requests additional cargo categories. No signed change order or agreed milestone revision appears in the supplied summary."},
+    {"id": "doc-3", "title": "Data-Feed and Test Log", "date": "2026-10-05", "description": "Fictional exhibit summary: records two interrupted tests during a port authority restriction and notes data-feed gaps. It does not allocate technical responsibility or establish that the platform would otherwise have passed."},
+    {"id": "doc-4", "title": "Connector Deployment and Readiness Summary", "date": "2026-10-28", "description": "Fictional exhibit summary: revised connector deployed 22 October and a limited readiness test passed 28 October. Test scope and causal significance are disputed; raw telemetry is not supplied."},
+    {"id": "doc-5", "title": "Emergency-Routing Expense Schedule", "date": "2026-11-02", "description": "Fictional exhibit summary: consortium lists emergency-routing expenses during the delay. Complete invoices, a baseline comparison, and mitigation records are not supplied."},
+    {"id": "doc-6", "title": "Service-Credit Notice", "date": "2026-11-02", "description": "Fictional exhibit summary: consortium requests a service credit. The underlying incident log and complete contractual calculation are absent from the supplied dossier."}
+  ],
+  "witnesses": [
+    {"id": "wit-1", "name": "Sofia Ilyas", "role": "Consortium Operations Director", "background": "Coordinated terminal operations and the consortium's readiness testing. She did not build Atlas's connector or calculate the contractual service-credit formula.", "statement_summary": "She can describe operational instructions, test scheduling, and how the consortium arranged emergency routing. She cannot personally establish the technical cause of a data-feed gap or the contractual credit calculation."},
+    {"id": "wit-2", "name": "Jonah Bell", "role": "Atlas Integration Architect", "background": "Led the connector deployment and reviewed platform test logs. He did not control the port authority restriction or approve the consortium's expense schedule.", "statement_summary": "He can explain the connector work and test materials he reviewed. He cannot say the unsigned change request amended the contract unless a valid approval is identified, and he cannot speak to the consortium's internal routing decisions."}
+  ],
+  "legal_issues": [
+    "Whether the written readiness target remained unchanged after the additional cargo-category request.",
+    "How to assess concurrent explanations for the missed test, including data availability, connector configuration, and external access restrictions.",
+    "Whether the service-credit condition and calculation can be established from the supplied summary and incident evidence.",
+    "Which emergency-routing costs are proven, causally linked, reasonable, and mitigated."
+  ],
+  "party_positions": [
+    "Claimant position: the unsigned scope request did not amend the milestone; Atlas's revised connector preceded the later test pass, and the consortium incurred limited routing expenses while service readiness was delayed.",
+    "Defendant position: the requested categories and external data-feed restrictions changed the testing conditions; the later limited test does not establish the earlier failure was Atlas's breach, and the credit and expense calculations lack their underlying records."
+  ],
+  "requested_remedies": ["Claimant requests a declaration on the readiness obligation, any service credit proved under the agreement, and reimbursement only for emergency-routing costs established by complete records.", "Defendant asks the Court to reject unsupported credits and consequential expense, or limit relief to a proven contractual amount after accounting for concurrent causes and mitigation."],
+  "student_preparation_guide": {
+    "overview": "This fictional advanced commercial exercise combines a staged service contract, a disputed scope request, technical test evidence, an external restriction, and competing loss calculations. Advocates must distinguish event logs from causal conclusions and avoid treating a limited test as proof of every contractual condition.",
+    "document_scope_note": "Every party, platform, project, and exhibit in this exercise is fictional. These summaries are not a complete contract, technical record, real precedent, or legal authority. The exercise supplies no governing statute or jurisdiction-specific rule.",
+    "preparation_questions": ["What contractual change, if any, is shown by the unsigned request?", "Which test facts are agreed and which causal explanations remain open?", "What evidence is needed to apply the service-credit condition and formula?", "How would you test the routing expense against invoices, alternatives, and mitigation?", "What can each witness establish from personal knowledge?", "What limited remedy remains supportable if multiple causes contributed?"]
+  },
+  "student_case_materials": [
+    {"title": "Contract and change request", "source_status": "Fictional summaries; complete agreement and signed change order not supplied", "summary": "The summary identifies a 15 October target and a service-credit review. The additional cargo-category request is not accompanied by a signed milestone amendment."},
+    {"title": "Technical chronology", "source_status": "Agreed dates; cause and legal effect disputed", "summary": "Two tests were interrupted by an external restriction 3-5 October; the 15 October target was missed; a revised connector was deployed 22 October; a limited readiness test passed on 28 October."},
+    {"title": "Remedies and loss", "source_status": "Fictional summaries with missing source records", "summary": "The claimant requests a service credit and routing expense. The full credit formula, incident log, invoices, baseline, and mitigation records are not included."},
+    {"title": "Evidence index", "source_status": "Fictional bundle descriptions only", "summary": "EX-01 Staged Services Agreement Summary; EX-02 Cargo-Category Change Request; EX-03 Data-Feed and Test Log; EX-04 Connector Deployment and Readiness Summary; EX-05 Emergency-Routing Expense Schedule; EX-06 Service-Credit Notice."},
+    {"title": "Witness statements", "source_status": "Fictional statement summaries", "summary": "Sofia Ilyas describes operations and routing but not software causation or credit calculations. Jonah Bell describes connector work and logs but not external access decisions or the claimant's expense decisions."}
+  ]
+}

@@ -142,6 +142,47 @@ class HTTPXLLMClient(LLMClient):
         max_tokens: int | None = None,
         timeout_seconds: float | None = None,
     ) -> LLMResponse:
+        return await self._complete(
+            messages, temperature, max_tokens, timeout_seconds, response_format=None
+        )
+
+    async def complete_json(
+        self,
+        messages: list[LLMMessage],
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        timeout_seconds: float | None = None,
+        response_schema: dict[str, Any] | None = None,
+    ) -> LLMResponse:
+        """Request JSON, optionally constrained by a provider-supported JSON Schema."""
+        response_format: dict[str, Any]
+        if response_schema is None:
+            response_format = {"type": "json_object"}
+        else:
+            response_format = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "courtly_evaluation",
+                    "strict": True,
+                    "schema": response_schema,
+                },
+            }
+        return await self._complete(
+            messages,
+            temperature,
+            max_tokens,
+            timeout_seconds,
+            response_format=response_format,
+        )
+
+    async def _complete(
+        self,
+        messages: list[LLMMessage],
+        temperature: float | None,
+        max_tokens: int | None,
+        timeout_seconds: float | None,
+        response_format: dict[str, Any] | None,
+    ) -> LLMResponse:
         if not messages:
             raise LLMAPIError("Cannot complete empty messages list.")
 
@@ -155,6 +196,8 @@ class HTTPXLLMClient(LLMClient):
             "temperature": temp,
             "max_tokens": tokens,
         }
+        if response_format is not None:
+            payload["response_format"] = response_format
 
         if self._custom_client is not None:
             raw_data = await self._send_request(self._custom_client, payload, timeout)

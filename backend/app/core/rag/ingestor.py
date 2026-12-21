@@ -55,6 +55,16 @@ def load_document_text(path: Path) -> str | None:
         return None
 
 
+def _document_title(path: Path, text: str) -> str:
+    """Use a Markdown source's own H1 for citations when present."""
+    if path.suffix.lower() == ".md":
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("# "):
+                return stripped[2:].strip() or path.stem
+    return path.stem.replace("_", " ").replace("-", " ").title()
+
+
 def document_hash(text: str) -> str:
     """SHA-256 of normalised document content for change detection."""
     normalised = clean_text(text)
@@ -238,13 +248,18 @@ class DocumentIngestor:
         source_sha256: str,
         force_reingest: bool = False,
     ) -> IngestionReport:
-        """Index extracted PDF pages only after strict classification/permission checks."""
-        from app.core.legal_inventory import is_pakistani_corpus_eligible
+        """Index extracted PDF pages only after strict permission checks."""
+        from app.core.legal_inventory import (
+            is_noncommercial_licensed_secondary_eligible,
+            is_pakistani_corpus_eligible,
+        )
 
-        if not is_pakistani_corpus_eligible(classification):
+        is_pakistani_primary_or_secondary = is_pakistani_corpus_eligible(classification)
+        is_licensed_secondary = is_noncommercial_licensed_secondary_eligible(classification)
+        if not (is_pakistani_primary_or_secondary or is_licensed_secondary):
             raise ValueError(
-                "Document is not eligible for Pakistani-law retrieval: verify Pakistan "
-                "jurisdiction, source classification, copyright status, ingestion permission, and review."
+                "Document is not eligible for RAG ingestion: verify either the reviewed Pakistani-source "
+                "requirements or the separate noncommercial licensed-secondary-source requirements."
             )
         if not pages or any(not isinstance(page.get("page_number"), int) for page in pages):
             raise ValueError("Extracted pages must include original integer page numbers.")
@@ -255,6 +270,17 @@ class DocumentIngestor:
             report.documents_skipped = 1
             report.duplicates_detected = 1
             report.documents.append({"id": document_id, "title": title, "status": "skipped_duplicate"})
+            return report
+        duplicate = self._store.find_document_by_hash(content_hash)
+        if duplicate and duplicate["document_id"] != document_id and not force_reingest:
+            report.documents_skipped = 1
+            report.duplicates_detected = 1
+            report.documents.append({
+                "id": document_id,
+                "title": title,
+                "status": "duplicate_content",
+                "duplicate_of": duplicate["document_id"],
+            })
             return report
 
         category = classification["source_category"]
@@ -269,23 +295,41 @@ class DocumentIngestor:
             "UNVERIFIED": None,
         }
         authority = authority_map.get(classification.get("authority_level"))
+        if is_licensed_secondary:
+            authority = AuthorityLevel.PERSUASIVE
         if authority is None:
             raise ValueError("A reviewed authority level is required before ingestion.")
         metadata = DocumentMetadata(
             document_id=document_id,
             title=title,
             description="Locally extracted legal PDF; page-level source references retained.",
-            domain="contract_law",
-            jurisdiction="Pakistan",
+            domain=classification.get("domain", "contract_law"),
+            jurisdiction=classification["jurisdiction"],
             source_type=source_type,
             authority_level=authority,
             is_synthetic=False,
             synthetic_disclaimer="",
             document_type=classification.get("document_type", "UNKNOWN"),
             issuing_authority=classification.get("issuing_authority", "UNKNOWN"),
+            author=classification.get("author", "UNKNOWN"),
+            publisher=classification.get("publisher", "UNKNOWN"),
             source_url=classification.get("source_url", ""),
-            verification_status="VERIFIED",
-            ingestion_permission="VERIFIED",
+            source_location=classification.get("relative_path", ""),
+            source_provenance_status=classification.get("source_provenance_status", "UNVERIFIED"),
+            verification_status=classification.get("verification_status", "UNVERIFIED"),
+            ingestion_permission=classification.get("ingestion_permission", "UNVERIFIED"),
+            processing_permission=classification.get("processing_permission", "UNVERIFIED"),
+            indexing_permission=classification.get("indexing_permission", "UNVERIFIED"),
+            training_permission=classification.get("training_permission", "UNVERIFIED"),
+            redistribution_permission=classification.get("redistribution_permission", "UNVERIFIED"),
+            commercial_use=classification.get("commercial_use", "UNKNOWN"),
+            copyright_status=classification.get("copyright_status", "UNVERIFIED"),
+            license_status=classification.get("license_status", "UNKNOWN"),
+            license_url=classification.get("license_url", ""),
+            attribution_requirement=classification.get("attribution_requirement", ""),
+            publication_date=classification.get("publication_date"),
+            publication_year=classification.get("publication_year"),
+            edition=classification.get("edition"),
             classification_notes=classification.get("classification_notes", ""),
             document_hash=content_hash,
             ingestion_timestamp=datetime.now(UTC).isoformat(),
@@ -297,7 +341,10 @@ class DocumentIngestor:
         for page in pages:
             page_text = str(page.get("text", ""))
             page_number = page["page_number"]
-            page_metadata = metadata.model_copy(update={"page_number": page_number})
+            page_metadata = metadata.model_copy(update={
+                "page_number": page_number,
+                "source_location": page.get("source_location") or metadata.source_location,
+            })
             for chunk in chunk_document(
                 page_text,
                 page_metadata,
@@ -377,10 +424,19 @@ class DocumentIngestor:
         document_id = path.stem  # filename without extension = stable ID
         await self._ingest_string(
             document_id=document_id,
-            title=path.stem.replace("_", " ").replace("-", " ").title(),
+            title=_document_title(path, raw),
             text=raw,
             description=f"Loaded from {path.name}",
             domain="contract_law",
+            extra={
+                "author": "UNKNOWN (individual author is not stated)",
+                "publisher": "UNKNOWN",
+                "source_location": path.name,
+                "copyright_status": "UNVERIFIED",
+                "license_status": "UNKNOWN",
+                "processing_permission": "NOT_APPLICABLE_SYNTHETIC",
+                "indexing_permission": "NOT_APPLICABLE_SYNTHETIC",
+            },
             report=report,
             force_reingest=force_reingest,
         )
@@ -393,6 +449,7 @@ class DocumentIngestor:
         description: str,
         domain: str,
         report: IngestionReport,
+        extra: dict[str, Any] | None = None,
         force_reingest: bool = False,
     ) -> None:
         # 1. Hash the content
@@ -405,6 +462,17 @@ class DocumentIngestor:
             report.duplicates_detected += 1
             report.documents.append({"id": document_id, "title": title, "status": "skipped_duplicate"})
             return
+        duplicate = self._store.find_document_by_hash(content_hash)
+        if duplicate and duplicate["document_id"] != document_id and not force_reingest:
+            report.documents_skipped += 1
+            report.duplicates_detected += 1
+            report.documents.append({
+                "id": document_id,
+                "title": title,
+                "status": "duplicate_content",
+                "duplicate_of": duplicate["document_id"],
+            })
+            return
 
         # 3. Build metadata
         metadata = build_metadata(
@@ -412,6 +480,7 @@ class DocumentIngestor:
             title=title,
             description=description,
             domain=domain,
+            extra=extra,
             embedding_model=self._embedding_provider.model_name,
             doc_hash=content_hash,
         )

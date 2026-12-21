@@ -75,12 +75,12 @@ def register_learner(prefix: str = "orch_test") -> tuple[str, int, User]:
         return token, user_id, user
 
 
-def create_session_for_user(token: str, stage: int = 0) -> int:
+def create_session_for_user(token: str, stage: int = 0, student_side: str = "plaintiff_counsel") -> int:
     """Helper to create a session for the authenticated user and optionally set the stage."""
     res = client.post(
         "/api/v1/sessions",
         headers={"Authorization": f"Bearer {token}"},
-        json={"case_slug": "contract-breach-demo"},
+        json={"case_slug": "contract-breach-demo", "student_side": student_side},
     )
     assert res.status_code == 201
     session_id = res.json()["id"]
@@ -205,6 +205,133 @@ def test_orchestration_stage_0_responsive_flow():
     assert len(transcript) == 1 + len(data["turns_generated"])
     seqs = [t["sequence_no"] for t in transcript]
     assert seqs == sorted(seqs)
+
+
+def test_call_client_request_is_routed_to_judge_without_inventing_or_activating_a_witness():
+    token, _user_id, _user = register_learner("client_rep_request")
+    session_id = create_session_for_user(token, stage=0)
+    headers = {"Authorization": f"Bearer {token}"}
+    begun = client.post(f"/api/v1/sessions/{session_id}/orchestrate", headers=headers, json={"requested_action": "begin"})
+    assert begun.status_code == 200
+    request = "Your Honour, I would like to call my client to testify."
+    saved = client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": request})
+    assert saved.status_code == 201
+
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": request},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["turns_generated"][0]["speaker_type"] == SPEAKER_JUDGE
+    judge_text = data["turns_generated"][0]["text"]
+    assert "witness examination is not permitted" in judge_text.lower()
+    assert "Elena Rostova" in judge_text
+    assert "Elena Rostova" in judge_text
+    assert all(turn["speaker_type"] != SPEAKER_OPPOSING_COUNSEL for turn in data["turns_generated"])
+    transcript = client.get(f"/api/v1/sessions/{session_id}/turns", headers=headers).json()
+    assert [turn["speaker_type"] for turn in transcript] == [SPEAKER_JUDGE, SPEAKER_LEARNER, SPEAKER_JUDGE]
+
+
+@pytest.mark.parametrize(
+    ("student_side", "expected_witness"),
+    [("plaintiff_counsel", "Elena Rostova"), ("defendant_counsel", "Marcus Vance")],
+)
+def test_dossier_listed_client_witness_is_invited_and_remains_active_for_direct_questions(student_side, expected_witness):
+    token, _user_id, _user = register_learner(f"client_witness_direct_{student_side}")
+    session_id = create_session_for_user(token, stage=2, student_side=student_side)
+    headers = {"Authorization": f"Bearer {token}"}
+    request = "Your Honour, I would like to call my client to testify."
+    saved_request = client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": request})
+    assert saved_request.status_code == 201
+    invitation = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": request},
+    )
+    assert invitation.status_code == 200
+    assert invitation.json()["turns_generated"][0]["speaker_type"] == SPEAKER_JUDGE
+    assert expected_witness in invitation.json()["turns_generated"][0]["text"]
+
+    question = "What did you supervise in the procurement process?"
+    saved_question = client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": question})
+    assert saved_question.status_code == 201
+    testimony = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": question},
+    )
+    assert testimony.status_code == 200
+    assert any(turn["speaker_type"] == SPEAKER_WITNESS for turn in testimony.json()["turns_generated"])
+    assert any(turn.get("metadata", {}).get("witness_name") == expected_witness for turn in testimony.json()["turns_generated"])
+
+
+def test_call_client_request_after_testimony_gets_judicial_stage_guidance():
+    token, _user_id, _user = register_learner("late_client_rep_request")
+    session_id = create_session_for_user(token, stage=5)
+    headers = {"Authorization": f"Bearer {token}"}
+    request = "May I call the representative of Nova Systems?"
+    saved = client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": request})
+    assert saved.status_code == 201
+
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": request},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["turns_generated"][0]["speaker_type"] == SPEAKER_JUDGE
+    assert "testimony has concluded" in result["turns_generated"][0]["text"]
+    with SessionLocal() as db:
+        assert db.get(Session, session_id).status == "IN_PROGRESS"
+
+
+def test_begin_hearing_persists_one_judge_instruction_and_is_idempotent():
+    """A fresh hearing gets one model-generated Judge instruction, even on retry."""
+    token, _user_id, _user = register_learner("begin_hearing")
+    session_id = create_session_for_user(token, stage=0)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    first = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"requested_action": "begin"},
+    )
+    assert first.status_code == 200
+    first_data = first.json()
+    assert len(first_data["turns_generated"]) == 1
+    assert first_data["turns_generated"][0]["speaker_type"] == SPEAKER_JUDGE
+    assert first_data["turns_generated"][0]["text"].strip()
+
+    retry = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"requested_action": "begin"},
+    )
+    assert retry.status_code == 200
+    assert retry.json()["turns_generated"] == []
+
+    transcript = client.get(
+        f"/api/v1/sessions/{session_id}/turns",
+        headers=headers,
+    )
+    assert transcript.status_code == 200
+    turns = transcript.json()
+    assert len(turns) == 1
+    assert turns[0]["speaker_type"] == SPEAKER_JUDGE
+
+
+def test_begin_hearing_rejects_non_preliminary_stage():
+    token, _user_id, _user = register_learner("begin_wrong_stage")
+    session_id = create_session_for_user(token, stage=1)
+    response = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"requested_action": "begin"},
+    )
+    assert response.status_code == 409
 
 
 # ===========================================================================
@@ -811,3 +938,125 @@ def test_orchestration_failed_judge_evaluation_recoverable():
     assert len(data["turns_generated"]) == 2
 
 
+def test_explicit_out_of_stage_witness_request_is_acknowledged_without_counsel_routing():
+    token, _user_id, _user = register_learner("witness_request_preliminary")
+    session_id = create_session_for_user(token, stage=1)
+    headers = {"Authorization": f"Bearer {token}"}
+    submission = "Your Honour, I would like to invite Elena Rostova to testify."
+    saved = client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": submission})
+    assert saved.status_code == 201
+
+    result = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": submission},
+    )
+    assert result.status_code == 200
+    data = result.json()
+    assert [turn["speaker_type"] for turn in data["turns_generated"]] == [SPEAKER_JUDGE]
+    judge_turn = data["turns_generated"][0]
+    assert judge_turn["metadata"]["procedural_action"] == "witness_request_deferred"
+    assert judge_turn["metadata"]["generation_source"] == "deterministic_recovery"
+    assert "Elena Rostova" in judge_turn["text"]
+    assert "Examination-in-Chief" in judge_turn["text"]
+    assert "Advance stage" in judge_turn["text"]
+
+
+def test_mixed_opening_argument_and_witness_request_preserves_counsel_and_judge_actions():
+    token, _user_id, _user = register_learner("witness_request_mixed")
+    session_id = create_session_for_user(token, stage=1)
+    headers = {"Authorization": f"Bearer {token}"}
+    submission = (
+        "The contract required 5,000 sensors and the delivery was late. "
+        "I would like Elena Rostova to testify."
+    )
+    client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": submission})
+
+    result = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": submission},
+    )
+    assert result.status_code == 200
+    generated = result.json()["turns_generated"]
+    assert [turn["speaker_type"] for turn in generated] == [SPEAKER_OPPOSING_COUNSEL, SPEAKER_JUDGE]
+    assert generated[1]["metadata"]["procedural_action"] == "witness_request_deferred"
+    assert "Elena Rostova" in generated[1]["text"]
+
+
+def test_stage_advance_invites_dossier_witness_and_subsequent_question_reaches_witness_service():
+    token, _user_id, _user = register_learner("witness_stage_invite")
+    session_id = create_session_for_user(token, stage=1)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    advanced = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"requested_action": "advance"},
+    )
+    assert advanced.status_code == 200
+    invitation = advanced.json()["turns_generated"][0]
+    assert advanced.json()["current_stage"] == 2
+    assert invitation["speaker_type"] == SPEAKER_JUDGE
+    assert invitation["metadata"]["procedural_action"] == "witness_invited"
+    assert "Elena Rostova" in invitation["text"]
+
+    question = "What did you personally observe when the shipment arrived?"
+    client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": question})
+    answered = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": question},
+    )
+    assert answered.status_code == 200
+    witness_turns = [turn for turn in answered.json()["turns_generated"] if turn["speaker_type"] == SPEAKER_WITNESS]
+    assert len(witness_turns) == 1
+    assert witness_turns[0]["metadata"]["witness_name"] == "Elena Rostova"
+
+
+def test_explicit_wrong_party_witness_is_rejected_in_direct_examination():
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    service = CourtroomOrchestratorService()
+    witnesses = [
+        SimpleNamespace(id="elena", name="Elena Rostova", role="claimant witness"),
+        SimpleNamespace(id="marcus", name="Marcus Vance", role="defendant witness"),
+    ]
+    with pytest.raises(HTTPException) as exc_info:
+        service._resolve_witness_for_stage(2, "marcus", witnesses, student_side="claimant")
+    assert exc_info.value.status_code == 400
+    assert "not your party's witness" in exc_info.value.detail
+
+
+def test_spoken_student_objection_targets_prior_witness_turn_and_gets_one_judge_ruling():
+    token, _user_id, _user = register_learner("spoken_objection")
+    session_id = create_session_for_user(token, stage=2)
+    with SessionLocal() as db:
+        target = Turn(
+            session_id=session_id,
+            sequence_no=1,
+            speaker_type=SPEAKER_WITNESS,
+            stage_index=2,
+            text="I heard that the freight was delayed.",
+        )
+        db.add(target)
+        db.commit()
+        db.refresh(target)
+        target_id = target.id
+
+    headers = {"Authorization": f"Bearer {token}"}
+    utterance = "I object because that statement is hearsay."
+    client.post(f"/api/v1/sessions/{session_id}/turns", headers=headers, json={"text": utterance})
+    result = client.post(
+        f"/api/v1/sessions/{session_id}/orchestrate",
+        headers=headers,
+        json={"user_prompt": utterance},
+    )
+    assert result.status_code == 200
+    data = result.json()
+    assert data["objection"]["turn_id"] == target_id
+    assert data["objection"]["objection_type"] == OBJECTION_HEARSAY
+    assert data["objection"]["ruling"] in (RULING_SUSTAINED, RULING_OVERRULED)
+    assert [turn["speaker_type"] for turn in data["turns_generated"]] == [SPEAKER_JUDGE]

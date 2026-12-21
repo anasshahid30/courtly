@@ -4,7 +4,7 @@
 // so callers can pass a custom timeoutMs for long-running LLM requests.
 // ============================================================
 
-import { apiFetch, type ApiFetchOptions } from './client';
+import { ApiRequestError, apiFetch, type ApiFetchOptions } from './client';
 import {
   adaptSessionToSimulationSession,
   adaptTurnToTranscriptEntry,
@@ -41,7 +41,31 @@ interface BackendPresentedEvidenceResponse {
   presented_at: string;
 }
 
+export interface AudioTranscriptionResponse {
+  text: string;
+  language: string;
+  duration_seconds: number;
+}
+
 export class HttpCourtroomService implements CourtroomService {
+  async transcribeCalibrationAudio(audio: Blob): Promise<AudioTranscriptionResponse> {
+    return apiFetch<AudioTranscriptionResponse>('/api/v1/voice/calibrate', {
+      method: 'POST',
+      headers: { 'Content-Type': audio.type || 'audio/webm' },
+      body: audio,
+      timeoutMs: 120_000,
+    });
+  }
+
+  async transcribeAudio(sessionId: string, audio: Blob): Promise<AudioTranscriptionResponse> {
+    return apiFetch<AudioTranscriptionResponse>(`/api/v1/sessions/${sessionId}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': audio.type || 'audio/webm' },
+      body: audio,
+      timeoutMs: 120_000,
+    });
+  }
+
   async createSession(
     simulationId: string,
     role?: string,
@@ -49,7 +73,10 @@ export class HttpCourtroomService implements CourtroomService {
   ): Promise<SimulationSession> {
     const data = await apiFetch<BackendSessionResponse>('/api/v1/sessions', {
       method: 'POST',
-      body: JSON.stringify({ case_slug: simulationId }),
+      body: JSON.stringify({
+        case_slug: simulationId,
+        student_side: role === 'defendant_counsel' ? 'defendant_counsel' : 'plaintiff_counsel',
+      }),
     });
 
     return adaptSessionToSimulationSession(data, role, difficulty);
@@ -59,8 +86,11 @@ export class HttpCourtroomService implements CourtroomService {
     try {
       const data = await apiFetch<BackendSessionResponse>(`/api/v1/sessions/${sessionId}`);
       return adaptSessionToSimulationSession(data);
-    } catch {
-      return null;
+    } catch (error) {
+      // A missing/expired session is a normal restoration outcome. Preserve
+      // other errors so the UI can distinguish a backend outage from 404.
+      if (error instanceof Error && error.message.includes('HTTP 404:')) return null;
+      throw error;
     }
   }
 
@@ -75,7 +105,9 @@ export class HttpCourtroomService implements CourtroomService {
 
   async getTranscript(sessionId: string): Promise<TranscriptEntry[]> {
     const list = await apiFetch<BackendTurnResponse[]>(`/api/v1/sessions/${sessionId}/turns`);
-    return list.map(adaptTurnToTranscriptEntry);
+    return [...list]
+      .sort((left, right) => left.sequence_no - right.sequence_no)
+      .map(adaptTurnToTranscriptEntry);
   }
 
   async submitObjection(
@@ -142,11 +174,15 @@ export class HttpCourtroomService implements CourtroomService {
 
   async getReport(sessionId: string): Promise<PerformanceReport | null> {
     try {
-      const data = await apiFetch<BackendSessionReportResponse>(`/api/v1/sessions/${sessionId}/report`);
-      return adaptSessionReportToPerformanceReport(data, sessionId);
+      return await this.getReportOrThrow(sessionId);
     } catch {
       return null;
     }
+  }
+
+  async getReportOrThrow(sessionId: string): Promise<PerformanceReport> {
+    const data = await apiFetch<BackendSessionReportResponse>(`/api/v1/sessions/${sessionId}/report`);
+    return adaptSessionReportToPerformanceReport(data, sessionId);
   }
 
   async tenderEvidence(sessionId: string, evidenceId: string): Promise<boolean> {
@@ -175,18 +211,41 @@ export class HttpCourtroomService implements CourtroomService {
   }
 
   async completeSession(sessionId: string, scores?: unknown): Promise<PerformanceReport> {
-    if (scores) {
+    try {
       await apiFetch(`/api/v1/sessions/${sessionId}/complete`, {
         method: 'POST',
-        body: JSON.stringify(scores),
+        ...(scores === undefined ? {} : { body: JSON.stringify(scores) }),
       });
+    } catch (error) {
+      throw new CourtroomEvaluationRequestError('submit', sessionId, error);
     }
 
-    const report = await this.getReport(sessionId);
-    if (!report) {
-      throw new Error(`Report not available yet for session ${sessionId}`);
+    try {
+      return await this.getReportOrThrow(sessionId);
+    } catch (error) {
+      throw new CourtroomEvaluationRequestError('report', sessionId, error);
     }
-    return report;
+  }
+}
+
+export class CourtroomEvaluationRequestError extends Error {
+  public readonly method: string;
+  public readonly endpoint: string;
+  public readonly status: number | null;
+  public readonly responseBody: string | null;
+
+  constructor(
+    public readonly phase: 'submit' | 'report',
+    public readonly sessionId: string,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'CourtroomEvaluationRequestError';
+    const requestError = cause instanceof ApiRequestError ? cause : null;
+    this.method = requestError?.method || (phase === 'submit' ? 'POST' : 'GET');
+    this.endpoint = requestError?.url || `/api/v1/sessions/${sessionId}/${phase === 'submit' ? 'complete' : 'report'}`;
+    this.status = requestError?.status ?? null;
+    this.responseBody = requestError?.responseBody || null;
   }
 }
 

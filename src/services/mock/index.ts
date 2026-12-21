@@ -120,7 +120,8 @@ export class MockSimulationService implements SimulationService {
     return mockSimulations.find(s => s.id === id) || mockSimulations[0];
   }
 
-  async getCaseFile(simulationId: string): Promise<CaseFile | null> {
+  async getCaseFile(simulationId: string, _activeSessionId?: string): Promise<CaseFile | null> {
+    void _activeSessionId;
     return mockCaseFiles.find(c => c.simulationId === simulationId) || mockCaseFiles[0];
   }
 }
@@ -191,7 +192,7 @@ export class MockCourtroomService implements CourtroomService {
       ...mockPerformanceReports[0],
       id: `rep-${Date.now()}`,
       sessionId,
-      overallScore: Math.floor(Math.random() * 15) + 75,
+      overallScore: mockPerformanceReports[0].overallScore,
       completedAt: new Date().toISOString(),
     };
     const reports = getStorage<PerformanceReport[]>(STORAGE_KEYS.REPORTS, mockPerformanceReports);
@@ -262,7 +263,7 @@ export class MockResearchService implements ResearchService {
         year: 1979,
         citationString: 'Sale of Goods Act 1979, s 14(2)',
         relevanceScore: 0.96,
-        summaryText: 'Where the seller sells goods in the course of a business, there is an implied term that the goods supplied under the contract are of satisfactory quality.',
+        summaryText: 'Comparative England & Wales source text. This is not Pakistani law and must not be applied as a Pakistani rule.',
         url: 'https://www.legislation.gov.uk/ukpga/1979/54/section/14',
       },
       {
@@ -273,7 +274,7 @@ export class MockResearchService implements ResearchService {
         year: 1854,
         citationString: '[1854] EWHC J70, (1854) 9 Exch 341',
         relevanceScore: 0.92,
-        summaryText: 'Establishes the fundamental two-limb test for remoteness of damages in breach of contract claims.',
+        summaryText: 'Comparative England & Wales authority. This is not Pakistani law and must not be applied as a Pakistani rule.',
         url: 'https://www.bailii.org/ew/cases/EWHC/Exch/1854/J70.html',
       },
       {
@@ -284,7 +285,7 @@ export class MockResearchService implements ResearchService {
         year: 2007,
         citationString: '[2007] UKHL 12, [2007] 2 AC 353',
         relevanceScore: 0.88,
-        summaryText: 'Assessment of damages for repudiatory breach of a long-term commercial charterparty.',
+        summaryText: 'Comparative England & Wales authority. This is not Pakistani law and must not be applied as a Pakistani rule.',
         url: 'https://www.bailii.org/uk/cases/UKHL/2007/12.html',
       }
     ];
@@ -292,12 +293,7 @@ export class MockResearchService implements ResearchService {
   }
 
   async queryAssistant(sessionId: string, prompt: string): Promise<ResearchMessage> {
-    const responses = [
-      `Under Section 14(2) of the Sale of Goods Act 1979, goods supplied in the course of a business carry an implied term of satisfactory quality. In *Henderson v Caldwell*, your key contention is whether the initial batch delivered on 12 March 2025 met the contract specifications under Clause 4.2.`,
-      `Regarding the mitigation of damages, *Hadley v Baxendale* establishes that Caldwell Trading had a duty to take reasonable steps to minimize their loss by seeking alternative suppliers in the open market before claiming four months of consequential lost profits.`,
-      `The timing of notice under Clause 8.1 is pivotal. The contract required 14 days' written notice to remedy any alleged defect before termination. The documentary record (Exhibit C) reveals Caldwell terminated unilaterally without affording Henderson the cure period.`
-    ];
-    const content = responses[Math.floor(Math.random() * responses.length)];
+    const content = 'This demonstration includes comparative England & Wales legal sources. They are not Pakistani law. The fictional exercise should be analyzed from the supplied facts unless a verified source applicable to the case is provided.';
     return {
       id: `msg-${Date.now()}`,
       role: 'assistant',
@@ -337,7 +333,10 @@ export class MockPerformanceService implements PerformanceService {
   async getAggregateStats(userId: string) {
     const reports = await this.getUserReports(userId);
     const totalHours = reports.reduce((acc, r) => acc + (r.durationMinutes || 45) / 60, 0);
-    const avgScore = reports.length ? Math.round(reports.reduce((acc, r) => acc + r.overallScore, 0) / reports.length) : 75;
+    const scoredReports = reports.filter((report) => report.overallScore !== null);
+    const avgScore = scoredReports.length
+      ? Math.round(scoredReports.reduce((acc, report) => acc + (report.overallScore ?? 0), 0) / scoredReports.length)
+      : 75;
     return {
       completedSimulations: reports.length,
       totalHours: Number(totalHours.toFixed(1)),

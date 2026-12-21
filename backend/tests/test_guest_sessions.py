@@ -87,23 +87,42 @@ def test_successful_guest_session_creation():
 
 
 # ---------------------------------------------------------------------------
-# 2. Foundation-Only Case Restriction
+# 2. Guest Practice Case Access (Non-Academic)
 # ---------------------------------------------------------------------------
 
-def test_foundation_only_case_restriction():
-    """Guests can only access the Foundation case 'contract_breach_demo'. Other cases rejected."""
-    # Attempt Level 2 case
-    res_lvl2 = create_guest_session("level2_mock_case")
-    assert res_lvl2.status_code == 403
-    assert "contract_breach_demo" in res_lvl2.json()["detail"]
+@pytest.mark.parametrize(
+    ("case_slug", "level_number"),
+    [
+        ("level2_caldera_medical_supply", 2),
+    ],
+)
+def test_guest_can_launch_free_levels_without_academic_progress(case_slug, level_number):
+    res = create_guest_session(case_slug)
+    assert res.status_code == 201
+    payload = res.json()
+    assert payload["case_slug"] == case_slug
+    assert payload["level_number"] == level_number
 
-    # Attempt Level 3 case
-    res_lvl3 = create_guest_session("level3_direct_case")
-    assert res_lvl3.status_code == 403
+    headers = {"Authorization": f"Bearer {payload['access_token']}"}
+    level_rows = client.get("/api/v1/levels", headers=headers).json()
+    assert [item["unlocked"] for item in level_rows] == [True, True, False, False, False]
+    assert all(item["status"] == "NOT_STARTED" and item["attempts"] == 0 for item in level_rows)
+    assert client.get("/api/v1/me/progress", headers=headers).status_code == 403
 
-    # Attempt non-existent case
+
+@pytest.mark.parametrize(
+    "case_slug",
+    ["level3_elmwood_partnership", "level4_harborlink_grid_systems", "level5_northquay_port_consortium"],
+)
+def test_guest_cannot_start_pro_cases_without_explicit_demo(case_slug):
+    response = create_guest_session(case_slug)
+    assert response.status_code == 403
+    assert "Levels 1 and 2" in response.json()["detail"]
+
+
+def test_guest_unknown_practice_case_returns_404():
     res_unknown = create_guest_session("non_existent_case")
-    assert res_unknown.status_code == 403
+    assert res_unknown.status_code == 404
 
 
 # ---------------------------------------------------------------------------

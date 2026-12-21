@@ -34,6 +34,10 @@ def test_settings_llm_defaults():
     assert settings.LLM_API_KEY is None
     assert settings.LLM_BASE_URL == "https://api.openai.com/v1"
     assert settings.LLM_MODEL == "gpt-4o-mini"
+    assert settings.LLM_JUDGE_MODEL is None
+    assert settings.LLM_OPPOSING_COUNSEL_MODEL is None
+    assert settings.LLM_WITNESS_MODEL is None
+    assert settings.LLM_EVALUATOR_MODEL is None
     assert settings.LLM_TEMPERATURE == 0.2
     assert settings.LLM_MAX_TOKENS == 1000
     assert settings.LLM_TIMEOUT_SECONDS == 30.0
@@ -139,6 +143,7 @@ def test_factory_rejects_mock_llm_in_production():
     """Production must never silently fall back to the mock language model."""
     settings = Settings(
         COURTLY_ENV="production",
+        CORS_ORIGINS="https://courtly.example.edu",
         JWT_SECRET="test-production-secret-that-is-not-the-default",
         LLM_PROVIDER="mock",
     )
@@ -171,6 +176,40 @@ def test_factory_selects_ollama_httpx_configuration():
     assert client.base_url == "http://localhost:11434/v1"
     assert client.model == "qwen2.5:3b"
     assert client.default_timeout_seconds == 120.0
+
+
+def test_factory_selects_models_independently_per_agent_and_keeps_base_default():
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_BASE_URL="http://127.0.0.1:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_JUDGE_MODEL="courtly-qwen2.5-3b-v2-adapter",
+        LLM_EVALUATOR_MODEL="qwen2.5:7b",
+    )
+
+    assert get_llm_client(settings).model == "qwen2.5:3b"
+    assert get_llm_client(settings, agent="judge").model == "courtly-qwen2.5-3b-v2-adapter"
+    assert get_llm_client(settings, agent="opposing_counsel").model == "qwen2.5:3b"
+    assert get_llm_client(settings, agent="witness").model == "qwen2.5:3b"
+    assert get_llm_client(settings, agent="evaluator").model == "qwen2.5:7b"
+
+
+def test_evaluator_model_defaults_to_existing_model_when_unset():
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_EVALUATOR_MODEL=None,
+    )
+
+    assert get_llm_client(settings, agent="evaluator").model == "qwen2.5:3b"
+
+
+def test_factory_rejects_unknown_agent_name():
+    settings = Settings(LLM_PROVIDER="ollama", LLM_API_KEY="ollama-local")
+    with pytest.raises(LLMConfigurationError, match="Unsupported LLM agent"):
+        get_llm_client(settings, agent="judge_and_jury")
 
 
 def test_factory_rejects_missing_ollama_without_mock_fallback():
@@ -293,6 +332,64 @@ def test_ollama_compatible_request_and_response():
     response = asyncio.run(client.complete([LLMMessage(role="user", content="Return valid JSON.")]))
     assert response.text == '{"ok": true}'
     assert response.model == "qwen2.5:3b"
+
+
+def test_httpx_json_completion_requests_provider_json_mode():
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = httpx.Response(200, content=request.content).json()
+        assert body["response_format"] == {"type": "json_object"}
+        return httpx.Response(200, json={
+            "model": "qwen2.5:3b",
+            "choices": [{"message": {"role": "assistant", "content": '{"scores": []}'}}],
+        })
+
+    http_client = httpx.AsyncClient(transport=httpx.MockTransport(mock_handler))
+    client = HTTPXLLMClient(
+        api_key="ollama",
+        base_url="http://localhost:11434/v1",
+        model="qwen2.5:3b",
+        http_client=http_client,
+    )
+    response = asyncio.run(client.complete_json([LLMMessage(role="user", content="Return JSON.")]))
+    assert response.text == '{"scores": []}'
+
+
+def test_httpx_json_completion_sends_strict_json_schema_response_format():
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["score"],
+        "properties": {"score": {"type": "number", "minimum": 0, "maximum": 100}},
+    }
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = httpx.Response(200, content=request.content).json()
+        assert body["response_format"] == {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "courtly_evaluation",
+                "strict": True,
+                "schema": schema,
+            },
+        }
+        return httpx.Response(200, json={
+            "model": "qwen2.5:3b",
+            "choices": [{"message": {"role": "assistant", "content": '{"score": 70}'}}],
+        })
+
+    client = HTTPXLLMClient(
+        api_key="ollama",
+        base_url="http://localhost:11434/v1",
+        model="qwen2.5:3b",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)),
+    )
+    response = asyncio.run(
+        client.complete_json(
+            [LLMMessage(role="user", content="Return the score.")],
+            response_schema=schema,
+        )
+    )
+    assert response.text == '{"score": 70}'
 
 
 # ---------------------------------------------------------------------------

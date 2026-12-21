@@ -1,25 +1,89 @@
+import hmac
+from datetime import timedelta
+
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.auth_sessions import (
+    CSRF_HEADER_NAME,
+    SESSION_COOKIE_NAME,
+    as_utc,
+    csrf_token_for,
+    digest_secret,
+    set_session_cookie,
+    utc_now,
+)
+from app.core.config import settings
 from app.core.roles import ROLE_GUEST
 from app.core.security import ALGORITHM, SECRET_KEY
 from app.db import get_db
+from app.models import AuthSession, User
 from app.models import Session as SessionModel
-from app.models import User
 
-bearer_scheme = HTTPBearer()
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    request: Request,
+    response: Response,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    raw_cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    auth_session: AuthSession | None = None
+    if credentials is not None:
+        try:
+            payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+        except jwt.PyJWTError as exc:
+            raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+    elif raw_cookie:
+        auth_session = db.query(AuthSession).filter(
+            AuthSession.session_token_hash == digest_secret(raw_cookie)
+        ).first()
+        now = utc_now()
+        if (
+            auth_session is None
+            or auth_session.revoked_at is not None
+            or now >= as_utc(auth_session.idle_expires_at)
+            or now >= as_utc(auth_session.absolute_expires_at)
+        ):
+            if auth_session is not None and auth_session.revoked_at is None:
+                auth_session.revoked_at = now
+                db.commit()
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
+
+        if request.method.upper() not in {"GET", "HEAD", "OPTIONS", "TRACE"}:
+            origin = request.headers.get("origin")
+            trusted_origins = set(settings.cors_origins_list)
+            if origin and origin not in trusted_origins:
+                raise HTTPException(status_code=403, detail="Untrusted request origin")
+            supplied_csrf = request.headers.get(CSRF_HEADER_NAME, "")
+            expected_csrf = csrf_token_for(raw_cookie)
+            if not supplied_csrf or not hmac.compare_digest(supplied_csrf, expected_csrf):
+                raise HTTPException(status_code=403, detail="Missing or invalid CSRF token")
+
+        now = utc_now()
+        absolute_expiry = as_utc(auth_session.absolute_expires_at)
+        auth_session.last_seen_at = now
+        auth_session.idle_expires_at = min(
+            absolute_expiry,
+            now + timedelta(minutes=settings.SESSION_IDLE_TIMEOUT_MINUTES),
+        )
+        db.commit()
+        set_session_cookie(response, raw_cookie, auth_session)
+        payload = {"sub": str(auth_session.user_id)}
+        if auth_session.bound_hearing_session_id is not None:
+            payload.update(
+                {
+                    "role": ROLE_GUEST,
+                    "is_guest": True,
+                    "session_id": auth_session.bound_hearing_session_id,
+                }
+            )
+    else:
+        raise HTTPException(status_code=401, detail="Authentication required")
     try:
         user_id = int(payload["sub"])
     except (ValueError, TypeError, KeyError):
@@ -37,6 +101,8 @@ def get_current_user(
 
     user.token_payload = payload
     user._jwt_claims = payload  # type: ignore[attr-defined]
+    if auth_session is not None:
+        user._auth_session = auth_session  # type: ignore[attr-defined]
     return user
 
 
@@ -113,6 +179,13 @@ def get_llm_service():
     return get_llm_client()
 
 
+def get_evaluator_llm_service():
+    """Return the optionally separate model used only for rubric evaluation."""
+    from app.core.llm import get_llm_client
+
+    return get_llm_client(agent="evaluator")
+
+
 def get_context_service():
     """
     FastAPI dependency returning the CourtroomContextService instance.
@@ -156,9 +229,3 @@ def get_orchestrator_service():
     from app.core.orchestration.service import CourtroomOrchestratorService
 
     return CourtroomOrchestratorService()
-
-
-
-
-
-

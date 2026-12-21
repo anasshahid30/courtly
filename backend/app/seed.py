@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.levels import PASS_THRESHOLD
 from app.db import Base, SessionLocal, engine
-from app.models import Case, Level, LevelProgress
+from app.models import Case, Level
 
 DEFAULT_LEVELS = [
     {
@@ -43,46 +43,31 @@ DEFAULT_LEVELS = [
 
 def seed(db: Session | None = None) -> dict[str, int]:
     """
-    Creates levels 1 to 5 and loads all JSON case files from backend/app/data/cases/
-    into the Case table.
-    Removes any Level 6 rows from Level and LevelProgress tables.
-    Converts any existing LOCKED or UNLOCKED rows to NOT_STARTED.
-    Safe to execute multiple times (idempotent).
+    Inserts missing levels 1 to 5 and case files into the database.
+    Existing levels, cases, student records, and progress rows are never changed.
+    Safe to execute multiple times (idempotent and insert-only).
     """
-    Base.metadata.create_all(bind=engine)
     should_close = False
     if db is None:
+        Base.metadata.create_all(bind=engine)
         db = SessionLocal()
         should_close = True
+    else:
+        Base.metadata.create_all(bind=db.get_bind())
 
     stats = {
-        "deleted_level_rows": 0,
-        "deleted_level_progress_rows": 0,
-        "converted_level_progress_rows": 0,
+        "created_level_rows": 0,
+        "preserved_level_rows": 0,
+        "created_case_rows": 0,
+        "preserved_case_rows": 0,
     }
 
     try:
-        # 1. Clean up level 6 rows
-        del_lvl = db.query(Level).filter(Level.number == 6).delete()
-        del_lp = db.query(LevelProgress).filter(LevelProgress.level_number == 6).delete()
-        stats["deleted_level_rows"] = del_lvl
-        stats["deleted_level_progress_rows"] = del_lp
-
-        # 2. Convert existing LOCKED or UNLOCKED rows to NOT_STARTED
-        conv_lp = (
-            db.query(LevelProgress)
-            .filter(LevelProgress.status.in_(["LOCKED", "UNLOCKED"]))
-            .update({LevelProgress.status: "NOT_STARTED"}, synchronize_session=False)
-        )
-        stats["converted_level_progress_rows"] = conv_lp
-
-        # 3. Seed or update Levels 1 to 5
+        # 1. Insert missing levels without normalizing or overwriting existing rows.
         for lvl_info in DEFAULT_LEVELS:
             existing_lvl = db.query(Level).filter(Level.number == lvl_info["number"]).first()
             if existing_lvl:
-                existing_lvl.title = lvl_info["title"]
-                existing_lvl.pass_threshold = lvl_info["pass_threshold"]
-                existing_lvl.certificate_threshold = lvl_info["certificate_threshold"]
+                stats["preserved_level_rows"] += 1
             else:
                 db.add(
                     Level(
@@ -92,8 +77,9 @@ def seed(db: Session | None = None) -> dict[str, int]:
                         certificate_threshold=lvl_info["certificate_threshold"],
                     )
                 )
+                stats["created_level_rows"] += 1
 
-        # 4. Seed or update Cases from JSON files
+        # 2. Insert missing cases; existing case dossiers remain untouched.
         cases_dir = Path(__file__).resolve().parent / "data" / "cases"
         if cases_dir.exists():
             for json_file in cases_dir.glob("*.json"):
@@ -109,11 +95,7 @@ def seed(db: Session | None = None) -> dict[str, int]:
 
                 existing_case = db.query(Case).filter(Case.slug == slug).first()
                 if existing_case:
-                    existing_case.title = title
-                    existing_case.jurisdiction = jurisdiction
-                    existing_case.domain_slug = domain_slug
-                    existing_case.level_number = level_number
-                    existing_case.case_json = case_json_str
+                    stats["preserved_case_rows"] += 1
                 else:
                     db.add(
                         Case(
@@ -125,6 +107,7 @@ def seed(db: Session | None = None) -> dict[str, int]:
                             case_json=case_json_str,
                         )
                     )
+                    stats["created_case_rows"] += 1
 
         db.commit()
         return stats

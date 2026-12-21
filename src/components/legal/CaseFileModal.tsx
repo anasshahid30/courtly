@@ -28,7 +28,7 @@ export function CaseFileModal() {
 
   return (
     <Dialog open={isCaseFileModalOpen} onOpenChange={(open) => !open && closeCaseFileModal()}>
-      <DialogContent className="sm:max-w-[760px] max-h-[85vh] flex flex-col p-6 border-border">
+      <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-[760px] max-h-[85dvh] flex flex-col p-4 sm:p-6 border-border">
         <DialogHeader className="space-y-1 pb-3 border-b border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -42,6 +42,7 @@ export function CaseFileModal() {
                   {activeCaseFile.court || activeCaseFile.proceedingType}
                 </Badge>
               )}
+              {activeCaseFile.isFictional && <Badge variant="outline" className="text-xs">Fictional educational case</Badge>}
             </div>
             <span className="text-xs text-muted-foreground">{activeCaseFile.jurisdiction}</span>
           </div>
@@ -56,14 +57,15 @@ export function CaseFileModal() {
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="grid grid-cols-4 w-full h-9 bg-muted/60 p-1 my-2">
+          <TabsList className="grid grid-cols-3 sm:grid-cols-5 w-full h-auto min-h-9 bg-muted/60 p-1 my-2">
             <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
             <TabsTrigger value="facts" className="text-xs">Facts & Claims</TabsTrigger>
             <TabsTrigger value="witnesses" className="text-xs">Witnesses</TabsTrigger>
+            <TabsTrigger value="preparation" className="text-xs">Preparation</TabsTrigger>
             <TabsTrigger value="provisions" className="text-xs">Statutes & Law</TabsTrigger>
           </TabsList>
 
-          <div className="flex-1 overflow-y-auto py-2 pr-1 space-y-4 text-xs">
+          <div className="flex-1 overflow-y-auto py-2 pr-1 space-y-4 text-sm">
             {/* Tab: Overview */}
             <TabsContent value="overview" className="space-y-4 m-0">
               <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-2">
@@ -74,6 +76,14 @@ export function CaseFileModal() {
                   {activeCaseFile.summary}
                 </p>
               </div>
+              {!!activeCaseFile.learningObjectives?.length && (
+                <div className="p-3 rounded-lg border border-border bg-card space-y-2">
+                  <span className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Learning objectives</span>
+                  <ul className="list-disc pl-5 space-y-1 text-[11px] text-muted-foreground">
+                    {activeCaseFile.learningObjectives.map((objective) => <li key={objective}>{objective}</li>)}
+                  </ul>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg border border-border bg-card space-y-2">
@@ -116,6 +126,17 @@ export function CaseFileModal() {
 
             {/* Tab: Facts */}
             <TabsContent value="facts" className="space-y-3 m-0">
+              {!!activeCaseFile.timeline?.length && (
+                <section className="space-y-2">
+                  <span className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Chronology</span>
+                  {activeCaseFile.timeline.map((event) => (
+                    <div key={event.id} className="p-2.5 rounded-lg border border-border/80 bg-muted/20">
+                      <p className="text-[11px]"><strong className="font-mono">{event.date}</strong> · {event.title}</p>
+                      {event.description && <p className="mt-1 text-[10px] text-muted-foreground">{event.description}</p>}
+                    </div>
+                  ))}
+                </section>
+              )}
               <div className="space-y-2">
                 <span className="font-semibold text-foreground uppercase tracking-wider text-[10px]">
                   Chronological Statement of Facts
@@ -164,6 +185,60 @@ export function CaseFileModal() {
                   </div>
                 ))}
               </div>
+            </TabsContent>
+
+            {/* Tab: Student case preparation */}
+            <TabsContent value="preparation" className="space-y-4 m-0">
+              {activeCaseFile.preparationGuide?.overview && (
+                <section className="p-3 rounded-lg border border-border bg-muted/20 space-y-2">
+                  <h3 className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Case overview</h3>
+                  <p className="text-muted-foreground leading-relaxed">{activeCaseFile.preparationGuide.overview}</p>
+                </section>
+              )}
+              {activeCaseFile.preparationGuide?.canonicalConditionFacts && (
+                <section className="p-3 rounded-lg border border-border bg-card space-y-2">
+                  <h3 className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Condition facts to keep distinct</h3>
+                  {Object.entries(activeCaseFile.preparationGuide.canonicalConditionFacts).map(([label, detail]) => (
+                    <p key={label} className="text-muted-foreground leading-relaxed">
+                      <strong className="capitalize text-foreground">{label.replaceAll('_', ' ')}: </strong>{detail}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {!!activeCaseFile.learningObjectives?.length && (
+                <section className="p-3 rounded-lg border border-border bg-card space-y-2">
+                  <h3 className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Learning objectives</h3>
+                  <ul className="list-disc pl-5 space-y-1.5 text-muted-foreground">
+                    {activeCaseFile.learningObjectives.map((objective) => <li key={objective}>{objective}</li>)}
+                  </ul>
+                </section>
+              )}
+              <section className="space-y-2">
+                <h3 className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Case file materials</h3>
+                {(activeCaseFile.preparationMaterials || []).map((material) => (
+                  <article key={material.title} className="p-3 rounded-lg border border-border bg-card space-y-1.5">
+                    <h4 className="font-semibold text-foreground">{material.title}</h4>
+                    <p className="text-[10px] text-primary">{material.sourceStatus}</p>
+                    <p className="text-muted-foreground leading-relaxed">{material.summary}</p>
+                  </article>
+                ))}
+              </section>
+              {activeCaseFile.preparationGuide?.preparationQuestions && (
+                <section className="p-3 rounded-lg border border-border bg-muted/20 space-y-2">
+                  <h3 className="font-semibold text-foreground uppercase tracking-wider text-[10px]">Student preparation guide</h3>
+                  {activeCaseFile.preparationGuide.documentScopeNote && (
+                    <p className="text-muted-foreground leading-relaxed">{activeCaseFile.preparationGuide.documentScopeNote}</p>
+                  )}
+                  <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground">
+                    {activeCaseFile.preparationGuide.preparationQuestions.map((question) => (
+                      <li key={question}>{question}</li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              {!activeCaseFile.preparationMaterials?.length && !activeCaseFile.preparationGuide && (
+                <p className="text-muted-foreground italic">No preparation materials are available in this dossier.</p>
+              )}
             </TabsContent>
 
             {/* Tab: Statutes & Law */}

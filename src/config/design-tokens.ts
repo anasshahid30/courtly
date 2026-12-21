@@ -8,13 +8,13 @@ export const colors = {
   champagneGold: '#C7A979',
   slateGray: '#667580',
   mutedBorder: '#E5E8E8',
-  
+
   // Semantic
   success: '#237A57',
   warning: '#B78032',
   error: '#B94B4B',
   info: '#356C91',
-  
+
   // Extended
   goldLight: '#D4B88C',
   goldDark: '#A68B5B',

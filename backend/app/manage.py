@@ -45,10 +45,19 @@ def main():
 
     make_admin_parser = subparsers.add_parser("make-admin", help="Promote a user to admin")
     make_admin_parser.add_argument("email", type=str, help="Email of the user to promote")
+    make_admin_parser.add_argument(
+        "--confirm",
+        required=True,
+        help="Type exactly: MAKE ADMIN <email>",
+    )
 
     args = parser.parse_args()
 
     if args.command == "make-admin":
+        expected = f"MAKE ADMIN {args.email.strip().lower()}"
+        if args.confirm.strip() != expected:
+            print(f"Confirmation mismatch. No role changed. Pass --confirm \"{expected}\".")
+            sys.exit(2)
         success = make_admin(args.email)
         sys.exit(0 if success else 1)
 

@@ -20,6 +20,8 @@ import type {
   TranscriptEntry,
   WitnessProfile,
 } from '@/types';
+import { getCaseDisplayTitle, getCriterionDisplayName } from './report-labels.mjs';
+import { buildAssessmentFeedback } from '../../app/performance/report-data.mjs';
 
 // ---------------------------------------------------------------------------
 // 1. User & Profile Adapters
@@ -37,6 +39,7 @@ export function adaptUserToStudentProfile(res: BackendUserResponse): StudentProf
   if (res.role === 'admin') role = 'administrator';
   else if (res.role === 'educator') role = 'educator';
   else if (res.role === 'learner') role = 'student';
+  else if (res.role === 'guest') role = 'guest';
 
   return {
     id: String(res.id),
@@ -89,13 +92,17 @@ export interface BackendSimulationSummary {
   title: string;
   domain_slug: string;
   level_number: number;
+  summary?: string;
+  difficulty?: 'beginner' | 'intermediate' | 'advanced' | 'expert' | 'expert_plus';
+  learning_objectives?: string[];
+  fictional?: boolean;
 }
 
 export function adaptSimulationSummary(s: BackendSimulationSummary): Simulation {
   return {
     id: s.slug || String(s.id),
     title: s.title,
-    description: '',
+    description: s.summary || '',
     legalDomain: {
       id: s.domain_slug,
       name: s.domain_slug.replace(/-/g, ' '),
@@ -117,14 +124,15 @@ export function adaptSimulationSummary(s: BackendSimulationSummary): Simulation 
       legalSystem: 'Common Law',
       isActive: true,
     },
-    difficulty: 'intermediate',
+    difficulty: s.difficulty || 'intermediate',
     targetLevel: s.level_number,
     estimatedDuration: 0,
     availableRoles: [],
-    learningObjectives: [],
+    learningObjectives: s.learning_objectives || [],
     proceedingType: 'Commercial Bench Trial',
     status: 'published',
     tags: [s.domain_slug, `level-${s.level_number}`],
+    isFictional: s.fictional,
     createdAt: '',
     updatedAt: '',
   };
@@ -136,6 +144,7 @@ export interface BackendSimulationDetail extends BackendSimulationSummary {
   parties?: CaseParty[];
   legal_issues?: string[];
   agreed_facts?: string[];
+  disputed_facts?: string[];
 }
 
 export function adaptSimulationDetail(data: BackendSimulationDetail): Simulation {
@@ -168,10 +177,11 @@ export function adaptSimulationDetail(data: BackendSimulationDetail): Simulation
     targetLevel: data.level_number,
     estimatedDuration: 0,
     availableRoles: [],
-    learningObjectives: [],
+    learningObjectives: data.learning_objectives || [],
     proceedingType: 'Commercial Bench Trial',
     status: 'published',
     tags: [data.domain_slug, `level-${data.level_number}`],
+    isFictional: data.fictional,
     createdAt: '',
     updatedAt: '',
   };
@@ -207,14 +217,37 @@ export interface BackendCaseFileResponse {
   }>;
   witnesses?: RawBackendWitness[];
   legal_issues?: string[];
+  learning_objectives?: string[];
+  disputed_facts?: string[];
+  chronology?: Array<{ date?: string; event: string; status?: string }>;
+  fictional?: boolean;
+  student_case_materials?: Array<{
+    title: string;
+    source_status?: string;
+    summary?: string;
+  }>;
+  student_preparation_guide?: {
+    overview?: string;
+    canonical_condition_facts?: Record<string, string>;
+    document_scope_note?: string;
+    preparation_questions?: string[];
+  };
 }
 
 export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: string): CaseFile {
-  const facts = (data.agreed_facts || []).map((factText, idx) => ({
+  const facts = [
+    ...(data.agreed_facts || []).map((factText, idx) => ({
     id: `fact-${idx + 1}`,
     description: typeof factText === 'string' ? factText : JSON.stringify(factText),
     isAgreed: true,
-  }));
+    })),
+    ...(data.disputed_facts || []).map((factText, idx) => ({
+      id: `disputed-fact-${idx + 1}`,
+      description: factText,
+      isAgreed: false,
+      isDisputed: true,
+    })),
+  ];
 
   const evidence: EvidenceItem[] = (data.documents || []).map((doc, idx) => ({
     id: doc.id,
@@ -246,6 +279,27 @@ export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: strin
     evidence,
     witnesses,
     legalIssues: data.legal_issues || [],
+    learningObjectives: data.learning_objectives || [],
+    isFictional: data.fictional,
+    timeline: (data.chronology || []).map((event, idx) => ({
+      id: `timeline-${idx + 1}`,
+      date: event.date || 'Date not supplied',
+      title: event.event,
+      description: event.status || '',
+    })),
+    preparationMaterials: (data.student_case_materials || []).map((item) => ({
+      title: item.title,
+      sourceStatus: item.source_status || '',
+      summary: item.summary || '',
+    })),
+    preparationGuide: data.student_preparation_guide
+      ? {
+          overview: data.student_preparation_guide.overview || '',
+          canonicalConditionFacts: data.student_preparation_guide.canonical_condition_facts,
+          documentScopeNote: data.student_preparation_guide.document_scope_note,
+          preparationQuestions: data.student_preparation_guide.preparation_questions || [],
+        }
+      : undefined,
   };
 }
 
@@ -260,6 +314,7 @@ export interface BackendLevelItem {
   pass_threshold: number;
   certificate_threshold: number | null;
   status: string;
+  unlocked?: boolean;
   best_score: number | null;
   attempts: number;
 }
@@ -294,8 +349,11 @@ export interface BackendSessionResponse {
   id: number;
   user_id: number;
   case_slug: string;
+  student_side?: 'plaintiff_counsel' | 'defendant_counsel';
   level_number: number;
   status: string;
+  completed_early?: boolean;
+  evaluation_pending?: boolean;
   created_at: string | null;
   current_stage?: number;
   scores?: Array<{
@@ -311,13 +369,16 @@ export function adaptSessionToSimulationSession(
   role?: string,
   difficulty?: string
 ): SimulationSession {
+  const completed = session.status === 'COMPLETED' || session.status === 'EARLY_COMPLETED';
   return {
     id: String(session.id),
     simulationId: session.case_slug,
     userId: String(session.user_id),
-    userRole: role || 'plaintiff_counsel',
+    userRole: session.student_side || role || 'plaintiff_counsel',
     difficulty: difficulty || 'intermediate',
-    status: session.status === 'COMPLETED' ? 'completed' : 'active',
+    status: completed ? 'completed' : 'active',
+    earlyEvaluationPending: Boolean(session.evaluation_pending || session.status === 'EARLY_FINALIZING'),
+    completedEarly: Boolean(session.completed_early || session.status === 'EARLY_COMPLETED'),
     currentStageIndex: session.current_stage ?? 0,
     transcript: [],
     startedAt: session.created_at || '',
@@ -332,6 +393,7 @@ export interface BackendTurnResponse {
   stage_index: number;
   text: string;
   created_at: string;
+  generation_source?: string;
 }
 
 export function adaptTurnToTranscriptEntry(turn: BackendTurnResponse): TranscriptEntry {
@@ -374,6 +436,7 @@ export function adaptTurnToTranscriptEntry(turn: BackendTurnResponse): Transcrip
       : '',
     text: turn.text,
     stage: String(turn.stage_index),
+    generationSource: turn.generation_source || 'legacy',
   };
 }
 
@@ -406,15 +469,36 @@ export function adaptObjectionToJudicialRuling(obj: BackendObjectionResponse): J
 
 export interface BackendSessionReportResponse {
   case_slug: string;
+  case_title?: string;
+  student_name?: string | null;
   level: number;
   level_number: number;
   criterion_scores: Array<{
     criterion_code: string;
-    score: number;
+    score: number | null;
     explanation: string;
+    feedback?: string | null;
+    assessment_status?: 'assessed' | 'insufficient_evidence' | 'not_observed' | 'not_assessed';
+    evidence_quote?: string | null;
+    assessment_method?: string;
+    rubric_version?: string;
+    behaviour_breakdown?: SkillScore['behaviourBreakdown'] | unknown[];
   }>;
-  overall_score: number;
-  passed: boolean;
+  overall_score: number | null;
+  passed: boolean | null;
+  completed_early?: boolean;
+  completed_stage?: number;
+  provisional?: boolean;
+  session_type?: 'early' | 'full';
+  completion_status?: string;
+  assessment_available?: boolean;
+  assessment_coverage?: number;
+  criteria_count?: number;
+  scored_criteria_count?: number;
+  assessment_message?: string | null;
+  session_summary?: string[];
+  assessment_method?: string;
+  rubric_version?: string;
 }
 
 export function adaptSessionReportToPerformanceReport(
@@ -422,20 +506,43 @@ export function adaptSessionReportToPerformanceReport(
   sessionId: string
 ): PerformanceReport {
   const skills: SkillScore[] = (data.criterion_scores || []).map((cs) => ({
-    name: cs.criterion_code.replace(/_/g, ' '),
+    skillCategory: cs.criterion_code,
+    name: getCriterionDisplayName(cs.criterion_code),
     score: cs.score,
     maxScore: 100,
-    feedback: cs.explanation,
+    description: cs.explanation,
+    feedback: cs.feedback ?? undefined,
+    assessmentStatus: cs.assessment_status ?? 'assessed',
+    evidenceQuote: cs.evidence_quote ?? null,
+    assessmentMethod: cs.assessment_method ?? data.assessment_method ?? 'legacy',
+    rubricVersion: cs.rubric_version ?? data.rubric_version ?? 'legacy',
+    behaviourBreakdown: Array.isArray(cs.behaviour_breakdown) ? null : cs.behaviour_breakdown ?? null,
   }));
+  const assessmentFeedback = buildAssessmentFeedback(skills);
 
   return {
     id: `rep-${sessionId}`,
     sessionId,
+    simulationTitle: data.case_title || getCaseDisplayTitle(data.case_slug),
+    studentName: data.student_name ?? undefined,
     overallScore: data.overall_score,
+    passed: data.passed,
+    provisional: Boolean(data.provisional || data.completed_early),
+    completedEarly: Boolean(data.completed_early),
+    completedStage: data.completed_stage,
+    completionStatus: data.completion_status,
+    assessmentAvailable: data.assessment_available ?? true,
+    assessmentCoverage: data.assessment_coverage ?? (data.criterion_scores || []).length,
+    criteriaCount: data.criteria_count ?? 8,
+    scoredCriteriaCount: data.scored_criteria_count ?? (data.criterion_scores || []).filter((item) => item.score !== null).length,
+    assessmentMessage: data.assessment_message ?? undefined,
+    sessionSummary: data.session_summary ?? [],
+    assessmentMethod: data.assessment_method ?? 'legacy',
+    rubricVersion: data.rubric_version ?? 'legacy',
     skills,
     skillScores: skills,
-    strengths: [],
-    improvements: [],
+    strengths: assessmentFeedback.strengths,
+    improvements: assessmentFeedback.improvements,
     keyMoments: [],
     completedAt: new Date().toISOString(),
     isDemo: false,
@@ -448,7 +555,7 @@ export function adaptSessionReportToPerformanceReport(
 
 export interface BackendCertificateResponse {
   id: number;
-  user_id: number;
+  user_id?: number;
   score: number;
   verification_code: string;
   issued_at: string | null;
@@ -459,14 +566,16 @@ export interface BackendCertificateResponse {
 export function adaptCertificateToCertificateRecord(cert: BackendCertificateResponse): CertificateRecord {
   return {
     id: String(cert.id),
-    title: 'Certificate of Advocacy Excellence',
+    title: 'Courtly Honors Certificate',
     levelNumber: 5,
-    jurisdiction: 'Commonwealth',
-    legalDomain: 'Commercial Advocacy',
+    jurisdiction: 'Pakistan',
+    legalDomain: 'Business and Commercial Law',
     status: 'issued',
     verificationId: cert.verification_code,
     assessmentScore: cert.score,
+    recipientName: cert.recipient_name,
+    recipientEmail: cert.recipient_email,
     issueDate: cert.issued_at || '',
-    accreditationNote: 'Formally verified credential in Courtly Registry',
+    accreditationNote: 'Awarded after passing all five levels with an average best score of at least 90%.',
   };
 }

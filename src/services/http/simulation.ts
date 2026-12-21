@@ -67,9 +67,10 @@ export class HttpSimulationService implements SimulationService {
     }
   }
 
-  async getCaseFile(simulationId: string): Promise<CaseFile | null> {
+  async getCaseFile(simulationId: string, activeSessionId?: string): Promise<CaseFile | null> {
     try {
-      const data = await apiFetch<BackendCaseFileResponse>(`/api/v1/simulations/${simulationId}/case-file`);
+      const query = activeSessionId ? `?session_id=${encodeURIComponent(activeSessionId)}` : '';
+      const data = await apiFetch<BackendCaseFileResponse>(`/api/v1/simulations/${simulationId}/case-file${query}`);
       return adaptCaseFile(data, simulationId);
     } catch {
       return null;

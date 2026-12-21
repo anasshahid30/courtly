@@ -11,6 +11,7 @@ class PartyContext(BaseModel):
     role: str
     counsel: str
     description: str
+    authorized_representative: str | None = None
 
 
 class WitnessContext(BaseModel):
@@ -21,6 +22,7 @@ class WitnessContext(BaseModel):
     role: str
     background: str
     statement_summary: str
+    party: str | None = None
 
 
 class EvidenceContext(BaseModel):
@@ -42,8 +44,12 @@ class CaseContext(BaseModel):
     jurisdiction: str
     domain_slug: str
     level_number: int
+    summary: str = ""
     parties: list[PartyContext] = Field(default_factory=list)
     agreed_facts: list[str] = Field(default_factory=list)
+    disputed_facts: list[str] = Field(default_factory=list)
+    party_positions: list[str] = Field(default_factory=list)
+    requested_remedies: list[str] = Field(default_factory=list)
     legal_issues: list[str] = Field(default_factory=list)
     witnesses: list[WitnessContext] = Field(default_factory=list)
     evidence_bundle: list[EvidenceContext] = Field(default_factory=list)

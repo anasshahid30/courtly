@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useAppStore } from '@/lib/store';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 import {
   Dialog,
   DialogContent,
@@ -24,43 +25,43 @@ const OBJECTION_TYPES = [
   {
     code: 'leading',
     type: 'Leading the Witness',
-    rule: 'CPR Part 32 / Common Law Evidence',
-    description: 'Opposing counsel is putting answers directly into the witness’s mouth during direct examination.',
+    rule: 'Exercise concern; check case sources',
+    description: 'Opposing counsel is suggesting the answer during a question asked by the student.',
   },
   {
     code: 'hearsay',
     type: 'Hearsay',
-    rule: 'Civil Evidence Act 1995',
-    description: 'The witness is relaying an out-of-court statement without establishing statutory exception or notice.',
+    rule: 'Exercise concern; check case sources',
+    description: 'The witness is repeating a statement made outside the hearing and may not have observed the fact directly.',
   },
   {
     code: 'relevance',
     type: 'Relevance',
-    rule: 'CPR Rule 32.1',
+    rule: 'Exercise concern; check case sources',
     description: 'The line of questioning has no bearing on the contractual breach or mitigation in dispute.',
   },
   {
     code: 'speculation',
     type: 'Speculation',
-    rule: 'Opinion Evidence Rule',
+    rule: 'Exercise concern; check case sources',
     description: 'The witness is being asked to guess or offer opinion testimony outside their personal knowledge.',
   },
   {
     code: 'lack_of_foundation',
     type: 'Lack of Foundation',
-    rule: 'Authentication & Personal Knowledge',
+    rule: 'Case record and personal knowledge',
     description: 'Counsel has not established a factual foundation or personal knowledge before questioning on this point.',
   },
   {
     code: 'argumentative',
     type: 'Argumentative / Badgering',
-    rule: 'Advocacy Ethics',
+    rule: 'Respectful advocacy',
     description: 'Counsel is arguing legal conclusions with the witness rather than eliciting factual evidence.',
   },
   {
     code: 'other',
     type: 'Other Procedural Objection',
-    rule: 'Courtroom Procedure',
+    rule: 'Simulation procedure',
     description: 'Another procedural or evidentiary objection with specific grounds stated below.',
   },
 ];
@@ -87,7 +88,7 @@ export function ObjectionModal() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const isRealSession = isGuestMode || process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
+  const isRealSession = isGuestMode || !IS_MOCK_MODE;
   const activeBackendSessionId = activeSession?.id || guestSession?.id || null;
   const selectedOption = OBJECTION_TYPES.find((o) => o.type === selectedType) || OBJECTION_TYPES[0];
 
@@ -98,7 +99,7 @@ export function ObjectionModal() {
     if (isRealSession) {
       const trimmedGrounds = grounds.trim();
       if (!trimmedGrounds) {
-        setSubmitError('Please provide the legal grounds supporting your objection.');
+        setSubmitError('Please explain the case-record or source-based grounds for your objection.');
         return;
       }
 
@@ -204,7 +205,7 @@ export function ObjectionModal() {
     const judgeName = 'The Hon. Justice Robert Vance';
     const judgeShort = 'Justice Vance';
 
-    const objectionText = `Objection, My Lord. Grounds: ${selectedType}. ${grounds ? grounds : 'Counsel’s question is improper at this stage.'}`;
+    const objectionText = `Objection, Your Honour. Grounds: ${selectedType}. ${grounds ? grounds : 'The question may be improper at this stage.'}`;
     addTranscriptEntry({
       id: `obj-tr-${Date.now()}`,
       speakerId: 'part-student',
@@ -268,7 +269,7 @@ export function ObjectionModal() {
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Intervene before the Judge to challenge improper questions, inadmissible hearsay, or procedural violations.
+            This is an educational exercise. Explain the issue using the case record. Courtly does not assume a jurisdiction-specific evidence rule unless a verified source is supplied.
           </DialogDescription>
         </DialogHeader>
 
@@ -309,7 +310,7 @@ export function ObjectionModal() {
                 if (submitError) setSubmitError(null);
               }}
               disabled={isSubmitting}
-              placeholder="State the evidentiary basis for your objection..."
+              placeholder="Explain the case facts or verified source that supports your objection..."
               className="text-xs h-18 resize-none"
             />
           </div>

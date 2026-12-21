@@ -16,21 +16,30 @@ import sys
 from pathlib import Path
 
 
-async def run_seed(force: bool = False) -> None:
+async def run_seed(
+    force: bool = False,
+    store_path: str | None = None,
+    allow_mock: bool = False,
+) -> None:
     from app.core.rag.config import get_rag_settings
     from app.core.rag.embeddings import get_embedding_provider
     from app.core.rag.ingestor import DocumentIngestor
-    from app.core.rag.store import get_vector_store
+    from app.core.rag.store import SQLiteVectorStore
 
     settings = get_rag_settings()
     reason = settings.unavailable_reason
 
     if reason:
-        print(f"[RAG seed] WARNING: {reason}")
-        print("[RAG seed] Proceeding with mock provider for testing purposes.")
+        raise SystemExit(f"[RAG seed] Refusing to create an index: {reason}")
 
-    store = get_vector_store(settings.VECTOR_STORE_PATH)
     provider = get_embedding_provider(settings)
+    if provider.provider_name == "mock" and not allow_mock:
+        raise SystemExit(
+            "[RAG seed] Refusing mock embeddings. Set --allow-mock only for an isolated test/offline index."
+        )
+
+    target_path = store_path or settings.VECTOR_STORE_PATH
+    store = SQLiteVectorStore(db_path=target_path)
 
     ingestor = DocumentIngestor(
         store=store,
@@ -45,7 +54,7 @@ async def run_seed(force: bool = False) -> None:
         sys.exit(1)
 
     print(f"[RAG seed] Ingesting from: {corpus_dir}")
-    print(f"[RAG seed] Vector store: {settings.VECTOR_STORE_PATH}")
+    print(f"[RAG seed] Vector store: {Path(target_path).expanduser().resolve()}")
     print(f"[RAG seed] Embedding model: {provider.model_name}")
 
     report = await ingestor.ingest_directory(corpus_dir, force_reingest=force)
@@ -67,7 +76,7 @@ async def run_seed(force: bool = False) -> None:
     doc_count = store.document_count()
     chunk_count = store.chunk_count()
     print(f"\n[RAG seed] Index status: {doc_count} documents, {chunk_count} chunks")
-    print(f"[RAG seed] Persistence: {settings.VECTOR_STORE_PATH}")
+    print(f"[RAG seed] Persistence: {Path(target_path).expanduser().resolve()}")
 
     if report.documents_failed > 0:
         print("[RAG seed] COMPLETED WITH ERRORS")
@@ -83,5 +92,16 @@ if __name__ == "__main__":
         "--force", action="store_true",
         help="Re-ingest documents even if content hash is unchanged."
     )
+    parser.add_argument(
+        "--store-path",
+        help="Optional SQLite target (use a temporary path for an isolated test index).",
+    )
+    parser.add_argument(
+        "--allow-mock",
+        action="store_true",
+        help="Explicitly allow hash embeddings for isolated tests only; never use for real mode.",
+    )
     args = parser.parse_args()
-    asyncio.run(run_seed(force=args.force))
+    asyncio.run(
+        run_seed(force=args.force, store_path=args.store_path, allow_mock=args.allow_mock)
+    )

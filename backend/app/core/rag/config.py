@@ -13,6 +13,8 @@ from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_BACKEND_ROOT = Path(__file__).resolve().parents[3]
+
 
 class RAGSettings(BaseSettings):
     """RAG-specific configuration loaded from environment variables."""
@@ -34,7 +36,9 @@ class RAGSettings(BaseSettings):
     # ── Embedding provider ────────────────────────────────────────────────
     # Supported values: "local_onnx" | "openai" | "mock"
     # "mock" uses a deterministic hash-based embedding (testing/offline only).
-    EMBEDDING_PROVIDER: str = "mock"
+    # Real local semantic embeddings are the default. Mock hashing must be an
+    # explicit test/offline choice and is never selected as a silent fallback.
+    EMBEDDING_PROVIDER: str = "local_onnx"
 
     # OpenAI-compatible embedding model name
     EMBEDDING_MODEL: str = "text-embedding-3-small"
@@ -49,27 +53,30 @@ class RAGSettings(BaseSettings):
     # Expected vector dimension — validated against stored index to detect
     # incompatible model switches. text-embedding-3-small produces 1536 dims.
     EMBEDDING_DIMENSION: int = 1536
-    LOCAL_EMBEDDING_MODEL_PATH: str = "./models/multilingual-e5-small"
+    LOCAL_EMBEDDING_MODEL_PATH: str = str(_BACKEND_ROOT / "models" / "multilingual-e5-small")
 
     # ── Vector store ──────────────────────────────────────────────────────
     # SQLite database file for the vector store.
     # Defaults to a sibling file next to courtly.db.
-    VECTOR_STORE_PATH: str = "./courtly_rag.db"
+    VECTOR_STORE_PATH: str = str(_BACKEND_ROOT / "courtly_rag.db")
 
     # ── Retrieval parameters ──────────────────────────────────────────────
     # Number of top passages to return per query.
     RAG_TOP_K: int = 5
 
-    # Minimum cosine similarity score for a result to be included.
-    # Range: 0.0–1.0. Set to 0.0 to disable threshold filtering.
-    RAG_SCORE_THRESHOLD: float = 0.30
+    # Minimum combined cosine/lexical score for a result to be included.
+    # Calibrated against the synthetic teaching corpus to reject unrelated
+    # queries while preserving the tested contract-law paraphrases.
+    RAG_SCORE_THRESHOLD: float = 0.70
 
     # Hybrid retrieval combines vector cosine similarity with lexical keyword matching
     # so exact legal terms and offline mock mode retrieve relevant passages accurately.
     RAG_HYBRID_ENABLED: bool = True
 
     # Maximum seconds to wait for retrieval before failing open in courtroom turns.
-    RAG_RETRIEVAL_TIMEOUT_SECONDS: float = 5.0
+    # First local E5 session construction has measured 2.3–4.5s on this host.
+    # Keep room for cold-start variance while retaining a bounded fail-open.
+    RAG_RETRIEVAL_TIMEOUT_SECONDS: float = 10.0
 
     # ── Chunking parameters ───────────────────────────────────────────────
     # Approximate character target per chunk (not a hard limit).
@@ -82,6 +89,13 @@ class RAGSettings(BaseSettings):
     @classmethod
     def normalise_provider(cls, v: str) -> str:
         return v.strip().lower()
+
+    @field_validator("LOCAL_EMBEDDING_MODEL_PATH", "VECTOR_STORE_PATH", mode="after")
+    @classmethod
+    def resolve_backend_relative_path(cls, value: str) -> str:
+        """Resolve relative RAG paths from backend root, independent of process CWD."""
+        path = Path(value).expanduser()
+        return str(path if path.is_absolute() else (_BACKEND_ROOT / path).resolve())
 
     @property
     def is_production(self) -> bool:

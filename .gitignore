@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-courtly-presentation/
 /out/
 
 # production
@@ -60,6 +61,24 @@ yarn-error.log*
 *.sqlite3
 *.pem
 *.key
+
+# Local configuration and generated/runtime artifacts (preserve locally; do not publish)
+/backend/.pytest-*/
+/backend/legal sources/
+/courtly-worktree-security-upgrade/
+/data/training/
+/data/benchmarks/
+/public/mediapipe/wasm/
+*.webm
+
+# Python environments/caches and nested frontend build dependencies
+**/.venv/
+**/venv/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/node_modules/
+**/.next/
 
 # vercel
 .vercel

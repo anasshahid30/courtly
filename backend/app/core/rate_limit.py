@@ -11,12 +11,14 @@ from fastapi import HTTPException
 # store these attempt records in a persistent store or distributed cache
 # such as Redis or PostgreSQL.
 _failed_attempts: dict[str, list[datetime]] = defaultdict(list)
+_login_attempts_by_ip: dict[str, list[datetime]] = defaultdict(list)
+_registration_attempts_by_ip: dict[str, list[datetime]] = defaultdict(list)
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_WINDOW = timedelta(minutes=15)
 
 
-def check_login_rate_limit(email: str) -> None:
+def check_login_rate_limit(email: str, client_ip: str | None = None) -> None:
     """
     Checks if an email has accumulated 5 or more failed login attempts
     within the last 15 minutes. If so, raises HTTP 429.
@@ -34,6 +36,25 @@ def check_login_rate_limit(email: str) -> None:
             status_code=429,
             detail="Too many failed login attempts. Please try again in 15 minutes.",
         )
+
+    if client_ip:
+        now = datetime.now(UTC)
+        cutoff = now - LOCKOUT_WINDOW
+        attempts = [ts for ts in _login_attempts_by_ip[client_ip] if ts > cutoff]
+        if len(attempts) >= 50:
+            raise HTTPException(status_code=429, detail="Too many login attempts from this network. Please try again later.")
+        attempts.append(now)
+        _login_attempts_by_ip[client_ip] = attempts
+
+
+def check_registration_rate_limit(client_ip: str) -> None:
+    now = datetime.now(UTC)
+    cutoff = now - LOCKOUT_WINDOW
+    attempts = [ts for ts in _registration_attempts_by_ip[client_ip] if ts > cutoff]
+    if len(attempts) >= 10:
+        raise HTTPException(status_code=429, detail="Too many registration attempts. Please try again later.")
+    attempts.append(now)
+    _registration_attempts_by_ip[client_ip] = attempts
 
 
 def record_failed_login(email: str) -> None:
@@ -111,11 +132,38 @@ def check_rag_rate_limit(user_id: int) -> None:
     _rag_search_attempts[user_id] = valid_attempts
 
 
+_expensive_request_attempts: dict[tuple[str, int], list[datetime]] = defaultdict(list)
+
+
+def check_expensive_rate_limit(
+    user_id: int,
+    operation: str,
+    *,
+    limit: int,
+    window: timedelta = timedelta(minutes=1),
+) -> None:
+    """Apply a bounded authenticated per-user rate to expensive AI/media work."""
+    key = (operation, user_id)
+    now = datetime.now(UTC)
+    cutoff = now - window
+    attempts = [timestamp for timestamp in _expensive_request_attempts[key] if timestamp > cutoff]
+    if len(attempts) >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many {operation.replace('_', ' ')} requests. Please wait before trying again.",
+            headers={"Retry-After": str(max(1, int(window.total_seconds())))},
+        )
+    attempts.append(now)
+    _expensive_request_attempts[key] = attempts
+
+
 def clear_all_rate_limits() -> None:
     """
     Clears all recorded rate limits. Useful for test cleanup.
     """
     _failed_attempts.clear()
+    _login_attempts_by_ip.clear()
+    _registration_attempts_by_ip.clear()
     _guest_creation_attempts.clear()
     _rag_search_attempts.clear()
-
+    _expensive_request_attempts.clear()

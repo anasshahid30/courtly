@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/courtroom/layout,_N_T_/courtroom/page,_N_T_/courtroom"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/courtroom/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 49216,
+    "slots": {
+      "children": {
+        "hints": 49248,
+        "slots": {
+          "children": {
+            "hints": 49312,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/58aa62e5b6e61d4b452c829181665ce1de78ac7063a65043e76b7a726d875bea/$/courtroom",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/courtroom/page"
+    },
+    "isFallback": false
+  }
+}

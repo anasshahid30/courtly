@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/client-consultation/layout,_N_T_/client-consultation/page,_N_T_/client-consultation"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/client-consultation/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 49216,
+    "slots": {
+      "children": {
+        "hints": 49248,
+        "slots": {
+          "children": {
+            "hints": 49312,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7a83d147807aa59c83849f649cf8bfbde4f8c9962c683c2d4dbfe3b297a39dcb/$/client-consultation",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/client-consultation/page"
+    },
+    "isFallback": false
+  }
+}

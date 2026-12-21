@@ -2,7 +2,7 @@ from app.core.context.models import CourtroomContext
 
 STAGE_NAMES: dict[int, str] = {
     0: "Preliminary Submissions",
-    1: "Claimant Opening Submissions",
+    1: "Opening Submissions",
     2: "Examination-in-Chief",
     3: "Cross-Examination",
     4: "Closing Submissions",
@@ -10,9 +10,9 @@ STAGE_NAMES: dict[int, str] = {
 }
 
 SPEAKER_LABELS: dict[str, str] = {
-    "learner": "CLAIMANT ADVOCATE (Student)",
+    "learner": "STUDENT ADVOCATE",
     "judge": "PRESIDING JUDGE",
-    "opposing_counsel": "DEFENDANT COUNSEL (Opposing Counsel)",
+    "opposing_counsel": "OPPOSING COUNSEL",
     "witness": "WITNESS",
 }
 
@@ -22,8 +22,14 @@ def get_stage_name(stage_index: int) -> str:
     return STAGE_NAMES.get(stage_index, f"Stage {stage_index}")
 
 
-def get_speaker_label(speaker_type: str) -> str:
+def get_speaker_label(speaker_type: str, context: CourtroomContext | None = None) -> str:
     """Returns a standardized display label for a courtroom participant."""
+    if context and speaker_type.lower().strip() in {"learner", "opposing_counsel"}:
+        student = next((p for p in context.case.parties if p.counsel == context.session.student_role), None)
+        opponent = next((p for p in context.case.parties if student and p.id != student.id), None)
+        party = student if speaker_type.lower().strip() == "learner" else opponent
+        if party:
+            return f"{party.role.upper()} ADVOCATE ({'Student' if party is student else 'Opposing Counsel'})"
     return SPEAKER_LABELS.get(speaker_type.lower().strip(), speaker_type.upper())
 
 
@@ -55,6 +61,19 @@ class CourtroomContextFormatter:
             f"Legal Domain: {context.case.domain_slug}\n"
             f"Level: {context.case.level_number}"
         )
+        if target_role in {"judge", "opposing_counsel"}:
+            level = context.case.level_number
+            level_guidance = {
+                1: "Beginner: use clear procedural language and keep arguments focused on a small number of stated facts. The Judge may give concise procedural guidance; Counsel should make a manageable, fact-grounded response.",
+                2: "Intermediate: expect conflicting commercial documents, product-condition questions, and remedies. The Judge should ask for clear evidence links; Counsel should address the document's scope and competing inferences.",
+                3: "Advanced: expect partnership records, credibility, and cross-examination issues. The Judge should require careful separation of testimony, records, and inference; Counsel should develop a reasoned challenge without overstating the record.",
+                4: "Expert: expect technical evidence and competing contractual interpretations. The Judge should test each position neutrally against the record; Counsel should address alternative readings and causation with precision.",
+                5: "Expert+: expect multiple interacting commercial issues and remedies. The Judge should give a disciplined, record-based analysis; Counsel should make sophisticated, responsive arguments while remaining within established facts.",
+            }.get(level)
+            if level_guidance:
+                sections.append(f"=== DIFFICULTY EXPECTATIONS (NOT A SCORING RULE) ===\n{level_guidance} The difficulty level never changes the facts, evidence rules, neutrality, or scoring criteria.")
+        if context.case.summary:
+            sections.append("=== CASE SUMMARY ===\n" + context.case.summary)
 
         # -------------------------------------------------------------------
         # 2. Parties & Legal Representation
@@ -88,6 +107,14 @@ class CourtroomContextFormatter:
             + notice
         )
 
+        if context.case.disputed_facts:
+            disputed_lines = [f"[{i}] {fact}" for i, fact in enumerate(context.case.disputed_facts, start=1)]
+            sections.append(
+                "=== DISPUTED FACTUAL QUESTIONS (NOT ESTABLISHED FACTS) ===\n"
+                + "\n".join(disputed_lines)
+                + "\nTreat each item as unresolved unless the hearing record establishes otherwise."
+            )
+
         # -------------------------------------------------------------------
         # 4. Legal Issues in Dispute
         # -------------------------------------------------------------------
@@ -98,6 +125,16 @@ class CourtroomContextFormatter:
             "=== LEGAL ISSUES IN DISPUTE ===\n"
             + ("\n".join(issues_text) if issues_text else "(None specified.)")
         )
+
+        if context.case.party_positions:
+            positions = [f"- {position}" for position in context.case.party_positions]
+            sections.append(
+                "=== COMPETING PARTY POSITIONS (ADVOCACY, NOT ESTABLISHED FACT) ===\n"
+                + "\n".join(positions)
+            )
+        if context.case.requested_remedies:
+            remedies = [f"- {remedy}" for remedy in context.case.requested_remedies]
+            sections.append("=== REQUESTED REMEDIES (POSITIONS, NOT FINDINGS) ===\n" + "\n".join(remedies))
 
         # -------------------------------------------------------------------
         # 5. Witnesses & Statements
@@ -120,23 +157,25 @@ class CourtroomContextFormatter:
 
         evidence_sections = ["=== EVIDENCE & DOCUMENTARY EXHIBITS ==="]
         if presented:
-            presented_lines = ["-- ADMITTED ON RECORD (FORMALLY PRESENTED) --"]
+            presented_lines = [
+                "-- PRESENTED IN COURTROOM (JUDICIAL ADMISSION STATUS NOT RECORDED) --"
+            ]
             for doc in presented:
                 ts = (
                     doc.presented_at.strftime("%Y-%m-%d %H:%M:%S UTC")
                     if doc.presented_at
-                    else "Admitted"
+                    else "Presentation time not recorded"
                 )
                 presented_lines.append(
-                    f"• [ADMITTED] ID: {doc.id} | Title: \"{doc.title}\"\n"
+                    f"• [PRESENTED; ADMISSION NOT RECORDED] ID: {doc.id} | Title: \"{doc.title}\"\n"
                     f"  Presented At: {ts}\n"
                     f"  Description: {doc.description}"
                 )
             evidence_sections.append("\n".join(presented_lines))
         else:
             evidence_sections.append(
-                "-- ADMITTED ON RECORD (FORMALLY PRESENTED) --\n"
-                "(None. No documentary exhibits have been formally presented yet.)"
+                "-- PRESENTED IN COURTROOM (JUDICIAL ADMISSION STATUS NOT RECORDED) --\n"
+                "(None. No documentary exhibits have been presented.)"
             )
 
         if unpresented:
@@ -205,7 +244,7 @@ class CourtroomContextFormatter:
             transcript_lines.append("(No courtroom dialogue recorded yet.)")
         else:
             for t in context.transcript:
-                speaker_tag = get_speaker_label(t.speaker_type)
+                speaker_tag = get_speaker_label(t.speaker_type, context)
                 transcript_lines.append(
                     f"[Turn {t.sequence_no} | Stage {t.stage_index}: {t.stage_name}] {speaker_tag}:\n"
                     f"\"{t.text}\""
@@ -214,7 +253,8 @@ class CourtroomContextFormatter:
         transcript_lines.append(
             "\nADVOCACY BOUNDARY NOTICE: Submissions by the Student Advocate or Opposing Counsel "
             "are oral arguments and advocacy positions, NOT established facts. Only agreed case facts and "
-            "admitted evidence constitute established truth."
+            "evidence with an explicit judicial-admission record may be treated as established truth. "
+            "The current session schema records exhibit presentation but not judicial admission."
         )
         sections.append("\n\n".join(transcript_lines))
 
@@ -232,13 +272,14 @@ class CourtroomContextFormatter:
                     "or submissions strictly according to established case facts and relevant evidence."
                 )
             elif target_role_clean in ("opposing_counsel", "counsel"):
-                def_party = next((p for p in context.case.parties if p.role.lower() == "defendant"), None)
-                opp_counsel = def_party.counsel if def_party else "Eleanor Davies KC"
-                opp_client = def_party.name if def_party else "Defendant Solis Logistics Corp"
+                student_party = next((p for p in context.case.parties if p.counsel == context.session.student_role), None)
+                opp_party = next((p for p in context.case.parties if student_party and p.id != student_party.id), None)
+                opp_counsel = opp_party.counsel if opp_party else "Opposing Counsel"
+                opp_client = opp_party.name if opp_party else "the opposing party"
                 sections.append(
                     "=== ROLE DIRECTIVE: OPPOSING COUNSEL ===\n"
-                    f"You are Opposing Counsel ({opp_counsel} representing {opp_client}).\n"
-                    "Zealously advocate for your client, test Claimant assertions, and raise appropriate evidentiary "
+                    f"You are Opposing Counsel ({opp_counsel} representing {opp_client}, the {opp_party.role if opp_party else 'opposing'} party).\n"
+                    "Zealously advocate for your client, test the Student Advocate's assertions, and raise appropriate evidentiary "
                     "challenges when rules of procedure are breached, staying strictly within established case facts."
                 )
             elif target_role_clean == "witness":

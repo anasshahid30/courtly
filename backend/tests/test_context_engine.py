@@ -144,7 +144,7 @@ def test_session_metadata_retrieval():
     with SessionLocal() as db:
         ctx_adv = service.build_context(session_id, user, db)
     assert ctx_adv.session.current_stage == 1
-    assert ctx_adv.session.current_stage_name == "Claimant Opening Submissions"
+    assert ctx_adv.session.current_stage_name == "Opening Submissions"
 
 
 # ===========================================================================
@@ -207,7 +207,7 @@ def test_proper_speaker_role_attribution():
     # Verify formatted prompt labels
     assert "PRESIDING JUDGE" in prompt_text
     assert "CLAIMANT ADVOCATE (Student)" in prompt_text
-    assert "DEFENDANT COUNSEL (Opposing Counsel)" in prompt_text
+    assert "DEFENDANT ADVOCATE (Opposing Counsel)" in prompt_text
     assert "WITNESS" in prompt_text
 
 
@@ -216,7 +216,7 @@ def test_proper_speaker_role_attribution():
 # ===========================================================================
 
 def test_evidence_distinction_available_vs_presented():
-    """Evidence is strictly bifurcated into admitted on record vs unpresented document bundle."""
+    """Evidence distinguishes courtroom presentation from unpresented bundle materials."""
     token, _user_id, user = register_learner("evidence")
     session_id = create_session_for_user(token)
 
@@ -240,6 +240,20 @@ def test_evidence_distinction_available_vs_presented():
     )
     assert pres_res.status_code == 201
 
+    # Network retries return the same durable presentation rather than a false failure.
+    retry_res = client.post(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"evidence_id": "doc-1"},
+    )
+    assert retry_res.status_code == 200
+    assert retry_res.json()["id"] == pres_res.json()["id"]
+    listed = client.get(
+        f"/api/v1/sessions/{session_id}/evidence",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert len(listed.json()) == 1
+
     with SessionLocal() as db:
         ctx_after = service.build_context(session_id, user, db)
         prompt_text = service.format_prompt_context(session_id, user, db)
@@ -258,8 +272,8 @@ def test_evidence_distinction_available_vs_presented():
     assert "doc-3" in unpresented_ids
 
     # Prompt check
-    assert "-- ADMITTED ON RECORD (FORMALLY PRESENTED) --" in prompt_text
-    assert "[ADMITTED] ID: doc-1" in prompt_text
+    assert "-- PRESENTED IN COURTROOM (JUDICIAL ADMISSION STATUS NOT RECORDED) --" in prompt_text
+    assert "[PRESENTED; ADMISSION NOT RECORDED] ID: doc-1" in prompt_text
     assert "-- AVAILABLE IN DOCUMENT BUNDLE (NOT YET PRESENTED / NOT ADMITTED) --" in prompt_text
     assert "[UNPRESENTED] ID: doc-2" in prompt_text
     assert "[UNPRESENTED] ID: doc-3" in prompt_text
@@ -556,7 +570,7 @@ def test_edge_cases_and_role_directives():
     assert len(ctx_empty.transcript) == 0
     assert "(No courtroom dialogue recorded yet.)" in prompt_empty
     assert "(No objections recorded.)" in prompt_empty
-    assert "(None. No documentary exhibits have been formally presented yet.)" in prompt_empty
+    assert "(None. No documentary exhibits have been presented.)" in prompt_empty
 
     # Present all 3 documents
     for doc_id in ("doc-1", "doc-2", "doc-3"):

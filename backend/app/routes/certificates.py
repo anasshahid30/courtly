@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.levels import (
@@ -15,6 +16,32 @@ from app.deps import get_current_user
 from app.models import Certificate, LevelProgress, User
 
 router = APIRouter(prefix="/api/v1/certificates", tags=["certificates"])
+
+
+def _certificate_payload(certificate: Certificate) -> dict[str, Any]:
+    return {
+        "id": certificate.id,
+        "user_id": certificate.user_id,
+        "score": certificate.score,
+        "verification_code": certificate.verification_code,
+        "issued_at": certificate.issued_at.isoformat() if certificate.issued_at else None,
+    }
+
+
+@router.get("/me")
+def get_my_certificates(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if current_user.role == ROLE_GUEST:
+        raise HTTPException(status_code=403, detail="Guest practice does not issue certificates.")
+    records = (
+        db.query(Certificate)
+        .filter(Certificate.user_id == current_user.id)
+        .order_by(Certificate.issued_at.desc(), Certificate.id.desc())
+        .all()
+    )
+    return {"items": [_certificate_payload(record) for record in records]}
 
 
 @router.post("/claim")
@@ -41,13 +68,7 @@ def claim_certificate(
         .first()
     )
     if existing_cert:
-        return {
-            "id": existing_cert.id,
-            "user_id": existing_cert.user_id,
-            "score": existing_cert.score,
-            "verification_code": existing_cert.verification_code,
-            "issued_at": existing_cert.issued_at.isoformat() if existing_cert.issued_at else None,
-        }
+        return _certificate_payload(existing_cert)
 
     # 2. Fetch user's level progress for levels 1 to 5
     progress_rows = (
@@ -69,7 +90,17 @@ def claim_certificate(
         )
 
     # All five levels are passed; calculate average of the five best_score values
-    best_scores = [progress_by_level[lvl].best_score or 0.0 for lvl in range(1, FINAL_LEVEL + 1)]
+    missing_scores = [
+        lvl for lvl in range(1, FINAL_LEVEL + 1)
+        if progress_by_level[lvl].best_score is None
+    ]
+    if missing_scores:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"The following passed levels have no saved score: {missing_scores}",
+        )
+
+    best_scores = [float(progress_by_level[lvl].best_score) for lvl in range(1, FINAL_LEVEL + 1)]
     average_score = round(sum(best_scores) / len(best_scores), 1)
 
     if average_score < CERTIFICATE_THRESHOLD:
@@ -91,16 +122,16 @@ def claim_certificate(
         issued_at=datetime.now(UTC),
     )
     db.add(certificate)
-    db.commit()
-    db.refresh(certificate)
-
-    return {
-        "id": certificate.id,
-        "user_id": certificate.user_id,
-        "score": certificate.score,
-        "verification_code": certificate.verification_code,
-        "issued_at": certificate.issued_at.isoformat() if certificate.issued_at else None,
-    }
+    try:
+        db.commit()
+        db.refresh(certificate)
+        return _certificate_payload(certificate)
+    except IntegrityError:
+        db.rollback()
+        existing_cert = db.query(Certificate).filter(Certificate.user_id == current_user.id).first()
+        if existing_cert:
+            return _certificate_payload(existing_cert)
+        raise HTTPException(status_code=409, detail="Certificate issuance conflicted; retry the claim.")
 
 
 @router.get("/{verification_code}")
@@ -127,10 +158,9 @@ def get_certificate_by_code(
 
     return {
         "id": cert.id,
-        "user_id": cert.user_id,
         "recipient_name": user.full_name if user else "Verified Advocate",
-        "recipient_email": user.email if user else "",
         "score": cert.score,
         "verification_code": cert.verification_code,
         "issued_at": cert.issued_at.isoformat() if cert.issued_at else None,
+        "verification_status": "verified",
     }

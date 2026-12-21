@@ -22,10 +22,11 @@ import type { BackendRAGStatus } from '@/services/http/research';
 import { getAuthToken } from '@/services/http';
 import type { LegalDocument } from '@/types';
 import { toast } from 'sonner';
+import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 
 interface ResearchResult { id: string; question: string; answer: string; citations: { title: string; citationString: string; relevanceScore: number; summaryText?: string; jurisdiction?: string }[]; timestamp: string; }
 
-const IS_REAL_MODE = process.env.NEXT_PUBLIC_USE_MOCKS === 'false';
+const IS_REAL_MODE = !IS_MOCK_MODE;
 
 export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<'library' | 'research' | 'materials'>('library');
@@ -135,11 +136,11 @@ export default function WorkspacePage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      
+
       {/* ── Sub-Header & Navigation Tabs ── */}
       <div className="border-b border-border/40 bg-card/40 backdrop-blur-xs sticky top-16 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          
+
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
               <BookOpen className="w-4 h-4" />
@@ -147,7 +148,7 @@ export default function WorkspacePage() {
             <div>
               <h1 className="text-sm font-semibold text-foreground">Legal Research & Materials Workspace</h1>
               <p className="text-[11px] text-muted-foreground">
-                Source-labelled research and Courtly workspace materials
+                Pakistan-focused learning workspace. Each source keeps its original jurisdiction, verification status, and authority level.
               </p>
             </div>
           </div>
@@ -186,13 +187,13 @@ export default function WorkspacePage() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        
+
         {/* ══════════════════════════════════════════════════════════
             TAB 1: LEGAL LIBRARY
            ══════════════════════════════════════════════════════════ */}
         {activeTab === 'library' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
+
             {/* Left Sidebar: Document List */}
             <div className="lg:col-span-1 space-y-3">
               <div className="relative">
@@ -350,7 +351,7 @@ export default function WorkspacePage() {
                 {ragStatus.is_mock && <p className="mt-1">Mock embeddings support deterministic testing only; they do not provide semantic similarity.</p>}
               </div>
             )}
-            
+
             {/* Research Question Input Card */}
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 space-y-4 shadow-xs">
               <div className="space-y-1">
@@ -447,7 +448,7 @@ export default function WorkspacePage() {
            ══════════════════════════════════════════════════════════ */}
         {activeTab === 'materials' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            
+
             {/* Case Notes Editor */}
             <div className="lg:col-span-2 rounded-2xl border border-border/80 bg-card p-6 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/40">
@@ -484,7 +485,7 @@ export default function WorkspacePage() {
                     >
                       <div className="space-y-0.5">
                         <p className="font-medium text-foreground">{bm}</p>
-                        <span className="text-[10px] text-muted-foreground">England & Wales</span>
+                        <span className="text-[10px] text-muted-foreground">Source jurisdiction is shown on the document</span>
                       </div>
                       <button
                         onClick={() => handleToggleBookmark(bm)}

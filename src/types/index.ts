@@ -7,7 +7,7 @@ export type AccountStatus = 'active' | 'suspended' | 'pending_verification' | 'd
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type DomainAvailability = 'available' | 'coming_soon' | 'under_development';
-export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
+export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert' | 'expert_plus';
 export type InteractionMode = 'voice' | 'text';
 
 export type SimulationStatus = 'draft' | 'under_review' | 'approved' | 'published' | 'archived';
@@ -82,6 +82,8 @@ export interface CertificateRecord {
   expiryDate?: string;
   verificationId?: string;
   assessmentScore?: number;
+  recipientName?: string;
+  recipientEmail?: string;
   accreditationNote: string;
 }
 
@@ -179,6 +181,7 @@ export interface Simulation {
   status: SimulationStatus;
   isFeatured?: boolean;
   isGuestEligible?: boolean;
+  isFictional?: boolean;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -193,6 +196,8 @@ export interface SimulationSession {
   userRole: string;
   difficulty: string;
   status: SessionStatus;
+  earlyEvaluationPending?: boolean;
+  completedEarly?: boolean;
   currentStageIndex?: number;
   currentSpeakerId?: string;
   elapsedSeconds?: number;
@@ -239,6 +244,7 @@ export interface TranscriptEntry {
   text: string;
   stage?: string;
   type?: string;
+  generationSource?: string;
   isKeyMoment?: boolean;
 }
 
@@ -352,7 +358,15 @@ export interface CaseFile {
   applicableLaw?: LegalProvision[];
   provisions?: LegalProvision[];
   learningObjectives?: string[];
+  isFictional?: boolean;
   timeline?: TimelineEvent[];
+  preparationMaterials?: Array<{ title: string; sourceStatus: string; summary: string }>;
+  preparationGuide?: {
+    overview: string;
+    canonicalConditionFacts?: Record<string, string>;
+    documentScopeNote?: string;
+    preparationQuestions?: string[];
+  };
 }
 
 // --- Documents & Research ---
@@ -421,10 +435,25 @@ export interface SkillScore {
   id?: string;
   name?: string;
   skillCategory?: string;
-  score: number;
+  score: number | null;
   maxScore: number;
+  assessmentStatus?: 'assessed' | 'insufficient_evidence' | 'not_observed' | 'not_assessed';
+  evidenceQuote?: string | null;
   description?: string;
   feedback?: string;
+  assessmentMethod?: string;
+  rubricVersion?: string;
+  behaviourBreakdown?: {
+    behaviours?: Array<{
+      behaviour_id: string;
+      title: string;
+      allocation: number;
+      status: string;
+      earned_points: number | null;
+      evidence_quotes?: string[];
+      reason?: string;
+    }>;
+  } | null;
 }
 
 export interface KeyMoment {
@@ -442,7 +471,21 @@ export interface PerformanceReport {
   sessionId: string;
   simulationTitle?: string;
   domain?: string;
-  overallScore: number;
+  overallScore: number | null;
+  passed?: boolean | null;
+  provisional?: boolean;
+  completedEarly?: boolean;
+  completedStage?: number;
+  studentName?: string;
+  completionStatus?: string;
+  assessmentAvailable?: boolean;
+  assessmentCoverage?: number;
+  criteriaCount?: number;
+  scoredCriteriaCount?: number;
+  assessmentMessage?: string;
+  sessionSummary?: string[];
+  assessmentMethod?: string;
+  rubricVersion?: string;
   durationMinutes?: number;
   judicialFeedback?: string;
   isGuestReport?: boolean;

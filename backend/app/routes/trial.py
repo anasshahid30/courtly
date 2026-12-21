@@ -1,7 +1,7 @@
 import json
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
@@ -23,6 +23,8 @@ from app.core.orchestration import (
     OrchestrationResultOut,
     OrchestrationStepIn,
 )
+from app.core.orchestration.intents import detect_procedural_intent
+from app.core.rate_limit import check_expensive_rate_limit
 from app.core.trial import (
     RULING_PENDING,
     SPEAKER_LEARNER,
@@ -70,12 +72,13 @@ class TurnOut(BaseModel):
     stage_index: int
     text: str
     created_at: datetime
+    generation_source: str = "legacy"
 
 
 class ObjectionCreateIn(BaseModel):
     turn_id: int | None = None
-    objection_type: str
-    grounds: str = Field(..., min_length=1, description="Grounds justifying the objection")
+    objection_type: str = Field(..., min_length=1, max_length=50)
+    grounds: str = Field(..., min_length=1, max_length=2000, description="Grounds justifying the objection")
 
 
 class ObjectionOut(BaseModel):
@@ -133,13 +136,18 @@ def add_turn(
             detail="Cannot add turns to a session that is not in progress.",
         )
 
-    if session.current_stage >= 5:
+    cleaned_text = data.text.strip()
+    final_stage_client_request = (
+        session.current_stage == 5
+        and (intent := detect_procedural_intent(cleaned_text)) is not None
+        and intent.kind == "call_client_representative"
+    )
+    if session.current_stage >= 5 and not final_stage_client_request:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Student submissions are not permitted during Stage 5 (Judicial Determination).",
         )
 
-    cleaned_text = data.text.strip()
     if not cleaned_text:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -151,7 +159,7 @@ def add_turn(
         session_id=session.id,
         speaker_type=SPEAKER_LEARNER,
         stage_index=session.current_stage,
-        text=cleaned_text,
+        text=data.text,
     )
 
     # =========================================================================
@@ -304,6 +312,7 @@ def list_objections(
 def present_evidence(
     id: int,
     data: EvidencePresentIn,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: DbSession = Depends(get_db),
 ):
@@ -366,10 +375,9 @@ def present_evidence(
         .first()
     )
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Evidence '{evidence_id}' has already been presented in this session.",
-        )
+        # Retrying after a lost response is safe: return the original durable row.
+        response.status_code = status.HTTP_200_OK
+        return existing
 
     record = PresentedEvidence(
         session_id=session.id,
@@ -382,10 +390,18 @@ def present_evidence(
         db.refresh(record)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Evidence '{evidence_id}' has already been presented in this session.",
+        existing = (
+            db.query(PresentedEvidence)
+            .filter(
+                PresentedEvidence.session_id == session.id,
+                PresentedEvidence.evidence_id == evidence_id,
+            )
+            .first()
         )
+        if existing:
+            response.status_code = status.HTTP_200_OK
+            return existing
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Evidence could not be presented; please retry.")
     return record
 
 
@@ -462,6 +478,7 @@ async def judge_respond(
     Triggers an authoritative, stage-appropriate AI Judge response to the active
     session proceedings, recent student submission, or clarification request.
     """
+    check_expensive_rate_limit(current_user.id, "ai_turn", limit=30)
     user_prompt = data.user_prompt if data else None
     return await judge_service.respond(
         session_id=id,
@@ -484,6 +501,7 @@ async def evaluate_objection(
     recording the judicial ruling ('sustained' or 'overruled') and reasoning,
     and persisting the Judge's spoken bench ruling to the transcript.
     """
+    check_expensive_rate_limit(current_user.id, "ai_turn", limit=30)
     return await judge_service.evaluate_objection(
         session_id=id,
         objection_id=objection_id,
@@ -504,6 +522,7 @@ async def opposing_counsel_respond(
     Triggers an intelligent, stage-appropriate AI Opposing Counsel response challenging
     the student's arguments and defending the client's commercial position.
     """
+    check_expensive_rate_limit(current_user.id, "ai_turn", limit=30)
     user_prompt = data.user_prompt if data else None
     return await opposing_counsel_service.respond(
         session_id=id,
@@ -525,6 +544,7 @@ async def witness_respond(
     Examines an authorized case witness under oath in the witness box,
     generating sworn testimony strictly bounded by the witness's personal knowledge.
     """
+    check_expensive_rate_limit(current_user.id, "ai_turn", limit=30)
     witness_id = data.witness_id if data else None
     user_prompt = data.user_prompt if data else None
     return await witness_service.respond(
@@ -548,14 +568,10 @@ async def orchestrate_step(
     Coordinates AI Judge, Opposing Counsel, and Witness participants into
     a cohesive, stage-aware, deterministic courtroom simulation.
     """
+    check_expensive_rate_limit(current_user.id, "ai_turn", limit=30)
     return await orchestrator_service.orchestrate_step(
         session_id=id,
         current_user=current_user,
         db=db,
         payload=data,
     )
-
-
-
-
-
