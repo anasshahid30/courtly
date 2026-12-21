@@ -55,6 +55,8 @@ test('application restoration validates an HttpOnly cookie session and retains i
 test('production pages use per-request nonce CSP and explicit camera permissions', () => {
   const proxy = source('../../../proxy.ts');
   const layout = source('../../../app/layout.tsx');
+  const nextConfig = source('../../../../next.config.ts');
+  const homePage = source('../../../app/page.tsx');
   assert.match(proxy, /Content-Security-Policy-Report-Only/);
   assert.match(proxy, /Content-Security-Policy/);
   assert.match(proxy, /nonce-/);
@@ -62,7 +64,13 @@ test('production pages use per-request nonce CSP and explicit camera permissions
   assert.match(proxy, /camera=\(self\), microphone=\(self\)/);
   assert.match(proxy, /frame-ancestors 'none'/);
   assert.match(proxy, /COURTLY_HTTPS_DEPLOYMENT/);
+  assert.match(nextConfig, /cacheComponents:\s*false/);
+  assert.match(nextConfig, /partialPrefetching:\s*false/);
   assert.match(layout, /await connection\(\)/);
+  assert.doesNotMatch(layout, /<Suspense/);
+  assert.match(homePage, /const handleTryCourtly\s*=\s*\(\)\s*=>\s*\{/);
+  assert.match(homePage, /onClick=\{handleTryCourtly\}/);
+  assert.match(homePage, /router\.push\('\/dashboard'\)/);
 });
 
 test('Courtly source has no raw HTML rendering sink for untrusted student or AI text', () => {

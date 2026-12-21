@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -38,20 +37,19 @@ async function DynamicRequestContent({ children }: { children: React.ReactNode }
   );
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <html
       lang="en"
       className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
-        <Suspense fallback={null}>
-          <DynamicRequestContent>{children}</DynamicRequestContent>
-        </Suspense>
+        <DynamicRequestContent>{children}</DynamicRequestContent>
       </body>
     </html>
   );
