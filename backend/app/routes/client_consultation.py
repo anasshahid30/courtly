@@ -17,6 +17,7 @@ from app.core.client_consultation import (
 )
 from app.core.context.service import CourtroomContextService
 from app.core.rate_limit import check_expensive_rate_limit
+from app.core.resource_guard import ai_slot
 from app.db import get_db
 from app.deps import get_current_user, get_llm_service, get_verified_session
 from app.models import ClientConsultationExchange, User
@@ -94,6 +95,7 @@ def get_client_consultation(
     "/{session_id}/client-consultation",
     response_model=ClientExchangeOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ai_slot)],
 )
 async def ask_client_question(
     session_id: int,

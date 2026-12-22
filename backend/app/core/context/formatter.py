@@ -1,4 +1,5 @@
 from app.core.context.models import CourtroomContext
+from app.core.prompt_safety import neutralise_untrusted, single_line
 
 STAGE_NAMES: dict[int, str] = {
     0: "Preliminary Submissions",
@@ -204,7 +205,7 @@ class CourtroomContextFormatter:
             f"Session ID: {context.session.session_id}\n"
             f"Proceeding Status: {context.session.status}\n"
             f"Current Stage: [{context.session.current_stage}] {context.session.current_stage_name}\n"
-            f"Student Role: {context.session.student_role} ({context.session.student_name})"
+            f"Student Role: {context.session.student_role} ({single_line(context.session.student_name)})"
             + (
                 f"\nActive Speaker: {context.session.active_speaker}"
                 if context.session.active_speaker
@@ -223,7 +224,7 @@ class CourtroomContextFormatter:
                     ruling_info += f" (Reasoning: {o.reasoning})"
                 objections_lines.append(
                     f"- Objection #{o.id} on Turn #{o.turn_id}\n"
-                    f"  Type: {o.objection_type} | Grounds: \"{o.grounds}\"\n"
+                    f"  Type: {o.objection_type} | Grounds: \"{neutralise_untrusted(o.grounds)}\"\n"
                     f"  {ruling_info}"
                 )
             sections.append("\n".join(objections_lines))
@@ -247,7 +248,7 @@ class CourtroomContextFormatter:
                 speaker_tag = get_speaker_label(t.speaker_type, context)
                 transcript_lines.append(
                     f"[Turn {t.sequence_no} | Stage {t.stage_index}: {t.stage_name}] {speaker_tag}:\n"
-                    f"\"{t.text}\""
+                    f"\"{neutralise_untrusted(t.text)}\""
                 )
 
         transcript_lines.append(

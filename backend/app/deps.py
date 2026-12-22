@@ -6,10 +6,12 @@ from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit_event, set_actor
 from app.core.auth_sessions import (
     CSRF_HEADER_NAME,
     SESSION_COOKIE_NAME,
     as_utc,
+    bearer_digest,
     csrf_token_for,
     digest_secret,
     set_session_cookie,
@@ -25,6 +27,26 @@ from app.models import Session as SessionModel
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def _require_live_bearer_session(payload: dict, db: Session) -> AuthSession | None:
+    """Apply server-side revocation to bearer tokens issued by this API."""
+    token_id = payload.get("jti")
+    if token_id is None:
+        # Signed tokens issued before revocation support carry no id and expire within
+        # ACCESS_TOKEN_EXPIRE_MINUTES. Production never accepts them.
+        if settings.is_production:
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        return None
+    row = db.query(AuthSession).filter(AuthSession.session_token_hash == bearer_digest(str(token_id))).first()
+    if (
+        row is None
+        or row.revoked_at is not None
+        or utc_now() >= as_utc(row.absolute_expires_at)
+        or str(row.user_id) != str(payload.get("sub"))
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return row
+
+
 def get_current_user(
     request: Request,
     response: Response,
@@ -33,11 +55,15 @@ def get_current_user(
 ) -> User:
     raw_cookie = request.cookies.get(SESSION_COOKIE_NAME)
     auth_session: AuthSession | None = None
+    bearer_session: AuthSession | None = None
     if credentials is not None:
         try:
-            payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+            payload = jwt.decode(
+                credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]}
+            )
         except jwt.PyJWTError as exc:
             raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+        bearer_session = _require_live_bearer_session(payload, db)
     elif raw_cookie:
         auth_session = db.query(AuthSession).filter(
             AuthSession.session_token_hash == digest_secret(raw_cookie)
@@ -103,6 +129,9 @@ def get_current_user(
     user._jwt_claims = payload  # type: ignore[attr-defined]
     if auth_session is not None:
         user._auth_session = auth_session  # type: ignore[attr-defined]
+    elif bearer_session is not None:
+        user._bearer_session = bearer_session  # type: ignore[attr-defined]
+    set_actor(user.id, user.role)
     return user
 
 
@@ -147,6 +176,8 @@ def get_verified_session(
 
     session = db.get(SessionModel, session_id)
     if not session or session.user_id != current_user.id:
+        if session is not None:
+            audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",

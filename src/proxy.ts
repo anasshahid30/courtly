@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-function trustedApiOrigins(): string[] {
+function trustedApiOrigins(httpsDeployment: boolean): string[] {
   const values = [
     process.env.COURTLY_API_ORIGIN,
     process.env.NEXT_PUBLIC_API_URL,
-    'http://localhost:8001',
-    'http://127.0.0.1:8001',
-    'http://192.168.1.42:8001',
+    // Plain-HTTP local demo addresses have no place in an HTTPS deployment.
+    ...(httpsDeployment ? [] : [
+      'http://localhost:8001',
+      'http://127.0.0.1:8001',
+      'http://192.168.1.42:8001',
+    ]),
   ];
   return [...new Set(values.flatMap((value) => {
     if (!value) return [];
@@ -25,10 +28,9 @@ export function proxy(request: NextRequest) {
   const httpsDeployment = process.env.COURTLY_HTTPS_DEPLOYMENT === 'true';
   const connectSources = [
     "'self'",
-    ...trustedApiOrigins(),
-    'ws://localhost:3000',
-    'ws://127.0.0.1:3000',
-    'ws://192.168.1.42:3000',
+    ...trustedApiOrigins(httpsDeployment),
+    // Hot reload exists only in development.
+    ...(development ? ['ws://localhost:3000', 'ws://127.0.0.1:3000', 'ws://192.168.1.42:3000'] : []),
   ];
   const directives = [
     "default-src 'self'",
@@ -58,6 +60,7 @@ export function proxy(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), autoplay=(self), geolocation=()');
   response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   response.headers.set('Cache-Control', 'private, no-store');
   if (httpsDeployment) response.headers.set('Strict-Transport-Security', 'max-age=15552000');
   return response;

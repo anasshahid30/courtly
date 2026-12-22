@@ -212,7 +212,7 @@ def test_transcription_rejects_overlong_audio_before_model_inference(monkeypatch
             return FakeResampler()
 
         @staticmethod
-        def open(_path):
+        def open(_path, **_kwargs):
             return FakeContainer()
 
     monkeypatch.setitem(__import__("sys").modules, "av", FakeAv)
@@ -222,7 +222,7 @@ def test_transcription_rejects_overlong_audio_before_model_inference(monkeypatch
         lambda: pytest.fail("Overlong audio must be rejected before model inference."),
     )
     audio_path = tmp_path / "long.webm"
-    audio_path.write_bytes(b"audio")
+    audio_path.write_bytes(b"\x1a\x45\xdf\xa3" b"audio")
 
     with pytest.raises(whisper_transcription.AudioDurationError):
         whisper_transcription.transcribe_audio_path(audio_path)
@@ -266,7 +266,7 @@ def test_transcription_decodes_valid_audio_when_container_duration_is_missing(mo
             return FakeResampler()
 
         @staticmethod
-        def open(_path):
+        def open(_path, **_kwargs):
             return FakeContainer()
 
     class FakeSegment:
@@ -290,7 +290,7 @@ def test_transcription_decodes_valid_audio_when_container_duration_is_missing(mo
     monkeypatch.setitem(__import__("sys").modules, "av", FakeAv)
     monkeypatch.setattr(whisper_transcription, "get_whisper_model", lambda: fake_model)
     audio_path = tmp_path / "browser.webm"
-    audio_path.write_bytes(b"valid decoded audio payload")
+    audio_path.write_bytes(b"\x1a\x45\xdf\xa3" b"valid decoded audio payload")
 
     text, duration = whisper_transcription.transcribe_audio_path(audio_path)
 
@@ -337,7 +337,7 @@ def test_transcription_rejects_decoded_audio_over_limit_without_metadata(monkeyp
             return FakeResampler()
 
         @staticmethod
-        def open(_path):
+        def open(_path, **_kwargs):
             return FakeContainer()
 
     monkeypatch.setitem(__import__("sys").modules, "av", FakeAv)
@@ -347,7 +347,7 @@ def test_transcription_rejects_decoded_audio_over_limit_without_metadata(monkeyp
         lambda: pytest.fail("Overlong audio must be rejected before model inference."),
     )
     audio_path = tmp_path / "long.webm"
-    audio_path.write_bytes(b"audio")
+    audio_path.write_bytes(b"\x1a\x45\xdf\xa3" b"audio")
 
     with pytest.raises(whisper_transcription.AudioDurationError, match="60-second limit"):
         whisper_transcription.transcribe_audio_path(audio_path)
@@ -382,12 +382,12 @@ def test_transcription_rejects_audio_container_with_no_decoded_samples(monkeypat
             return FakeResampler()
 
         @staticmethod
-        def open(_path):
+        def open(_path, **_kwargs):
             return FakeContainer()
 
     monkeypatch.setitem(__import__("sys").modules, "av", FakeAv)
     audio_path = tmp_path / "empty.webm"
-    audio_path.write_bytes(b"container without audio samples")
+    audio_path.write_bytes(b"\x1a\x45\xdf\xa3" b"container without audio samples")
 
     with pytest.raises(whisper_transcription.AudioDurationError, match="no decodable audio"):
         whisper_transcription._decode_audio(audio_path)
@@ -396,12 +396,12 @@ def test_transcription_rejects_audio_container_with_no_decoded_samples(monkeypat
 def test_transcription_reports_corrupt_container_as_decode_error(monkeypatch, tmp_path):
     class FakeAv:
         @staticmethod
-        def open(_path):
+        def open(_path, **_kwargs):
             raise RuntimeError("invalid container")
 
     monkeypatch.setitem(__import__("sys").modules, "av", FakeAv)
     audio_path = tmp_path / "corrupt.webm"
-    audio_path.write_bytes(b"not a media container")
+    audio_path.write_bytes(b"\x1a\x45\xdf\xa3" b"not a media container")
 
     with pytest.raises(ValueError, match="corrupted or could not be decoded"):
         whisper_transcription._decode_audio(audio_path)

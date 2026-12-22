@@ -1,9 +1,17 @@
-from fastapi import FastAPI
+import asyncio
+from typing import ClassVar
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import models  # noqa: F401 (registers tables)
+from app.core.audit import audit_event, begin_request
+from app.core.auth_sessions import CSRF_HEADER_NAME
+from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.db import (
     Base,
@@ -42,20 +50,62 @@ ensure_certificate_user_integrity(engine)
 seed()
 
 MAX_REQUEST_BODY_BYTES = 12 * 1024 * 1024
+MAX_JSON_BODY_BYTES = 1024 * 1024
+BODY_RECEIVE_TIMEOUT_SECONDS = 30.0
+
+
+def request_body_limit(path: str) -> int:
+    """Only audio and administrator ingestion need large bodies; other routes accept small JSON."""
+    if path.endswith(("/transcribe", "/voice/calibrate")) or path.startswith("/api/v1/rag/admin/"):
+        return MAX_REQUEST_BODY_BYTES
+    return MAX_JSON_BODY_BYTES
+
+
+class RequestAuditMiddleware:
+    """Assign a correlation id and record refused or failed requests without their content."""
+
+    EVENTS: ClassVar[dict[int, str]] = {
+        400: "request_rejected", 401: "authentication_required", 403: "authorization_failure",
+        413: "oversized_request", 415: "unsupported_upload", 429: "rate_limit", 503: "capacity_limit",
+    }
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        context = begin_request(scope["method"], scope["path"], client_ip(Request(scope)))
+
+        async def send_with_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", []), (b"x-request-id", context["request_id"].encode())]
+                event = self.EVENTS.get(message["status"])
+                if event:
+                    audit_event(event, "denied", status=message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        except Exception as exc:
+            audit_event("unhandled_error", "error", error_type=type(exc).__name__)
+            raise
 
 
 class RequestBodyLimitMiddleware:
     """Bound request memory before JSON or upload parsers consume the body."""
 
-    def __init__(self, app: ASGIApp, max_bytes: int = MAX_REQUEST_BODY_BYTES):
+    def __init__(self, app: ASGIApp):
         self.app = app
-        self.max_bytes = max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        max_bytes = request_body_limit(scope["path"])
+        too_large = {"detail": f"Request body exceeds the {max_bytes // (1024 * 1024)} MB limit."}
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
         raw_length = headers.get(b"content-length")
         if raw_length:
@@ -65,22 +115,27 @@ class RequestBodyLimitMiddleware:
                 response = JSONResponse({"detail": "Invalid content length."}, status_code=400)
                 await response(scope, receive, send)
                 return
-            if content_length < 0 or content_length > self.max_bytes:
-                response = JSONResponse({"detail": "Request body exceeds the 12 MB limit."}, status_code=413)
+            if content_length < 0 or content_length > max_bytes:
+                response = JSONResponse(too_large, status_code=413)
                 await response(scope, receive, send)
                 return
 
         messages: list[Message] = []
         total = 0
         while True:
-            message = await receive()
+            try:
+                message = await asyncio.wait_for(receive(), BODY_RECEIVE_TIMEOUT_SECONDS)
+            except TimeoutError:
+                response = JSONResponse({"detail": "The request body was not received in time."}, status_code=408)
+                await response(scope, receive, send)
+                return
             if message["type"] == "http.disconnect":
                 return
             messages.append(message)
             if message["type"] == "http.request":
                 total += len(message.get("body", b""))
-                if total > self.max_bytes:
-                    response = JSONResponse({"detail": "Request body exceeds the 12 MB limit."}, status_code=413)
+                if total > max_bytes:
+                    response = JSONResponse(too_large, status_code=413)
                     await response(scope, receive, send)
                     return
                 if not message.get("more_body", False):
@@ -94,17 +149,28 @@ class RequestBodyLimitMiddleware:
         await self.app(scope, replay_receive, send)
 
 
-app = FastAPI(title="Courtly API")
+# Interactive documentation maps the whole API, so production does not publish it.
+_docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.is_production else {}
+app = FastAPI(title="Courtly API", **_docs)
+
+
+@app.exception_handler(RequestValidationError)
+async def sanitized_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Describe the invalid field without echoing its value, which may be a password."""
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    audit_event("validation_failure", "rejected", fields=[".".join(map(str, e["loc"]))[:80] for e in errors[:10]])
+    return JSONResponse({"detail": errors}, status_code=422)
+
 
 # Added before CORS so CORS can attach trusted-origin headers to 413 responses.
-app.add_middleware(RequestBodyLimitMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
+app.add_middleware(RequestBodyLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Accept", "Authorization", "Content-Type", CSRF_HEADER_NAME],
 )
 
 
@@ -118,10 +184,18 @@ async def apply_security_headers(request, call_next):
     if request.url.path.startswith("/api/v1/"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
-    if settings.COURTLY_ENV.strip().lower() == "production" and settings.SESSION_COOKIE_SECURE:
+    if request.url.path not in {"/docs", "/redoc", "/docs/oauth2-redirect"}:
+        # JSON responses never load content; the development-only docs page needs its assets.
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    if settings.is_production and settings.SESSION_COOKIE_SECURE:
         response.headers["Strict-Transport-Security"] = "max-age=15552000"
     return response
 
+
+# Outermost last: audit every request, then refuse unknown Host values.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False)
+app.add_middleware(RequestAuditMiddleware)
 
 app.include_router(domains_router)
 app.include_router(auth_router)

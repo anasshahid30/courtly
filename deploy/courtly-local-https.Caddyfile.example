@@ -5,7 +5,8 @@
 courtly.localhost {
 	tls {$TLS_CERT_FILE} {$TLS_KEY_FILE}
 
-	@backend path /api/* /docs* /openapi.json /health
+	# API documentation is deliberately not proxied.
+	@backend path /api/* /health
 	reverse_proxy @backend 127.0.0.1:8001
 	reverse_proxy 127.0.0.1:3000
 }

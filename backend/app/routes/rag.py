@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
+from app.core.audit import audit_event
 from app.core.legal_inventory import is_pakistani_corpus_eligible
 from app.core.legal_pdf import file_sha256
 from app.core.rag.config import RAGSettings, get_rag_settings
@@ -361,6 +362,7 @@ async def admin_ingest_text(
             detail=str(exc),
         ) from exc
 
+    audit_event("admin_rag_ingest", "attempt", document_id=data.document_id)
     ingestor = DocumentIngestor(
         store=store,
         embedding_provider=provider,
@@ -457,4 +459,5 @@ def admin_delete_document(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Document '{document_id}' not found in RAG index.",
         )
+    audit_event("admin_rag_delete", "success", document_id=document_id)
     return {"deleted": True, "document_id": document_id}

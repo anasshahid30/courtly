@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import "./globals.css";
+// The nonce CSP blocks the inline styles Sonner injects, so serve its stylesheet from this origin.
+import "sonner/dist/styles.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { AuthModal } from "@/components/auth/AuthModal";

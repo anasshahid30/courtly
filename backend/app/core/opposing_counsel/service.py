@@ -33,6 +33,7 @@ from app.core.opposing_counsel.recovery import (
     DeterministicCounselRecovery,
     build_deterministic_opposing_recovery,
 )
+from app.core.prompt_safety import neutralise_untrusted
 from app.core.rag.config import rag_settings
 from app.core.rag.context import retrieve_prompt_rag_context
 from app.core.rag.retrieval import LegalRetrievalService, get_retrieval_service
@@ -153,7 +154,7 @@ class OpposingCounselService:
 
         # Counsel addresses the persisted learner turn when the UI sends an
         # empty retry payload after saving the student submission.
-        user_prompt = saved_student_submission
+        user_prompt = neutralise_untrusted(saved_student_submission)
 
         response_source = "llm"
         recovery_reason: str | None = None
@@ -170,7 +171,7 @@ class OpposingCounselService:
             target_role="opposing_counsel",
         )
         learner_submissions = [
-            turn.text for turn in context.transcript if turn.speaker_type == "learner"
+            neutralise_untrusted(turn.text) for turn in context.transcript if turn.speaker_type == "learner"
         ]
         previous_counsel_responses = [
             turn.text
@@ -185,7 +186,7 @@ class OpposingCounselService:
             # a non-verbatim topic summary and the latest exact student submission.
             for response in previous_counsel_responses:
                 context_str = context_str.replace(
-                    response,
+                    neutralise_untrusted(response),
                     "[Earlier Defendant Counsel wording omitted; see the topic summary below.]",
                 )
             prompt_previous_counsel_responses = [

@@ -21,6 +21,14 @@ class Settings(BaseSettings):
         "http://localhost:3001,http://127.0.0.1:3001,http://192.168.1.42:3001"
     )
     TRUSTED_PROXY_IPS: str = ""
+    # Extra Host header values to accept. CORS origin hosts and loopback are always accepted.
+    ALLOWED_HOSTS: str = ""
+    # JSON-lines security events; relative paths resolve from the backend directory. Blank disables the file.
+    SECURITY_AUDIT_LOG_PATH: str = "./logs/security-audit.log"
+    # Bounds on simultaneous expensive work in this process.
+    AI_MAX_CONCURRENT_PER_USER: int = Field(default=3, ge=1, le=20)
+    AI_MAX_CONCURRENT_TOTAL: int = Field(default=10, ge=1, le=100)
+    TRANSCRIPTION_MAX_CONCURRENT_TOTAL: int = Field(default=6, ge=1, le=50)
 
     # AI / LLM Configuration
     LLM_PROVIDER: str = "mock"
@@ -61,6 +69,19 @@ class Settings(BaseSettings):
     @property
     def trusted_proxy_ips(self) -> set[str]:
         return {address.strip() for address in self.TRUSTED_PROXY_IPS.split(",") if address.strip()}
+
+    @property
+    def is_production(self) -> bool:
+        return self.COURTLY_ENV.strip().lower() == "production"
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        hosts = {"localhost", "127.0.0.1", "[::1]"}
+        hosts.update(host.strip().lower() for host in self.ALLOWED_HOSTS.split(",") if host.strip())
+        hosts.update(host for origin in self.cors_origins_list if (host := urlsplit(origin).hostname))
+        if not self.is_production:
+            hosts.add("testserver")
+        return sorted(hosts)
 
     @model_validator(mode="after")
     def validate_jwt_secret(self) -> "Settings":

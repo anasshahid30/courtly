@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
+from app.core.audit import audit_event
 from app.models import Session as SessionModel
 from app.models import Turn, User
 
@@ -92,6 +93,8 @@ def get_owned_session(session_id: int, current_user: User | int, db: DbSession) 
 
     session = db.get(SessionModel, session_id)
     if not session or session.user_id != user.id:
+        if session is not None:
+            audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",

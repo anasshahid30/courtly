@@ -17,6 +17,7 @@ from app.core.llm.exceptions import (
     LLMConfigurationError,
     LLMTimeoutError,
 )
+from app.core.prompt_safety import escape_control_tokens
 
 TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
 
@@ -192,7 +193,8 @@ class HTTPXLLMClient(LLMClient):
 
         payload = {
             "model": self.model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            # Local model servers tokenise literals such as "<|im_start|>" as real role boundaries.
+            "messages": [{"role": m.role, "content": escape_control_tokens(m.content)} for m in messages],
             "temperature": temp,
             "max_tokens": tokens,
         }

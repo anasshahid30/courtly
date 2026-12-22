@@ -196,6 +196,16 @@ export const useAppStore = create<AppState>()(
         liveTranscript: [],
         admittedEvidenceIds: [],
         recordedObjections: [],
+        // On a shared computer the next person must not see the last account's hearing or records.
+        guestPerformance: null,
+        recentRuling: null,
+        selectedEvidenceItem: null,
+        sessionTimerSeconds: 0,
+        isEvidenceViewerOpen: false,
+        isCaseFileModalOpen: false,
+        isObjectionModalOpen: false,
+        isTransferModalOpen: false,
+        ...(USE_MOCKS ? {} : { activeSimulation: null, activeCaseFile: null, levels: [], certificates: [] }),
         isAuthInitialized: true,
       }),
       setGuestMode: (isGuest) => set({

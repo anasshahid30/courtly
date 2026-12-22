@@ -28,6 +28,33 @@ class NoSpeechDetectedError(ValueError):
     """The audio contained no recognizable English speech."""
 
 
+class UnsupportedAudioContentError(ValueError):
+    """The bytes are not one of the accepted audio containers."""
+
+
+def detect_audio_format(audio_path: str | Path) -> str:
+    """Map leading bytes to one FFmpeg demuxer, ignoring the client's name and media type.
+
+    FFmpeg otherwise probes content itself, and formats such as ``ffconcat`` are scripts that
+    open other local files. Only self-contained audio containers are ever selected here.
+    """
+    with open(audio_path, "rb") as handle:
+        head = handle.read(16)
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "matroska"
+    if head.startswith(b"OggS"):
+        return "ogg"
+    if head.startswith(b"fLaC"):
+        return "flac"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "wav"
+    if head[4:8] == b"ftyp":
+        return "mp4"
+    if head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return "mp3"
+    raise UnsupportedAudioContentError("The upload is not a supported audio container.")
+
+
 def _construct_model() -> Any:
     from faster_whisper import WhisperModel
 
@@ -73,7 +100,7 @@ def _decode_audio(audio_path: str | Path) -> tuple[Any, float]:
         import av
         import numpy as np
 
-        with av.open(str(audio_path)) as container:
+        with av.open(str(audio_path), format=detect_audio_format(audio_path)) as container:
             audio_stream = next((stream for stream in container.streams if stream.type == "audio"), None)
             if audio_stream is None:
                 raise AudioDurationError("The recording contains no audio track.")
@@ -119,7 +146,7 @@ def _decode_audio(audio_path: str | Path) -> tuple[Any, float]:
             if waveform.size == 0:
                 raise AudioDurationError("The recording contains no decodable audio samples.")
             return waveform, decoded_seconds
-    except AudioDurationError:
+    except (AudioDurationError, UnsupportedAudioContentError):
         raise
     except ImportError as exc:
         raise WhisperUnavailableError("Faster-Whisper audio decoder is not installed.") from exc

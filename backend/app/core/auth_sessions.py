@@ -32,6 +32,13 @@ def csrf_token_for(raw_session_id: str) -> str:
     return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
+def bearer_digest(token_id: str) -> str:
+    """Digest a bearer token id in a keyed namespace that no browser cookie value can match."""
+    return hmac.new(
+        settings.JWT_SECRET.encode("utf-8"), b"courtly-bearer-v1:" + token_id.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -76,8 +83,8 @@ def create_auth_session(
     now = utc_now()
     if raw_old_session_id:
         old = db.query(AuthSession).filter(
+            # Revoke whichever account held this browser's cookie, not only the same user.
             AuthSession.session_token_hash == digest_secret(raw_old_session_id),
-            AuthSession.user_id == user.id,
             AuthSession.revoked_at.is_(None),
         ).first()
         if old is not None:
@@ -105,3 +112,31 @@ def create_auth_session(
     set_session_cookie(response, raw_session_id, session)
     return session
 
+
+def register_bearer_session(
+    *, user: User, db: Session, expires_at: datetime, bound_hearing_session_id: int | None = None
+) -> str:
+    """Record an API bearer token so logout and password changes can revoke it."""
+    token_id = secrets.token_urlsafe(24)
+    now = utc_now()
+    db.add(
+        AuthSession(
+            user_id=user.id,
+            session_token_hash=bearer_digest(token_id),
+            bound_hearing_session_id=bound_hearing_session_id,
+            created_at=now,
+            last_seen_at=now,
+            idle_expires_at=expires_at,
+            absolute_expires_at=expires_at,
+        )
+    )
+    db.commit()
+    return token_id
+
+
+def revoke_user_sessions(db: Session, user_id: int, *, keep_session_id: int | None = None) -> int:
+    """Mark every other live browser session and bearer token of one account revoked (no commit)."""
+    query = db.query(AuthSession).filter(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+    if keep_session_id is not None:
+        query = query.filter(AuthSession.id != keep_session_id)
+    return query.update({AuthSession.revoked_at: utc_now()}, synchronize_session=False)

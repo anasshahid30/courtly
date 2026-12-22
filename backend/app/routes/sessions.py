@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.evaluation import CourtroomEvaluationService, EvaluationError
 from app.core.levels import FINAL_LEVEL, certificate_eligible, initialize_user_progress
 from app.core.rate_limit import check_expensive_rate_limit
+from app.core.resource_guard import ai_slot, exclusive_evaluation
 from app.core.roles import ROLE_GUEST
 from app.core.scoring import (
     CRITERION_WEIGHTS,
@@ -399,7 +400,6 @@ def get_session(
     """
     Returns session details. Only the session owner can view it; others get 404.
     """
-    check_expensive_rate_limit(current_user.id, "evaluation", limit=10)
     session = get_verified_session(id, current_user, db)
     case = (
         db.query(Case)
@@ -456,7 +456,7 @@ def get_session(
     }
 
 
-@router.post("/sessions/{id}/complete")
+@router.post("/sessions/{id}/complete", dependencies=[Depends(ai_slot), Depends(exclusive_evaluation)])
 async def complete_session(
     id: int,
     request: Request,
@@ -469,6 +469,7 @@ async def complete_session(
     Clients cannot submit scores, pass/fail status, or progress values.
     """
     session = get_verified_session(id, current_user, db)
+    check_expensive_rate_limit(current_user.id, "evaluation", limit=10)
 
     # Reject all caller-provided data, including on retries where an evaluation
     # already exists. This prevents the completion endpoint from serving as a

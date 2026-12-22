@@ -7,6 +7,7 @@ backend_root = Path(__file__).resolve().parent.parent
 if str(backend_root) not in sys.path:
     sys.path.insert(0, str(backend_root))
 
+from app.core.audit import audit_event
 from app.core.roles import ROLE_ADMIN
 from app.db import SessionLocal
 from app.models import User
@@ -32,6 +33,7 @@ def make_admin(email: str, db=None) -> bool:
         user.role = ROLE_ADMIN
         db.commit()
         db.refresh(user)
+        audit_event("admin_role_granted", "success", target_user_id=user.id, source="cli")
         print(f"Success: User '{user.email}' (id: {user.id}) promoted to {ROLE_ADMIN}.")
         return True
     finally:

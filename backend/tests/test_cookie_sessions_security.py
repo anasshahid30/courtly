@@ -338,7 +338,7 @@ def test_stored_html_payload_remains_text_in_the_json_profile_contract():
 
 
 def test_forwarded_client_address_is_trusted_only_from_configured_proxy(monkeypatch):
-    monkeypatch.setattr(settings, "TRUSTED_PROXY_IPS", "127.0.0.1")
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_IPS", "127.0.0.1,10.0.0.2")
 
     def request(peer: str) -> Request:
         return Request(

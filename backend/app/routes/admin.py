@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit_event
 from app.core.levels import FINAL_LEVEL
 from app.core.roles import ROLE_ADMIN, ROLE_EDUCATOR, ROLE_GUEST, ROLE_LEARNER
 from app.core.scoring import REQUIRED_CRITERIA, calculate_provisional_score, is_session_passed
@@ -379,4 +380,5 @@ def resolve_appeal(
     appeal.resolved_at = datetime.now(UTC)
     db.commit()
     db.refresh(appeal)
+    audit_event("admin_appeal_resolution", "success", resource_id=appeal.id, decision=decision)
     return appeal

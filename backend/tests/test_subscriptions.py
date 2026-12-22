@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from fastapi.testclient import TestClient
 
+from app.core.auth_sessions import register_bearer_session
 from app.core.config import settings
 from app.core.scoring import REQUIRED_CRITERIA
 from app.core.security import ALGORITHM, SECRET_KEY
@@ -43,8 +44,11 @@ def create_admin():
     db.add(user)
     db.commit()
     user_id = user.id
+    # Issued like a real API token: production mode refuses tokens that cannot be revoked.
+    expires_at = datetime.now(UTC) + timedelta(minutes=15)
+    token_id = register_bearer_session(user=user, db=db, expires_at=expires_at)
     db.close()
-    token = jwt.encode({"sub": str(user_id), "exp": datetime.now(UTC) + timedelta(minutes=15)}, SECRET_KEY, algorithm=ALGORITHM)
+    token = jwt.encode({"sub": str(user_id), "exp": expires_at, "jti": token_id}, SECRET_KEY, algorithm=ALGORITHM)
     return user_id, token
 
 

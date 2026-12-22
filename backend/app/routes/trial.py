@@ -25,6 +25,7 @@ from app.core.orchestration import (
 )
 from app.core.orchestration.intents import detect_procedural_intent
 from app.core.rate_limit import check_expensive_rate_limit
+from app.core.resource_guard import ai_slot
 from app.core.trial import (
     RULING_PENDING,
     SPEAKER_LEARNER,
@@ -129,6 +130,7 @@ def add_turn(
     Only permitted while the session is IN_PROGRESS.
     """
     session = _get_owned_session(id, current_user, db)
+    check_expensive_rate_limit(current_user.id, "courtroom_write", limit=120)
 
     if session.status != "IN_PROGRESS":
         raise HTTPException(
@@ -204,6 +206,7 @@ def raise_objection(
     The objection ruling is created strictly as 'pending' with no automatic AI ruling.
     """
     session = _get_owned_session(id, current_user, db)
+    check_expensive_rate_limit(current_user.id, "courtroom_write", limit=120)
     if session.status != "IN_PROGRESS":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -321,6 +324,7 @@ def present_evidence(
     Validates that the evidence belongs to the session's case and prevents duplicates.
     """
     session = _get_owned_session(id, current_user, db)
+    check_expensive_rate_limit(current_user.id, "courtroom_write", limit=120)
 
     if session.status != "IN_PROGRESS":
         raise HTTPException(
@@ -434,6 +438,7 @@ def advance_session_stage(
     Returns the new current_stage. Rejects advancing completed sessions with 409 Conflict.
     """
     session = _get_owned_session(id, current_user, db)
+    check_expensive_rate_limit(current_user.id, "courtroom_write", limit=120)
 
     if session.status != "IN_PROGRESS":
         raise HTTPException(
@@ -466,7 +471,7 @@ def get_courtroom_context(
     return context_service.build_context(id, current_user, db)
 
 
-@router.post("/{id}/judge/respond", response_model=JudgeResponseOut)
+@router.post("/{id}/judge/respond", response_model=JudgeResponseOut, dependencies=[Depends(ai_slot)])
 async def judge_respond(
     id: int,
     data: JudgeRespondIn | None = None,
@@ -488,7 +493,7 @@ async def judge_respond(
     )
 
 
-@router.post("/{id}/objections/{objection_id}/evaluate", response_model=JudgeObjectionRulingOut)
+@router.post("/{id}/objections/{objection_id}/evaluate", response_model=JudgeObjectionRulingOut, dependencies=[Depends(ai_slot)])
 async def evaluate_objection(
     id: int,
     objection_id: int,
@@ -510,7 +515,7 @@ async def evaluate_objection(
     )
 
 
-@router.post("/{id}/opposing-counsel/respond", response_model=OpposingCounselResponseOut)
+@router.post("/{id}/opposing-counsel/respond", response_model=OpposingCounselResponseOut, dependencies=[Depends(ai_slot)])
 async def opposing_counsel_respond(
     id: int,
     data: OpposingCounselRespondIn | None = None,
@@ -532,7 +537,7 @@ async def opposing_counsel_respond(
     )
 
 
-@router.post("/{id}/witness/respond", response_model=WitnessResponseOut)
+@router.post("/{id}/witness/respond", response_model=WitnessResponseOut, dependencies=[Depends(ai_slot)])
 async def witness_respond(
     id: int,
     data: WitnessRespondIn | None = None,
@@ -556,7 +561,7 @@ async def witness_respond(
     )
 
 
-@router.post("/{id}/orchestrate", response_model=OrchestrationResultOut)
+@router.post("/{id}/orchestrate", response_model=OrchestrationResultOut, dependencies=[Depends(ai_slot)])
 async def orchestrate_step(
     id: int,
     data: OrchestrationStepIn | None = None,

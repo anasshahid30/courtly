@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit_event
 from app.core.config import settings
 from app.core.roles import ROLE_ADMIN
 from app.core.subscriptions import effective_subscription, serialize_subscription
@@ -45,6 +46,7 @@ def _write_subscription(
     row.updated_at = now
     db.commit()
     db.refresh(row)
+    audit_event("subscription_change", "success", target_user_id=user_id, tier=tier, source=source, active_days=active_days)
     return row
 
 

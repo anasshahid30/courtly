@@ -179,7 +179,7 @@ if rag_settings.RAG_ENABLED:
     $startedUtc = [DateTime]::UtcNow.ToString('o')
     $backendStdout = Join-Path $logRoot "backend-$BackendPort.stdout.log"
     $backendStderr = Join-Path $logRoot "backend-$BackendPort.stderr.log"
-    $backendProcess = Start-Process -FilePath $pythonPath -ArgumentList "-m uvicorn app.main:app --host 127.0.0.1 --port $BackendPort" -WorkingDirectory $backendRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $backendStdout -RedirectStandardError $backendStderr
+    $backendProcess = Start-Process -FilePath $pythonPath -ArgumentList "-m uvicorn app.main:app --host 127.0.0.1 --port $BackendPort --no-server-header --no-proxy-headers" -WorkingDirectory $backendRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $backendStdout -RedirectStandardError $backendStderr
     Start-Sleep -Milliseconds 500
     $backendIdentity = Get-Process -Id $backendProcess.Id -ErrorAction Stop
     $state = [ordered]@{

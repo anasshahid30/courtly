@@ -1566,7 +1566,7 @@ function CourtroomSession() {
         const method = requestError?.method || 'unknown method';
         const endpoint = requestError?.endpoint || 'unknown endpoint';
         const status = requestError?.status == null ? 'no HTTP response' : `HTTP ${requestError.status}`;
-        const body = requestError?.responseBody ? ` Response body: ${requestError.responseBody}` : '';
+        const body = process.env.NODE_ENV === 'development' && requestError?.responseBody ? ` Response body: ${requestError.responseBody}` : '';
         console.error(
           `[Courtly evaluation] session ${activeBackendSessionId} ${phase} request ${method} ${endpoint} failed (${status}). ${errorMessage}${body}`,
         );

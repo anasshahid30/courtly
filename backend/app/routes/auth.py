@@ -1,23 +1,30 @@
 import secrets
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import account_reference, audit_event
 from app.core.auth_sessions import (
     SESSION_COOKIE_NAME,
     clear_session_cookie,
     create_auth_session,
     csrf_token_for,
+    register_bearer_session,
+    revoke_user_sessions,
 )
 from app.core.client_ip import client_ip
 from app.core.config import settings
+from app.core.password_policy import password_problem
 from app.core.rate_limit import (
+    check_expensive_rate_limit,
     check_guest_rate_limit,
     check_login_rate_limit,
     check_registration_rate_limit,
@@ -35,6 +42,28 @@ from app.models import Session as SessionModel
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 ph = PasswordHasher()
+# Verified when an email is unknown so both outcomes cost one Argon2id computation.
+_UNKNOWN_ACCOUNT_HASH = ph.hash(secrets.token_urlsafe(32))
+
+
+def _password_matches(password_hash: str, candidate: str) -> bool:
+    try:
+        return ph.verify(password_hash, candidate)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+def _require_trusted_origin(request: Request) -> None:
+    """Block cross-site sign-in: these routes set a session cookie before a CSRF token exists."""
+    origin = request.headers.get("origin")
+    if origin and origin not in settings.cors_origins_list:
+        audit_event("login_csrf", "blocked")
+        raise HTTPException(status_code=403, detail="Untrusted request origin")
+
+
+def _clean_name(value: str) -> str:
+    """Names are shown to AI participants and administrators: one line, no control characters."""
+    return " ".join("".join(ch for ch in value if ch.isspace() or unicodedata.category(ch) not in {"Cc", "Cf"}).split())
 
 
 
@@ -51,7 +80,7 @@ class RegisterIn(BaseModel):
     @field_validator("full_name")
     @classmethod
     def normalize_full_name(cls, value: str) -> str:
-        value = value.strip()
+        value = _clean_name(value)
         if not value:
             raise ValueError("Full name cannot be blank")
         return value
@@ -74,7 +103,7 @@ class ProfileUpdateIn(BaseModel):
     @field_validator("full_name")
     @classmethod
     def normalize_name(cls, value: str | None) -> str | None:
-        return value.strip() if value is not None else None
+        return _clean_name(value) if value is not None else None
 
     @field_validator("email")
     @classmethod
@@ -83,20 +112,28 @@ class ProfileUpdateIn(BaseModel):
 
 
 class PasswordChangeIn(BaseModel):
-    current_password: str = Field(min_length=1)
+    current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=256)
 
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    _require_trusted_origin(request)
     check_registration_rate_limit(client_ip(request))
     email = data.email.lower().strip()
+    if problem := password_problem(data.password, email):
+        raise HTTPException(status_code=422, detail=problem)
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="Email already registered")
     user = User(email=email, password_hash=ph.hash(data.password), full_name=data.full_name)
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered") from exc
     db.refresh(user)
+    audit_event("registration", "success", actor_id=user.id)
     from app.core.levels import initialize_user_progress
 
     initialize_user_progress(db, user.id)
@@ -105,25 +142,22 @@ def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    _require_trusted_origin(request)
     email = data.email.lower().strip()
     check_login_rate_limit(email, client_ip(request))
 
     user = db.query(User).filter(User.email == email).first()
-    if not user:
+    matches = _password_matches(user.password_hash if user else _UNKNOWN_ACCOUNT_HASH, data.password)
+    if user is None or not matches:
         record_failed_login(email)
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    try:
-        ph.verify(user.password_hash, data.password)
-    except VerifyMismatchError:
-        record_failed_login(email)
+        audit_event("login", "failure", account_ref=account_reference(email))
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     reset_failed_logins(email)
-    payload = {
-        "sub": str(user.id),
-        "exp": datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
-    }
-    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    if ph.check_needs_rehash(user.password_hash):
+        user.password_hash = ph.hash(data.password)
+        db.commit()
+    audit_event("login", "success", actor_id=user.id, actor_role=user.role)
     result = {"token_type": "bearer"}
     # Preserve the established non-browser API contract. Browser fetches are
     # authenticated only by the HttpOnly cookie and receive no bearer secret.
@@ -135,7 +169,11 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
             raw_old_session_id=request.cookies.get(SESSION_COOKIE_NAME),
         )
     else:
-        result["access_token"] = token
+        expires_at = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        token_id = register_bearer_session(user=user, db=db, expires_at=expires_at)
+        result["access_token"] = jwt.encode(
+            {"sub": str(user.id), "exp": expires_at, "jti": token_id}, SECRET_KEY, algorithm=ALGORITHM
+        )
     return result
 
 
@@ -157,10 +195,13 @@ def logout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    auth_session: AuthSession | None = getattr(current_user, "_auth_session", None)
-    if auth_session is not None and auth_session.revoked_at is None:
-        auth_session.revoked_at = datetime.now(UTC)
+    active: AuthSession | None = getattr(current_user, "_auth_session", None) or getattr(
+        current_user, "_bearer_session", None
+    )
+    if active is not None and active.revoked_at is None:
+        active.revoked_at = datetime.now(UTC)
         db.commit()
+        audit_event("logout", "success")
     clear_session_cookie(response)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
@@ -196,10 +237,17 @@ def update_me(
         existing = db.query(User.id).filter(User.email == normalized_email, User.id != current_user.id).first()
         if existing:
             raise HTTPException(status_code=409, detail="That email address is already in use.")
+        if normalized_email != current_user.email:
+            check_expensive_rate_limit(current_user.id, "email_change", limit=5, window=timedelta(hours=1))
+            audit_event("account_identifier_change", "success")
         current_user.email = normalized_email
     if not fields:
         raise HTTPException(status_code=422, detail="Provide a supported profile field to update.")
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="That email address is already in use.") from exc
     db.refresh(current_user)
     return {
         "id": current_user.id,
@@ -217,12 +265,19 @@ def change_password(
 ):
     if current_user.role == ROLE_GUEST:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Guest accounts cannot change account passwords.")
-    try:
-        ph.verify(current_user.password_hash, data.current_password)
-    except VerifyMismatchError as exc:
-        raise HTTPException(status_code=403, detail="Current password is incorrect.") from exc
+    check_expensive_rate_limit(current_user.id, "password_change", limit=5, window=timedelta(minutes=15))
+    if not _password_matches(current_user.password_hash, data.current_password):
+        audit_event("password_change", "failure")
+        raise HTTPException(status_code=403, detail="Current password is incorrect.")
+    if problem := password_problem(data.new_password, current_user.email):
+        raise HTTPException(status_code=422, detail=problem)
     current_user.password_hash = ph.hash(data.new_password)
+    active: AuthSession | None = getattr(current_user, "_auth_session", None) or getattr(
+        current_user, "_bearer_session", None
+    )
+    revoked = revoke_user_sessions(db, current_user.id, keep_session_id=active.id if active else None)
     db.commit()
+    audit_event("password_change", "success", sessions_revoked=revoked)
 
 
 FOUNDATION_CASE_SLUG = "contract_breach_demo"
@@ -265,6 +320,7 @@ def create_guest_session(
     Creates an isolated, non-progress-bearing practice session for an available
     fictional learning case. The two-hour JWT is bound to that one session.
     """
+    _require_trusted_origin(request)
     remote_ip = client_ip(request)
     check_guest_rate_limit(remote_ip)
 
@@ -315,18 +371,9 @@ def create_guest_session(
     db.refresh(guest_session)
 
     record_guest_creation(remote_ip)
+    audit_event("guest_session", "success", actor_id=guest_user.id)
 
     expires_in_seconds = 7200
-    payload = {
-        "sub": str(guest_user.id),
-        "role": ROLE_GUEST,
-        "is_guest": True,
-        "session_id": guest_session.id,
-        "case_slug": guest_session.case_slug,
-        "exp": datetime.now(UTC) + timedelta(seconds=expires_in_seconds),
-    }
-    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
-
     user_info = {
         "id": guest_user.id,
         "email": guest_user.email,
@@ -357,5 +404,18 @@ def create_guest_session(
             absolute_timeout_minutes=120,
         )
     else:
-        result["access_token"] = token
+        expires_at = datetime.now(UTC) + timedelta(seconds=expires_in_seconds)
+        token_id = register_bearer_session(
+            user=guest_user, db=db, expires_at=expires_at, bound_hearing_session_id=guest_session.id
+        )
+        payload = {
+            "sub": str(guest_user.id),
+            "role": ROLE_GUEST,
+            "is_guest": True,
+            "session_id": guest_session.id,
+            "case_slug": guest_session.case_slug,
+            "exp": expires_at,
+            "jti": token_id,
+        }
+        result["access_token"] = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
     return result

@@ -51,7 +51,7 @@ export default function ProfilePage() {
     event.preventDefault(); setError(null); setNotice(null); setSavingPassword(true);
     try {
       await httpAuthService.changePassword(currentPassword, newPassword);
-      setCurrentPassword(''); setNewPassword(''); setNotice('Password changed. Your current account session remains active.');
+      setCurrentPassword(''); setNewPassword(''); setNotice('Password changed. You are still signed in here; every other session was signed out.');
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Password could not be changed.'); }
     finally { setSavingPassword(false); }
   };

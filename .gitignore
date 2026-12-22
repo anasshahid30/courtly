@@ -16,6 +16,7 @@
 # next.js
 /.next/
 /.next-courtly-presentation/
+/.next-*/
 /out/
 
 # production
@@ -54,6 +55,8 @@ yarn-error.log*
 /backend/.phase9a-test-scratch/**
 
 # Local databases and credentials
+/backend/logs/
+/backend/backups/
 *.db
 *.db-wal
 *.db-shm

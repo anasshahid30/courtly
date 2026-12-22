@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 
 from app.core.context.models import CourtroomContext, WitnessContext
 from app.core.llm.base import LLMMessage
+from app.core.prompt_safety import neutralise_untrusted
 
 
 def witness_response_violations(
@@ -279,7 +280,7 @@ def build_witness_restricted_context(
         for t in context.transcript[-6:]:
             if t.speaker_type == "witness" and t.stage_index != stage_index:
                 continue
-            tr_lines.append(f"[{t.stage_name}] {t.speaker_type.upper()}: \"{t.text}\"")
+            tr_lines.append(f"[{t.stage_name}] {t.speaker_type.upper()}: \"{neutralise_untrusted(t.text)}\"")
         if len(tr_lines) > 1:
             parts.append("\n".join(tr_lines))
 
@@ -307,7 +308,7 @@ def build_witness_prompt(
     )
 
     question_text = (
-        user_prompt.strip()
+        neutralise_untrusted(user_prompt.strip())
         if user_prompt
         else "Please state your full name and confirm your role for the record."
     )

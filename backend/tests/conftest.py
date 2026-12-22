@@ -11,6 +11,8 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///" + _test_database.replace("\\"
 # The local backend may opt into Ollama for demonstrations. TestClient tests
 # must stay deterministic and offline unless a test explicitly injects a client.
 os.environ["LLM_PROVIDER"] = "mock"
+# Test events must not enter the real security audit log.
+os.environ["SECURITY_AUDIT_LOG_PATH"] = os.path.join(tempfile.gettempdir(), f"courtly-pytest-audit-{uuid.uuid4().hex}.log")
 
 import pytest
 

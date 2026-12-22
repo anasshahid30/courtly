@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 
 from app.core.context.models import ObjectionContext
 from app.core.llm.base import LLMMessage
+from app.core.prompt_safety import neutralise_untrusted
 
 _FINAL_OUTCOME_RE = re.compile(
     r"\b(find(?:s|ing)?|hold(?:s|ing)?|conclude(?:s|d)?|determine(?:s|d)?|"
@@ -509,7 +510,7 @@ def build_judge_prompt(
         user_content_parts.append(
             "\n=== LATEST SAVED NON-JUDGE TURN TO ADDRESS ===\n"
             f"Speaker: {latest_turn_speaker or 'courtroom participant'}\n"
-            f"Text: \"{latest_turn_text}\"\n"
+            f"Text: \"{neutralise_untrusted(latest_turn_text)}\"\n"
             "Address this turn in the current stage. Do not repeat an earlier Judge turn."
         )
 
@@ -526,7 +527,7 @@ def build_judge_prompt(
     if user_prompt:
         user_content_parts.append(
             f"\n=== CURRENT USER REQUEST ===\n"
-            f"The learner requests: \"{user_prompt}\""
+            f"The learner requests: \"{neutralise_untrusted(user_prompt)}\""
         )
     else:
         user_content_parts.append(

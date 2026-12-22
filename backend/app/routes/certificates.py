@@ -2,14 +2,17 @@ import secrets
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit_event
+from app.core.client_ip import client_ip
 from app.core.levels import (
     CERTIFICATE_THRESHOLD,
     FINAL_LEVEL,
 )
+from app.core.rate_limit import check_public_lookup_rate_limit
 from app.core.roles import ROLE_GUEST
 from app.db import get_db
 from app.deps import get_current_user
@@ -125,6 +128,7 @@ def claim_certificate(
     try:
         db.commit()
         db.refresh(certificate)
+        audit_event("certificate_issued", "success", certificate_id=certificate.id)
         return _certificate_payload(certificate)
     except IntegrityError:
         db.rollback()
@@ -136,13 +140,15 @@ def claim_certificate(
 
 @router.get("/{verification_code}")
 def get_certificate_by_code(
-    verification_code: str,
+    request: Request,
+    verification_code: str = Path(max_length=64),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """
     Public endpoint: Validates and returns certificate details by verification code.
     Returns 404 if verification code is not found.
     """
+    check_public_lookup_rate_limit(client_ip(request))
     cert = (
         db.query(Certificate)
         .filter(Certificate.verification_code == verification_code)

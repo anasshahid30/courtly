@@ -22,6 +22,7 @@ import re
 from time import perf_counter
 from typing import TYPE_CHECKING
 
+from app.core.prompt_safety import neutralise_untrusted
 from app.core.rag.models import RetrievalResponse, RetrievalResult
 
 if TYPE_CHECKING:
@@ -132,7 +133,7 @@ def _format_single_result(idx: int, result: RetrievalResult) -> str:
         ),
         f"Passage: {passage}",
     ]
-    return "\n".join(lines)
+    return neutralise_untrusted("\n".join(lines)) or ""
 
 
 def _sanitise_retrieved_text(text: str) -> str:
@@ -159,7 +160,8 @@ def _sanitise_retrieved_text(text: str) -> str:
     for pattern in injection_patterns:
         sanitised = re.sub(pattern, "[REMOVED_INJECTION_ATTEMPT]", sanitised)
 
-    return sanitised
+    # Titles and other metadata are document-supplied too; see _format_single_result.
+    return neutralise_untrusted(sanitised) or ""
 
 
 def has_rag_context(response: RetrievalResponse) -> bool:

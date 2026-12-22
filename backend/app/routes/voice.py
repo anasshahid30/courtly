@@ -13,10 +13,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session as DbSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.audit import audit_event
 from app.core.rate_limit import check_expensive_rate_limit
+from app.core.resource_guard import transcription_slot
 from app.core.whisper_transcription import (
     AudioDurationError,
     NoSpeechDetectedError,
+    UnsupportedAudioContentError,
     WhisperUnavailableError,
     transcribe_audio_path,
 )
@@ -118,6 +121,9 @@ async def _transcribe_request(
             "language": "en",
             "duration_seconds": min(float(duration), MAX_AUDIO_DURATION_SECONDS),
         }
+    except UnsupportedAudioContentError as exc:
+        audit_event("upload_validation", "rejected", reason="audio_content_mismatch")
+        raise HTTPException(status_code=415, detail="The upload is not a supported audio recording.") from exc
     except AudioDurationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except NoSpeechDetectedError as exc:
@@ -141,7 +147,11 @@ async def _transcribe_request(
                 logger.exception("Could not remove temporary Courtly audio file during %s", operation_label)
 
 
-@router.post("/api/v1/sessions/{session_id}/transcribe", response_model=AudioTranscriptionOut)
+@router.post(
+    "/api/v1/sessions/{session_id}/transcribe",
+    response_model=AudioTranscriptionOut,
+    dependencies=[Depends(transcription_slot)],
+)
 async def transcribe_courtroom_audio(
     session_id: int,
     request: Request,
@@ -162,7 +172,9 @@ async def transcribe_courtroom_audio(
     )
 
 
-@router.post("/api/v1/voice/calibrate", response_model=AudioTranscriptionOut)
+@router.post(
+    "/api/v1/voice/calibrate", response_model=AudioTranscriptionOut, dependencies=[Depends(transcription_slot)]
+)
 async def transcribe_calibration_audio(
     request: Request,
     current_user: User = Depends(get_current_user),
