@@ -11,12 +11,13 @@ from app.core.llm.exceptions import (
     LLMError,
     LLMTimeoutError,
 )
-from app.core.llm.factory import get_llm_client
+from app.core.llm.factory import describe_evaluator, get_llm_client
 from app.core.llm.httpx_client import HTTPXLLMClient
 from app.core.llm.mock_client import MockLLMClient
 
 __all__ = [
     "HTTPXLLMClient",
+    "describe_evaluator",
     "LLMAPIError",
     "LLMAuthenticationError",
     "LLMClient",

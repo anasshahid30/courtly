@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "**/.next/**",
     "**/.next-verification/**",
     "**/.next-courtly-presentation/**",
+    // Ignore every dedicated/per-phase Next.js build output directory
+    // (e.g. .next-courtly-*, .next-*-verification). These hold generated
+    // bundles, not frontend source, and must not be linted.
+    ".next-*/**",
+    "**/.next-*/**",
     "courtly-worktree-security-upgrade/**",
     "public/mediapipe/wasm/**",
     "out/**",

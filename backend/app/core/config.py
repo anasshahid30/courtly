@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     LLM_OPPOSING_COUNSEL_MODEL: str | None = None
     LLM_WITNESS_MODEL: str | None = None
     LLM_EVALUATOR_MODEL: str | None = None
+    # Optional evaluator-only inference endpoint. These let the future fine-tuned
+    # 7B Evaluator run on a separate inference server (for example a hosted Kaggle
+    # endpoint) while the Judge, Opposing Counsel, Witness and AI Client keep using
+    # the shared LLM_PROVIDER/LLM_BASE_URL/LLM_API_KEY. When any is left unset the
+    # evaluator falls back to the shared value, so default behaviour is unchanged.
+    LLM_EVALUATOR_PROVIDER: str | None = None
+    LLM_EVALUATOR_BASE_URL: str | None = None
+    LLM_EVALUATOR_API_KEY: str | None = None
     LLM_TEMPERATURE: float = 0.2
     LLM_MAX_TOKENS: int = 1000
     LLM_TIMEOUT_SECONDS: float = 30.0

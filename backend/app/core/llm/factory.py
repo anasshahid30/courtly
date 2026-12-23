@@ -25,7 +25,6 @@ def get_llm_client(
     Raises LLMConfigurationError if configuration is missing or provider is unsupported.
     """
     cfg = settings or get_settings()
-    provider = (cfg.LLM_PROVIDER or "mock").strip().lower()
     agent_models = {
         "judge": cfg.LLM_JUDGE_MODEL,
         "opposing_counsel": cfg.LLM_OPPOSING_COUNSEL_MODEL,
@@ -37,6 +36,22 @@ def get_llm_client(
             f"Unsupported LLM agent '{agent}'. Supported agents are: "
             "'judge', 'opposing_counsel', 'witness', and 'evaluator'."
         )
+
+    # Resolve provider/endpoint/key. Only the evaluator may be redirected to a
+    # separate inference endpoint; when its overrides are unset it falls back to
+    # the shared values, leaving every other agent's behaviour unchanged.
+    provider = (cfg.LLM_PROVIDER or "mock").strip()
+    base_url = cfg.LLM_BASE_URL
+    api_key = cfg.LLM_API_KEY
+    if agent == "evaluator":
+        if (cfg.LLM_EVALUATOR_PROVIDER or "").strip():
+            provider = cfg.LLM_EVALUATOR_PROVIDER.strip()
+        if (cfg.LLM_EVALUATOR_BASE_URL or "").strip():
+            base_url = cfg.LLM_EVALUATOR_BASE_URL.strip()
+        if (cfg.LLM_EVALUATOR_API_KEY or "").strip():
+            api_key = cfg.LLM_EVALUATOR_API_KEY
+    provider = provider.lower()
+
     model = (agent_models.get(agent) if agent else None) or cfg.LLM_MODEL
     model = model.strip()
     if not model:
@@ -51,14 +66,14 @@ def get_llm_client(
         return MockLLMClient(model=model)
 
     if provider in ("openai", "openai_compatible", "openai-compatible", "ollama"):
-        if not cfg.LLM_API_KEY or not cfg.LLM_API_KEY.strip():
+        if not api_key or not api_key.strip():
             raise LLMConfigurationError(
                 f"LLM_PROVIDER is set to '{provider}', but LLM_API_KEY is not configured. "
                 "Set LLM_API_KEY in environment or use LLM_PROVIDER=mock."
             )
         return HTTPXLLMClient(
-            api_key=cfg.LLM_API_KEY,
-            base_url=cfg.LLM_BASE_URL,
+            api_key=api_key,
+            base_url=base_url,
             model=model,
             default_temperature=cfg.LLM_TEMPERATURE,
             default_max_tokens=cfg.LLM_MAX_TOKENS,
@@ -68,3 +83,31 @@ def get_llm_client(
     raise LLMConfigurationError(
         f"Unsupported LLM_PROVIDER '{provider}'. Supported providers are: 'mock', 'openai', 'ollama'."
     )
+
+
+def describe_evaluator(settings: Settings | None = None) -> dict[str, object]:
+    """Report the evaluator's resolved model provenance without exposing secrets.
+
+    Returns the provider, model identifier, inference endpoint and whether the
+    evaluator is running on a dedicated endpoint separate from the shared agents.
+    Intended for startup logging, health output and evaluation provenance; it
+    never returns the API key value, only whether one is present.
+    """
+    cfg = settings or get_settings()
+    uses_separate_endpoint = bool(
+        (cfg.LLM_EVALUATOR_PROVIDER or "").strip()
+        or (cfg.LLM_EVALUATOR_BASE_URL or "").strip()
+        or (cfg.LLM_EVALUATOR_API_KEY or "").strip()
+    )
+    provider = (cfg.LLM_EVALUATOR_PROVIDER or cfg.LLM_PROVIDER or "mock").strip().lower()
+    base_url = (cfg.LLM_EVALUATOR_BASE_URL or "").strip() or cfg.LLM_BASE_URL
+    model = (cfg.LLM_EVALUATOR_MODEL or cfg.LLM_MODEL).strip()
+    api_key = (cfg.LLM_EVALUATOR_API_KEY or "").strip() or (cfg.LLM_API_KEY or "")
+    return {
+        "provider": provider,
+        "model": model,
+        "base_url": base_url if provider not in ("mock", "test", "offline") else None,
+        "uses_separate_endpoint": uses_separate_endpoint,
+        "evaluator_mode": cfg.EVALUATOR_MODE,
+        "api_key_configured": bool(api_key.strip()),
+    }

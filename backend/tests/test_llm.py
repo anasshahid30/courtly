@@ -19,6 +19,7 @@ from app.core.llm import (
     LLMMessage,
     LLMTimeoutError,
     MockLLMClient,
+    describe_evaluator,
     get_llm_client,
 )
 
@@ -204,6 +205,93 @@ def test_evaluator_model_defaults_to_existing_model_when_unset():
     )
 
     assert get_llm_client(settings, agent="evaluator").model == "qwen2.5:3b"
+
+
+def test_evaluator_endpoint_defaults_to_shared_endpoint_when_unset():
+    """With no evaluator overrides the evaluator shares the common endpoint/key."""
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_BASE_URL="http://127.0.0.1:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+    )
+    shared = get_llm_client(settings)
+    evaluator = get_llm_client(settings, agent="evaluator")
+    assert isinstance(evaluator, HTTPXLLMClient)
+    assert evaluator.base_url == shared.base_url == "http://127.0.0.1:11434/v1"
+
+
+def test_evaluator_uses_separate_endpoint_when_configured_and_leaves_other_agents():
+    """A configured evaluator endpoint redirects only the evaluator, not other agents."""
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_BASE_URL="http://127.0.0.1:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_EVALUATOR_PROVIDER="openai_compatible",
+        LLM_EVALUATOR_BASE_URL="https://evaluator.example/v1",
+        LLM_EVALUATOR_API_KEY="eval-endpoint-key",
+        LLM_EVALUATOR_MODEL="courtly-qwen2.5-7b-evaluator",
+    )
+
+    evaluator = get_llm_client(settings, agent="evaluator")
+    assert isinstance(evaluator, HTTPXLLMClient)
+    assert evaluator.base_url == "https://evaluator.example/v1"
+    assert evaluator.model == "courtly-qwen2.5-7b-evaluator"
+    assert evaluator._api_key == "eval-endpoint-key"
+
+    # Judge, opposing counsel, witness and the shared default stay on Ollama.
+    for agent in (None, "judge", "opposing_counsel", "witness"):
+        client = get_llm_client(settings, agent=agent)
+        assert isinstance(client, HTTPXLLMClient)
+        assert client.base_url == "http://127.0.0.1:11434/v1"
+        assert client._api_key == "ollama-local"
+
+
+def test_evaluator_partial_override_falls_back_to_shared_values():
+    """Only the explicitly set evaluator override changes; the rest fall back."""
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_BASE_URL="http://127.0.0.1:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_EVALUATOR_BASE_URL="https://evaluator.example/v1",
+    )
+    evaluator = get_llm_client(settings, agent="evaluator")
+    assert evaluator.base_url == "https://evaluator.example/v1"
+    # Provider and key were not overridden, so they stay shared.
+    assert evaluator._api_key == "ollama-local"
+    assert evaluator.model == "qwen2.5:3b"
+
+
+def test_describe_evaluator_reports_provenance_without_secret():
+    """Provenance descriptor exposes the resolved model/endpoint but never the key value."""
+    shared = describe_evaluator(
+        Settings(
+            LLM_PROVIDER="ollama",
+            LLM_API_KEY="ollama-local",
+            LLM_BASE_URL="http://127.0.0.1:11434/v1",
+            LLM_MODEL="qwen2.5:3b",
+        )
+    )
+    assert shared["model"] == "qwen2.5:3b"
+    assert shared["uses_separate_endpoint"] is False
+    assert shared["api_key_configured"] is True
+    assert "ollama-local" not in str(shared)
+
+    separate = describe_evaluator(
+        Settings(
+            LLM_PROVIDER="ollama",
+            LLM_API_KEY="ollama-local",
+            LLM_BASE_URL="http://127.0.0.1:11434/v1",
+            LLM_MODEL="qwen2.5:3b",
+            LLM_EVALUATOR_BASE_URL="https://evaluator.example/v1",
+            LLM_EVALUATOR_MODEL="courtly-qwen2.5-7b-evaluator",
+        )
+    )
+    assert separate["uses_separate_endpoint"] is True
+    assert separate["base_url"] == "https://evaluator.example/v1"
+    assert separate["model"] == "courtly-qwen2.5-7b-evaluator"
 
 
 def test_factory_rejects_unknown_agent_name():
