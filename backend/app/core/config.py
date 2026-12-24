@@ -53,7 +53,10 @@ class Settings(BaseSettings):
     LLM_MAX_TOKENS: int = 1000
     LLM_TIMEOUT_SECONDS: float = 30.0
     # Hybrid behavior scoring remains opt-in until real Qwen acceptance checks pass.
-    EVALUATOR_MODE: Literal["legacy", "hybrid"] = "legacy"
+    # 'criterion_7b' selects the dedicated fine-tuned 7B criterion-classification
+    # evaluator (Phase 9). Both non-legacy modes stay opt-in; the 7B mode must not
+    # be enabled in production until its acceptance tests pass against a real endpoint.
+    EVALUATOR_MODE: Literal["legacy", "hybrid", "criterion_7b"] = "legacy"
 
     # Subscription pricing remains unset until commercial terms are approved.
     PRO_PRICE_AMOUNT: float | None = Field(default=None, ge=0)

@@ -729,6 +729,16 @@ class CourtroomEvaluationService:
                 evidence_catalog,
                 existing_assessments=existing_assessments,
             )
+        if self.evaluation_mode == "criterion_7b":
+            # Dedicated fine-tuned 7B evaluator under its trained per-criterion
+            # classification contract (Phase 9). Inert unless EVALUATOR_MODE selects it.
+            from app.core.criterion_evaluation import CriterionClassificationEvaluator
+
+            return await CriterionClassificationEvaluator(self.llm_client).evaluate(
+                context,
+                evidence_catalog,
+                existing_assessments=existing_assessments,
+            )
         evidence_catalog_text = "\n".join(
             f"{evidence_id}: {sentence}" for evidence_id, sentence in evidence_catalog.items()
         )
