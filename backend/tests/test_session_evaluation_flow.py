@@ -135,7 +135,8 @@ def test_non_owner_cannot_submit_score_update():
         json={"scores": [{"criterion_code": code, "score": 100} for code in CRITERION_WEIGHTS]},
     )
 
-    assert response.status_code == 404
+    # Stranger completing an existing session they do not own -> 403 (no scores written).
+    assert response.status_code == 403
     with SessionLocal() as db:
         assert db.query(SessionScore).filter(SessionScore.session_id == session_id).count() == 0
 

@@ -553,7 +553,7 @@ class TestCourtroomRegression:
             f"/api/v1/sessions/{session_id2}",
             headers={"Authorization": f"Bearer {token1}"},
         )
-        assert res.status_code == 404
+        assert res.status_code == 403
 
     def test_orchestration_returns_structured_result(self):
         token, _ = register_and_login("orch_struct")

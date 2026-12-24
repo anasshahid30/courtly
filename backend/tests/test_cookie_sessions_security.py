@@ -201,8 +201,9 @@ def test_cookie_authenticated_students_cannot_access_each_others_hearings_or_pri
     assert created.status_code == 201
     hearing_id = created.json()["id"]
 
-    assert stranger.get(f"/api/v1/sessions/{hearing_id}").status_code == 404
-    assert stranger.get(f"/api/v1/sessions/{hearing_id}/client-consultation").status_code == 404
+    # Existing hearing owned by someone else -> 403 (not 404; see ownership policy).
+    assert stranger.get(f"/api/v1/sessions/{hearing_id}").status_code == 403
+    assert stranger.get(f"/api/v1/sessions/{hearing_id}/client-consultation").status_code == 403
 
 
 def test_browser_guest_auth_is_cookie_backed_and_preserves_guest_binding():
@@ -234,7 +235,7 @@ def test_login_and_registration_reject_unbounded_fields_and_public_roles():
         "/api/v1/auth/register",
         json={"email": f"oversize_{uuid.uuid4().hex[:8]}@courtly.dev", "password": "x" * 257, "full_name": "Student"},
     )
-    assert invalid.status_code == 422
+    assert invalid.status_code == 400
 
     public = http.post(
         "/api/v1/auth/register",
@@ -254,8 +255,8 @@ def test_sql_and_nosql_style_login_payloads_are_rejected_as_input_not_query_synt
         "/api/v1/auth/login",
         json={"email": {"$ne": None}, "password": PASSWORD},
     )
-    assert sql_payload.status_code == 422
-    assert nosql_payload.status_code == 422
+    assert sql_payload.status_code == 400
+    assert nosql_payload.status_code == 400
 
 
 def test_legacy_bearer_client_is_authorized_and_expired_tokens_are_rejected():
@@ -280,7 +281,7 @@ def test_reflected_xss_payload_is_returned_only_as_json_validation_error():
         "/api/v1/auth/login",
         json={"email": payload, "password": PASSWORD},
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert response.headers["content-type"].startswith("application/json")
     assert "text/html" not in response.headers["content-type"]
 

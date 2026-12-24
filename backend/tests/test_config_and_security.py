@@ -97,8 +97,8 @@ def test_wildcard_cors_credentials_configuration_is_rejected():
         )
 
 
-def test_invalid_email_in_register_returns_422():
-    """Registering with an invalid email address format returns HTTP 422."""
+def test_invalid_email_in_register_returns_400():
+    """Registering with a malformed email (schema validation) returns HTTP 400."""
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -107,7 +107,7 @@ def test_invalid_email_in_register_returns_422():
             "full_name": "Invalid Email User",
         },
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
     data = response.json()
     assert "detail" in data
 

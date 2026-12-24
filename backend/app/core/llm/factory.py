@@ -44,11 +44,25 @@ def get_llm_client(
     base_url = cfg.LLM_BASE_URL
     api_key = cfg.LLM_API_KEY
     if agent == "evaluator":
-        if (cfg.LLM_EVALUATOR_PROVIDER or "").strip():
+        eval_provider_set = bool((cfg.LLM_EVALUATOR_PROVIDER or "").strip())
+        eval_base_set = bool((cfg.LLM_EVALUATOR_BASE_URL or "").strip())
+        eval_key_set = bool((cfg.LLM_EVALUATOR_API_KEY or "").strip())
+        resolved_provider = (cfg.LLM_EVALUATOR_PROVIDER.strip() if eval_provider_set else provider).lower()
+        # Security: a separate evaluator endpoint or provider must carry its own
+        # credential. Never fall back to the shared LLM_API_KEY across an endpoint
+        # boundary, or a real provider secret could be sent to a different server.
+        if (eval_base_set or eval_provider_set) and resolved_provider not in ("mock", "test", "offline") and not eval_key_set:
+            raise LLMConfigurationError(
+                "A separate evaluator endpoint or provider is configured "
+                "(LLM_EVALUATOR_BASE_URL/LLM_EVALUATOR_PROVIDER) but LLM_EVALUATOR_API_KEY is not set. "
+                "Refusing to send the shared LLM_API_KEY to a different endpoint; "
+                "configure an evaluator-specific credential."
+            )
+        if eval_provider_set:
             provider = cfg.LLM_EVALUATOR_PROVIDER.strip()
-        if (cfg.LLM_EVALUATOR_BASE_URL or "").strip():
+        if eval_base_set:
             base_url = cfg.LLM_EVALUATOR_BASE_URL.strip()
-        if (cfg.LLM_EVALUATOR_API_KEY or "").strip():
+        if eval_key_set:
             api_key = cfg.LLM_EVALUATOR_API_KEY
     provider = provider.lower()
 

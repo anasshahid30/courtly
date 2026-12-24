@@ -166,25 +166,25 @@ def test_guest_isolation_from_other_guests():
     headers_a = {"Authorization": f"Bearer {guest_a['access_token']}"}
     headers_b = {"Authorization": f"Bearer {guest_b['access_token']}"}
 
-    # Guest A tries to read Guest B's session details -> 404
+    # Guest A tries to read Guest B's existing session details -> 403
     res_read = client.get(f"/api/v1/sessions/{guest_b['session_id']}", headers=headers_a)
-    assert res_read.status_code == 404
+    assert res_read.status_code == 403
 
-    # Guest A tries to read Guest B's transcript -> 404
+    # Guest A tries to read Guest B's transcript -> 403
     res_turns = client.get(f"/api/v1/sessions/{guest_b['session_id']}/turns", headers=headers_a)
-    assert res_turns.status_code == 404
+    assert res_turns.status_code == 403
 
-    # Guest A tries to post a turn to Guest B's session -> 404
+    # Guest A tries to post a turn to Guest B's session -> 403
     res_post = client.post(
         f"/api/v1/sessions/{guest_b['session_id']}/turns",
         headers=headers_a,
         json={"text": "Intruder utterance"},
     )
-    assert res_post.status_code == 404
+    assert res_post.status_code == 403
 
-    # Vice versa: Guest B cannot access Guest A's session -> 404
+    # Vice versa: Guest B cannot access Guest A's session -> 403
     res_b_on_a = client.get(f"/api/v1/sessions/{guest_a['session_id']}/turns", headers=headers_b)
-    assert res_b_on_a.status_code == 404
+    assert res_b_on_a.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -208,21 +208,21 @@ def test_guest_isolation_from_registered_users():
     guest = create_guest_session("contract_breach_demo").json()
     guest_headers = {"Authorization": f"Bearer {guest['access_token']}"}
 
-    # Guest tries to read learner's session -> 404
+    # Guest tries to read learner's existing session -> 403
     res_guest_on_learner = client.get(f"/api/v1/sessions/{learner_session_id}", headers=guest_headers)
-    assert res_guest_on_learner.status_code == 404
+    assert res_guest_on_learner.status_code == 403
 
-    # Guest tries to post turn to learner's session -> 404
+    # Guest tries to post turn to learner's session -> 403
     res_guest_post = client.post(
         f"/api/v1/sessions/{learner_session_id}/turns",
         headers=guest_headers,
         json={"text": "Guest interference"},
     )
-    assert res_guest_post.status_code == 404
+    assert res_guest_post.status_code == 403
 
-    # Learner tries to read guest's session -> 404
+    # Learner tries to read guest's existing session -> 403
     res_learner_on_guest = client.get(f"/api/v1/sessions/{guest['session_id']}", headers=learner_headers)
-    assert res_learner_on_guest.status_code == 404
+    assert res_learner_on_guest.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -401,25 +401,25 @@ def test_guest_can_access_own_token_bound_session():
 # ---------------------------------------------------------------------------
 
 def test_guest_cannot_access_another_users_session():
-    """Guest cannot read, add turns, or advance a session owned by another user (returns 404)."""
+    """Guest cannot read, add turns, or advance an existing session owned by another user (returns 403)."""
     guest_a = create_guest_session("contract_breach_demo").json()
     guest_b = create_guest_session("contract_breach_demo").json()
 
     headers_a = {"Authorization": f"Bearer {guest_a['access_token']}"}
     session_b_id = guest_b["session_id"]
 
-    # Read other guest's session -> 404
-    assert client.get(f"/api/v1/sessions/{session_b_id}", headers=headers_a).status_code == 404
-    # Read other guest's transcript -> 404
-    assert client.get(f"/api/v1/sessions/{session_b_id}/turns", headers=headers_a).status_code == 404
-    # Add turn to other guest's session -> 404
+    # Read other guest's existing session -> 403
+    assert client.get(f"/api/v1/sessions/{session_b_id}", headers=headers_a).status_code == 403
+    # Read other guest's transcript -> 403
+    assert client.get(f"/api/v1/sessions/{session_b_id}/turns", headers=headers_a).status_code == 403
+    # Add turn to other guest's session -> 403
     assert client.post(
         f"/api/v1/sessions/{session_b_id}/turns",
         headers=headers_a,
         json={"text": "Unauthorized cross-tenant turn"},
-    ).status_code == 404
-    # Advance other guest's session -> 404
-    assert client.post(f"/api/v1/sessions/{session_b_id}/advance", headers=headers_a).status_code == 404
+    ).status_code == 403
+    # Advance other guest's session -> 403
+    assert client.post(f"/api/v1/sessions/{session_b_id}/advance", headers=headers_a).status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -470,7 +470,7 @@ def test_guest_cannot_access_different_session_owned_by_same_guest():
 # ---------------------------------------------------------------------------
 
 def test_guest_tokens_missing_session_id_are_rejected():
-    """Guest tokens omitting the session_id claim are rejected with 404 on session endpoints."""
+    """Guest tokens omitting the session_id claim are rejected (403) on session endpoints."""
     guest = create_guest_session("contract_breach_demo").json()
     session_id = guest["session_id"]
 

@@ -1857,20 +1857,20 @@ def test_session_ownership_isolation():
 
     token_b, _user_id_b, _user_b = register_learner("user_b")
 
-    # User B attempting judge respond on session A -> 404
+    # User B attempting judge respond on session A -> 403
     res_respond = client.post(
         f"/api/v1/sessions/{session_a}/judge/respond",
         headers={"Authorization": f"Bearer {token_b}"},
         json={},
     )
-    assert res_respond.status_code == 404
+    assert res_respond.status_code == 403
 
-    # User B attempting objection evaluate on session A -> 404
+    # User B attempting objection evaluate on session A -> 403
     res_obj = client.post(
         f"/api/v1/sessions/{session_a}/objections/1/evaluate",
         headers={"Authorization": f"Bearer {token_b}"},
     )
-    assert res_obj.status_code == 404
+    assert res_obj.status_code == 403
 
 
 # ===========================================================================

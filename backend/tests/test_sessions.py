@@ -232,7 +232,7 @@ def test_session_lifecycle_and_score_updates():
 
 
 def test_user_cannot_read_another_users_session():
-    """A user cannot read another user's session (returns 404)."""
+    """A user cannot read another user's session (existing-but-not-owned returns 403)."""
     token_owner = register_and_login("owner")
     token_stranger = register_and_login("stranger")
 
@@ -253,12 +253,21 @@ def test_user_cannot_read_another_users_session():
     assert res_owner_read.status_code == 200
     assert res_owner_read.json()["id"] == session_id
 
-    # Stranger tries to read it -> 404
+    # Stranger tries to read an existing session they do not own -> 403
     res_stranger_read = client.get(
         f"/api/v1/sessions/{session_id}",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert res_stranger_read.status_code == 404, "Other user's session must return 404"
+    assert res_stranger_read.status_code == 403, "Other user's existing session must return 403"
+    # The generic message must not reveal the resource's contents or owner.
+    assert "permission" in res_stranger_read.json()["detail"].lower()
+
+    # A genuinely nonexistent session must still return 404 (not 403).
+    res_missing = client.get(
+        "/api/v1/sessions/999999999",
+        headers={"Authorization": f"Bearer {token_stranger}"},
+    )
+    assert res_missing.status_code == 404, "Nonexistent session must return 404"
 
 
 def test_complete_session_criterion_validation():

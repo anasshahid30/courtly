@@ -863,7 +863,7 @@ def test_session_ownership_isolation():
         headers={"Authorization": f"Bearer {token_b}"},
         json={"witness_id": "wit-1"},
     )
-    assert res.status_code == 404
+    assert res.status_code == 403
 
 
 # ===========================================================================

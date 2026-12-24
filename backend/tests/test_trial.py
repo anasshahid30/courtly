@@ -90,8 +90,8 @@ def test_learner_turn_preserves_recognition_output_exactly():
     assert response.json()["text"] == recognized
 
 
-def test_another_user_gets_404_on_same_session():
-    """A user attempting to access turns, objections, or advance on another user's session gets 404."""
+def test_another_user_gets_403_on_same_session():
+    """A user attempting to access turns, objections, or advance on another user's existing session gets 403."""
     token_owner, _ = register_and_login("session_owner")
     token_stranger, _ = register_and_login("session_stranger")
 
@@ -103,22 +103,22 @@ def test_another_user_gets_404_on_same_session():
         headers={"Authorization": f"Bearer {token_stranger}"},
         json={"text": "I am an interloper trying to speak."},
     )
-    assert res_turn.status_code == 404
-    assert res_turn.json()["detail"] == "Session not found"
+    assert res_turn.status_code == 403
+    assert "permission" in res_turn.json()["detail"].lower()
 
     # Stranger attempts to read transcript
     res_transcript = client.get(
         f"/api/v1/sessions/{session_id}/turns",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert res_transcript.status_code == 404
+    assert res_transcript.status_code == 403
 
     # Stranger attempts to advance stage
     res_advance = client.post(
         f"/api/v1/sessions/{session_id}/advance",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert res_advance.status_code == 404
+    assert res_advance.status_code == 403
 
     # Stranger attempts to post objection
     res_obj = client.post(
@@ -126,7 +126,7 @@ def test_another_user_gets_404_on_same_session():
         headers={"Authorization": f"Bearer {token_stranger}"},
         json={"turn_id": 1, "objection_type": "hearsay", "grounds": "Unauthorized"},
     )
-    assert res_obj.status_code == 404
+    assert res_obj.status_code == 403
 
 
 def test_turn_on_completed_session_returns_409():
@@ -454,7 +454,7 @@ def test_evidence_from_another_case_rejected():
 
 
 def test_evidence_unauthorized_and_guest_binding():
-    """Unauthorized users get 404/401 and bound guest tokens get 403 on other sessions."""
+    """Unauthenticated users get 401/403 and a cross-user or unbound-guest access gets 403 on other sessions."""
     from app.seed import seed
 
     seed()
@@ -469,14 +469,14 @@ def test_evidence_unauthorized_and_guest_binding():
     )
     assert no_auth.status_code in (401, 403)
 
-    # Another user gets 404
+    # Another user accessing an existing session they do not own gets 403
     other_token, _ = register_and_login("other_ev_user")
     other_res = client.post(
         f"/api/v1/sessions/{session_a}/evidence",
         headers={"Authorization": f"Bearer {other_token}"},
         json={"evidence_id": "doc-1"},
     )
-    assert other_res.status_code == 404
+    assert other_res.status_code == 403
 
     # Guest token bound to session_a cannot present on another session owned by same guest
     other_sess = client.post(
@@ -724,7 +724,7 @@ def test_evidence_empty_id_returns_422():
 
 
 def test_unauthorized_user_cannot_list_evidence():
-    """A user cannot list presented evidence from another user's session (returns 404)."""
+    """A user cannot list presented evidence from another user's existing session (returns 403)."""
     token_owner, _ = register_and_login("ev_owner_user")
     token_stranger, _ = register_and_login("ev_stranger_user")
     session_id = create_session(token_owner)
@@ -737,12 +737,12 @@ def test_unauthorized_user_cannot_list_evidence():
     )
     assert pres.status_code == 201
 
-    # Stranger tries to read evidence
+    # Stranger tries to read evidence on an existing session they do not own -> 403
     res = client.get(
         f"/api/v1/sessions/{session_id}/evidence",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert res.status_code == 404
+    assert res.status_code == 403
 
 
 def test_objection_without_turn_id_resolves_to_latest_turn():
@@ -799,7 +799,7 @@ def test_objection_with_no_turns_in_session_returns_422():
 
 
 def test_unauthorized_user_cannot_list_objections():
-    """A user cannot list recorded objections from another user's session (returns 404)."""
+    """A user cannot list recorded objections from another user's existing session (returns 403)."""
     token_owner, _ = register_and_login("obj_owner_user")
     token_stranger, _ = register_and_login("obj_stranger_user")
     session_id = create_session(token_owner)
@@ -817,12 +817,12 @@ def test_unauthorized_user_cannot_list_objections():
         json={"turn_id": t["id"], "objection_type": "hearsay", "grounds": "Hearsay."},
     )
 
-    # Stranger tries to read objections
+    # Stranger tries to read objections on an existing session they do not own -> 403
     res = client.get(
         f"/api/v1/sessions/{session_id}/objections",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert res.status_code == 404
+    assert res.status_code == 403
 
 
 def test_lack_of_foundation_objection_and_stage5_student_turn_guard():

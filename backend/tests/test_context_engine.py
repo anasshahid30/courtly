@@ -346,19 +346,19 @@ def test_strict_ownership_isolation():
 
     service = CourtroomContextService()
 
-    # User B attempting to build context for User A's session raises 404
+    # User B attempting to build context for User A's existing session raises 403
     with SessionLocal() as db:
         with pytest.raises(HTTPException) as exc_info:
             service.build_context(session_a, user_b, db)
-        assert exc_info.value.status_code == 404
-        assert "Session not found" in exc_info.value.detail
+        assert exc_info.value.status_code == 403
+        assert "permission" in exc_info.value.detail.lower()
 
     # HTTP endpoint test: User B calling GET /api/v1/sessions/{session_a}/context
     res = client.get(
         f"/api/v1/sessions/{session_a}/context",
         headers={"Authorization": f"Bearer {token_b}"},
     )
-    assert res.status_code == 404
+    assert res.status_code == 403
 
 
 # ===========================================================================

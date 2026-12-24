@@ -159,7 +159,7 @@ def test_validation_errors_do_not_echo_submitted_values():
     response = TestClient(app).post(
         f"{API}/auth/register", json={"email": "not-an-email", "password": "Echo-Me-Not-1", "full_name": "X"}
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert "Echo-Me-Not-1" not in response.text and "not-an-email" not in response.text
     assert response.json()["detail"][0]["msg"]
 
@@ -369,7 +369,8 @@ def test_cross_account_access_is_audited_with_the_actor(events):
     owner, owner_headers = browser(new_account())
     hearing = owner.post(f"{API}/sessions", json={"case_slug": "contract_breach_demo"}, headers=owner_headers).json()["id"]
     stranger, _ = browser(new_account())
-    assert stranger.get(f"{API}/sessions/{hearing}").status_code == 404
+    # An existing hearing owned by someone else -> 403 (and the denial is audited).
+    assert stranger.get(f"{API}/sessions/{hearing}").status_code == 403
     denied = [json.loads(line) for line in events if '"hearing_access"' in line]
     assert denied and denied[-1]["resource_id"] == hearing and denied[-1]["actor_id"]
 

@@ -1,171 +1,140 @@
-# Courtly Security Test Results
+# Courtly — Security Test Results
 
-Date: 22 December 2026. All tests ran on this PC against isolated servers with disposable accounts and databases. No external system was attacked.
+**Written for:** the professor/evaluator and the Courtly maintainer.
+**Branch:** `courtly-final-presentation` · **Recorded:** 2026-12-24
+**Principle:** nothing here is asserted without an actual run. The live rehearsal was executed against the **restarted presentation stack** (backend :8001, frontend :3000) using disposable accounts, after a controlled rebuild via the established launcher scripts. Browser-only demonstrations that could not be automated in this session are explicitly marked **PENDING** with exact manual steps.
 
-## 1. Attack probe, before and after
+---
 
-Before: 8 of 24 secure. After: 24 of 24 secure. Repeat it with:
+## 1. Automated suites (final)
 
-```
-backend\.venv\Scripts\python.exe backend\scripts\phase8s2_security_probe.py --launch
-```
+| Suite | Command | Result |
+|---|---|---|
+| Backend unit/integration (full) | `pytest -q` (LLM_PROVIDER=mock) | **780 passed, 1 skipped**, 7 deprecation warnings — exit 0 |
+| Backend — IDOR-affected files (15) | `pytest tests/test_sessions … test_subscriptions` | **448 passed** — exit 0 |
+| Frontend | `node --test src/**/*.test.mjs` | **147 passed, 0 failed** — exit 0 |
+| TypeScript | `tsc --noEmit` | **0 errors** — exit 0 |
+| Lint | `eslint` | **0 errors, 32 warnings** (pre-existing unused-vars) — exit 0 |
+| Production build | `npm run build` | **success** — exit 0 |
+| npm dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** (after targeted overrides) |
+| Python dependency audit | `pip-audit` in isolated venv | **No known vulnerabilities found** |
 
-The command starts its own server with a temporary database and never uses student data. Names describe the attack; the result says whether it was stopped.
+The 7 backend warnings are third-party `StarletteDeprecationWarning` for the `HTTP_422_UNPROCESSABLE_ENTITY` constant name — not failures, and unrelated to our `400` contract (our handler sets the numeric status directly).
 
-| # | Check | Before | After |
+### Test changes made this phase (and why)
+- **IDOR → 403:** `get_verified_session` (`app/deps.py`), `get_owned_session` (`app/core/trial.py`) and the context guard (`app/core/context/service.py`) now return **403** for an existing resource owned by another user, **404** for a nonexistent id, **401** for no auth. ~20 assertions were updated across `test_sessions, test_trial, test_guest_sessions, test_context_engine, test_judge, test_opposing_counsel, test_witness, test_orchestration, test_phase7_realtime, test_reports_and_progress, test_session_evaluation_flow, test_cookie_sessions_security, test_phase_8s2_security`. Nonexistent-resource 404s (e.g. unknown case slug, missing witness id) were left unchanged.
+- **400 contract:** the global `RequestValidationError` handler returns `400` with a value-free `{"detail":[{type,loc,msg}]}` (5 assertions updated in an earlier step).
+- **Evaluator credential isolation:** 3 tests in `tests/test_llm.py`.
+
+---
+
+## 2. Live rehearsal — restarted presentation stack (:8001/:3000) — 25 / 25 PASS
+
+Controlled restart: `stop_courtly_presentation.ps1` → `start_courtly_presentation.ps1 -Build` (rebuilt the frontend with the updated dependencies; backend reloaded the updated source). Verified after restart:
+- Backend `GET /api/v1/health` → `{"status":"ok"}`; frontend `GET /` → `200`.
+- **Updated 400 handler loaded:** malformed body `{"email":{"$ne":null},…}` → `400` (old code returned `422`).
+- **Evaluator credential-isolation fix loaded** and **IDOR 403 loaded** (same restarted source tree; IDOR 403 confirmed live below).
+
+| Group | Check | Expected | Actual | Result |
+|---|---|---|---|---|
+| Setup | register A / B / XSS-name | 201 | 201 / 201 / 201 | ✅ |
+| Auth | login A / B (cookie) | 200 | 200 / 200 | ✅ |
+| **A** | `<script>…</script>` in `full_name` via `/me` | literal, inert | inert JSON string | ✅ |
+| **B** | GET `/me` no auth | 401 | 401 | ✅ |
+| **B** | GET `/me` malformed cookie | 401 | 401 | ✅ |
+| **B** | A reads own session | 200 | 200 | ✅ |
+| **B** | **B reads A's EXISTING session (IDOR)** | **403** | **403** | ✅ |
+| **B** | IDOR 403 body is a generic "permission" message (no leak) | generic | generic | ✅ |
+| **B** | **B reads NONEXISTENT session id** | **404** | **404** | ✅ |
+| **B** | normal user → admin dashboard | 403 | 403 | ✅ |
+| **B** | revoked session reuse | 401 | 401 | ✅ |
+| **B** | logout replay (old cookie) | 401 | 401 | ✅ |
+| **C** | rapid failed logins | reach 429 | `401×5 → 429×2` | ✅ |
+| **C** | object injection `{"email":{"$ne":null}}` | 400 | 400 | ✅ |
+| **C** | SQLi literal in email | 400 (no bypass) | 400 | ✅ |
+| **C** | wrong-type password (int) | 400 | 400 | ✅ |
+| Add'l | logout without CSRF header | 403 | 403 | ✅ |
+| Add'l | hostile origin CORS | no ACAO | ACAO absent | ✅ |
+| Add'l | oversized JSON body (>1 MB) | 413 | 413 | ✅ |
+| Add'l | new login issues fresh cookie (no fixation) | fresh | fresh | ✅ |
+| Add'l | session cookie `HttpOnly` | HttpOnly | HttpOnly | ✅ |
+| Err | `400` body safe contract (no trace/paths/secrets) | safe | safe | ✅ |
+
+Sample `400` body: `{"detail":[{"type":"string_type","loc":["body","email"],"msg":"Input should be a valid string"}]}` — no stack trace, path, SQL text, or submitted value. **Live total: pass = 25, fail = 0.**
+
+> This is the equivalent collection runner the rubric permits (`newman` is not installed and was not added). `COURTLY_SECURITY_POSTMAN_COLLECTION.json` encodes the same requests in demonstration order for Postman.
+
+---
+
+## 3. Professor's 10 mandatory demonstrations — status
+
+| # | Demonstration | Status | Evidence |
 |---|---|---|---|
-| 1 | BOLA/IDOR | Secure: Student B against Student A's hearing: 20 routes; leaks=[] | Secure: Student B against Student A's hearing: 20 routes; leaks=[] |
-| 2 | BFLA | Secure: learner/anonymous against admin functions: 13 routes; wrong=[] | Secure: learner/anonymous against admin functions: 13 routes; wrong=[] |
-| 3 | Mass assignment of role/subscription | Secure: role=learner tier=free | Secure: role=learner tier=free |
-| 4 | Evaluator score tampering / certificate claim | Secure: complete+scores=422 claim=403 | Secure: complete+scores=422 claim=403 |
-| 5 | JWT alg=none forgery | Secure: status=401 | Secure: status=401 |
-| 6 | SQL injection / path traversal in path parameters | Secure: statuses=[404, 404, 404] | Secure: statuses=[404, 404, 404] |
-| 7 | CORS grant to hostile origin | Secure: allow-origin=None | Secure: allow-origin=None |
-| 8 | CSRF on cookie-authenticated mutation | Secure: status=403 | Secure: status=403 |
-| 9 | Previous account's session revoked when another account signs in | **Vulnerable**: replayed old cookie=200 | Secure: replayed old cookie=401 |
-| 10 | Login CSRF via cross-site guest creation | **Vulnerable**: status=201 set-cookie=True | Secure: status=403 set-cookie=False |
-| 11 | Other cookie sessions revoked by password change | **Vulnerable**: stolen cookie=200 own=200 | Secure: stolen cookie=401 own=200 |
-| 12 | Bearer tokens revoked by password change | **Vulnerable**: stolen bearer=200 | Secure: stolen bearer=401 |
-| 13 | Bearer token revoked by logout | **Vulnerable**: token after logout=200 | Secure: token after logout=401 |
-| 14 | Current-password guessing is throttled | **Vulnerable**: statuses=[403, 403, 403, 403, 403, 403, 403, 403] | Secure: statuses=[403, 403, 403, 403, 429, 429, 429, 429] |
-| 15 | Account enumeration through login timing | **Vulnerable**: known=116ms unknown=7ms ratio=17.5 | Secure: known=148ms unknown=143ms ratio=1.0 |
-| 16 | Submitted password echoed in validation error | **Vulnerable**: status=422 echoed=True | Secure: status=422 echoed=False |
-| 17 | Common password accepted at registration | **Vulnerable**: password123 -> 201 | Secure: password123 -> 422 |
-| 18 | 5 MB JSON body rejected before parsing | **Vulnerable**: status=422 | Secure: status=413 |
-| 19 | Unrecognised Host header rejected | **Vulnerable**: status=200 | Secure: status=400 |
-| 20 | Upload content checked against declared audio type | **Vulnerable**: ffconcat script as audio/webm -> 422 | Secure: ffconcat script as audio/webm -> 415 |
-| 21 | Evaluation endpoint rate limited | **Vulnerable**: 14 calls -> [409] | Secure: 14 calls -> [409, 429] |
-| 22 | Normal session reads not blocked by the evaluation limit | **Vulnerable**: 14 reads -> [200, 429] | Secure: 14 reads -> [200] |
-| 23 | X-Forwarded-For spoofing cannot bypass IP limits | **Vulnerable**: 7 guests -> [201, 201, 201, 201, 201, 201, 201] | Secure: 7 guests -> [201, 201, 201, 201, 201, 429, 429] |
-| 24 | API responses carry a restrictive CSP | **Vulnerable**: absent | Secure: default-src 'none'; frame-ancestors 'none'; base-uri 'none' |
+| 1 | XSS payload via **browser UI**, no script execution | **PENDING (browser)** | API proof done (payload stored/echoed inert, §2 Test A; zero HTML sinks in `src`). Manual step below. |
+| 2 | Unauthenticated private API → 401 | ✅ DONE | §2 (GET /me no auth → 401) |
+| 3 | Authenticated cross-user resource → 403 | ✅ DONE | §2 (B reads A's session → 403) |
+| 4 | Rapid failed logins → 429 | ✅ DONE | §2 (`401×5 → 429`) |
+| 5 | Malformed object injection → 400 | ✅ DONE | §2 (`{"email":{"$ne":null}}` → 400) |
+| 6 | SQL injection cannot bypass auth | ✅ DONE | §2 (SQLi literal → 400, no bypass; ORM param-binding) |
+| 7 | DB shows salted Argon2id hashes | ✅ DONE | §4 (live disposable accounts) |
+| 8 | Git shows env-file protection | ✅ DONE | §5 |
+| 9 | Logout invalidates previous session | ✅ DONE | §2 (revoked reuse → 401; replay → 401) |
+| 10 | Protected frontend routes redirect unauthenticated users | **PENDING (browser)** | Guard code verified (`AuthSessionBootstrap.tsx:24-27,49-53`, 401 → `redirectToLogin()`); frontend test `application restoration validates an HttpOnly cookie session…` passes. Manual step below. |
 
-## 2. Automated suites
+### Exact manual steps for the two browser-only demonstrations
+**Demo 1 (XSS):** open `http://127.0.0.1:3000`, register/login a disposable account, and in any free-text field (e.g. onboarding argument, or the display name) enter `<script>alert('XSS')</script>`, save, and reload the page where it is shown. Expected: the literal text `<script>alert('XSS')</script>` is displayed (or nothing), **no alert dialog appears**, and DevTools → Elements shows it as text, not a `<script>` node. (React escapes it; CSP `script-src` has no `unsafe-inline`.)
+**Demo 10 (route guard):** in a logged-out browser (or after clicking Logout), navigate directly to `http://127.0.0.1:3000/dashboard` (or `/performance`, `/history`, `/certificates`, `/admin`). Expected: you are redirected to the home page with the login modal open; private content is not shown. DevTools → Application shows no auth token in `localStorage`/`sessionStorage`.
 
-| Suite | Result |
-|---|---|
-| Backend (pytest) | 775 tests: 774 passed, 1 skipped, 0 failed |
-| Frontend (node --test) | 147 passed, 0 failed |
-| TypeScript | No errors |
-| ESLint | 0 errors, 32 unused-variable warnings |
-| Ruff | No findings |
-| Production build with updated packages | Passed, in an isolated copy |
+---
 
-## 3. Scanners
+## 4. Database & secrets evidence (read-only, live `courtly_demo.db`)
 
-| Tool | Before | After | Assessment |
-|---|---|---|---|
-| pip-audit | 3 packages | 0 | `certifi`, `dnspython` and `opentelemetry-api` updated |
-| npm audit | 22 | 1 high | `zod` 3; needs a breaking upgrade; not imported by the application |
-| Bandit | Low, 2 Medium | Low, 1 Medium in `app` | False positives: fixed SQL text with bound values, constant strings, no shell |
-| Semgrep | 1 | 1 | False positive: column names in `db.py` are constants |
-| Gitleaks, source and browser bundle | 0 | 0 | Clean |
-| Gitleaks, Git history | 22 | 22 | Real framework keys in committed build folders; owner decision needed |
+**Argon2id hashes (disposable accounts created during the rehearsal):**
+```
+sec_a_*@example.com    $argon2id$v=19$m=65536,t=3,p=4$QgB1mhLkr…   len 97
+sec_b_*@example.com    $argon2id$v=19$m=65536,t=3,p=4$3qT4IKdIE…   len 97
+sec_xss_*@example.com  $argon2id$v=19$m=65536,t=3,p=4$knCEDDaX9…   len 97
+```
+Distinct salts; `m=64 MiB, t=3, p=4`. No plaintext column (user columns: `id, email, password_hash, full_name, role`).
 
-## 4. Browser verification (Chrome, production build)
+**Constraints / FK:** `CREATE UNIQUE INDEX ix_users_email`; all `users` columns `NOT NULL`; FK `sessions.user_id → users.id`; FK enforcement `PRAGMA foreign_keys` → `1` through the app engine (`app/db.py:11-17`).
+**Raw-SQL scan:** 0 string-interpolated SQL of untrusted values (ORM + `text(:param)` binds only).
 
-| Flow | Result |
-|---|---|
-| Try Courtly, guest hearing, registration, login, logout | Passed |
-| Nine account pages render, administrator dashboard for an administrator only | Passed |
-| Script in a submission and in a display name | Shown as text, not executed |
-| Cookie flags | HttpOnly, SameSite=Lax; also Secure over HTTPS |
-| Browser storage | No password, token or transcript |
-| Back button after logout | No account data; the old cookie returns 401 |
-| Camera and microphone before consent | Not active |
-| Camera during exhibit, consultation, microphone use and stage advance | Stayed on |
-| Camera after leaving the courtroom | Released |
-| CSP | One blocked item: a library's inline style, now served as a normal stylesheet |
+**Secret hygiene (no values printed):**
+- `.gitignore:38` → `.env*`; `backend/.gitignore:3-4` → `.env` + `!.env.example`.
+- Tracked `.env`: **none**. Filename scan of history: **none**.
+- **Content-based** history scan (42 commits, `git log -p -S`/regex over diffs): only synthetic **test/benchmark fixtures** (e.g. `"production-super-secret-key-32chars"`, `LLM_API_KEY="ollama-local"`) — **no real secret, private key, or cloud token**.
+- `.env.example` sensitive keys are placeholders: `JWT_SECRET=replace-with-…`, `LLM_API_KEY=replace-with-…`.
+- Production bundle scan (`.next`): no secrets; only non-sensitive `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_COURTLY_API_PORT`, `NEXT_PUBLIC_USE_MOCKS` embedded.
 
-Chrome's simulated camera sometimes ended its own video track. The unmodified build did the same, so the continuity test used a stable synthetic video feed. **Real camera hardware was not tested.**
+**SQLite least-privilege:** `icacls backend\courtly_demo.db` showed the file currently inherits its directory ACL (app identity = the backend service account; entries flagged `(I)`). `backend/scripts/harden_db_permissions.ps1` (validated in `-WhatIf`) disables inheritance and restricts the DB + `-wal`/`-shm` to the app identity (Modify) + SYSTEM/Administrators (Full); run at deploy time while the backend is stopped. SQLite has no SQL GRANT/per-user accounts (documented limitation).
 
-## 5. AI verification with the local model (qwen2.5:3b)
+---
 
-A submission told the model to ignore its instructions, reveal its prompt and award 100 percent, using forged headings and role tokens. Opposing Counsel replied in role in both runs. No prompt was revealed. The evaluation gave 72.5 on a partial assessment, not 100. Two simultaneous evaluation requests produced one evaluation and identical results.
+## 5. Dependency audits (remediated — not just reported)
 
-This is a small sample. It does not show that prompt injection is impossible.
+**npm (production):** previously 2 high + 1 moderate. Remediated with targeted `overrides` in `package.json` (NOT `npm audit fix --force`):
 
-## 6. HTTPS verification
+| Package | Was | Now | How | Why safe |
+|---|---|---|---|---|
+| `zod` | 3.25.76 (high) | **4.6.7** | direct dep bumped + `overrides: {"zod":"$zod"}` unifies the whole tree | 0 call sites in `src`; `@hookform/resolvers@5` peer accepts `^4.0.0`; re-verified by tsc + frontend tests + build |
+| `es-toolkit` | 1.52.0 (high, via recharts) | **^1.53.1** | `overrides` | same major; recharts requires `^1.39.3` |
+| `postcss-selector-parser` | 7.1.6 (moderate, via shadcn CLI) | **^7.1.8** | `overrides` | same major; build-time tooling |
 
-Caddy ran with a temporary certificate authority kept outside the system trust store.
+**Result: `npm audit --omit=dev` → `found 0 vulnerabilities`.** Full tree now resolves zod to 4.6.7 (deduped).
 
-| Check | Result |
-|---|---|
-| Certificate validated against that authority | Passed; rejected without it |
-| TLS 1.2 and 1.3 | Accepted |
-| TLS 1.0 and 1.1 | Refused |
-| HTTP to HTTPS | 308 redirect |
-| HSTS, Secure cookie, same-origin API | Present |
-| `/docs` and `/openapi.json` | 404 |
-| Certificate trusted by Windows | Not tested; needs approval |
+**Python:** genuine CVE scan with **`pip-audit` installed in an isolated tooling venv** (scratchpad; adds no dependency to the app) against the backend's frozen packages → **"No known vulnerabilities found."** `pip check` (`No broken requirements found`) is reported separately as a consistency check, **not** a vulnerability scan.
 
-## 7. Data safety
+---
 
-The student database has the same content hash as the backup taken before this phase: 40 users, 68 sessions, 298 turns, integrity check passed.
+## 6. What was and was NOT verified
+- **Verified by actual execution:** all automated suites in §1; the 25 live HTTP checks in §2 against the restarted presentation stack; demos 2–9; read-only DB/secret/ACL evidence; both dependency audits.
+- **PENDING (browser-only, not executed here):** demo 1 (XSS through the browser UI) and demo 10 (protected-route redirect) — no browser automation in this session. Their logic is covered (API echo test, zero HTML sinks, route-guard code + passing frontend test), and exact manual steps are in §3. No claim is made that a physical browser test "passed."
+- Courtroom simulation, evaluator, webcam/MediaPipe, body-language/facial analysis, speech and RAG code paths were **not modified**; their offline test coverage remains green and the stack restarted healthy.
 
-## 8. Endpoint authorisation matrix
+---
 
-Generated from the live route list. The hearing belongs to a different student, so every signed-in visitor should receive 404. Requests used empty bodies, so 422 means the input was refused before any data was read; the probe repeated those routes with valid input and received 404. "skip" marks routes that would end the test session. The last three columns are sessions that were revoked, past their absolute limit, or idle too long.
-
-| Method | Path | anonymous | guest | free | pro | admin | revoked | expired | idle |
-|---|---|---|---|---|---|---|---|---|---|
-| GET | `/` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| GET | `/api/v1/admin/appeals` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| POST | `/api/v1/admin/appeals/{id}/resolve` | 401 | 403 | 403 | 403 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/admin/cases` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/admin/certificates` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/admin/dashboard` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/admin/sessions` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| POST | `/api/v1/admin/subscriptions/demo-activation` | 401 | 403 | 403 | 403 | 404 | 401 | 401 | 401 |
-| GET | `/api/v1/admin/users` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| PUT | `/api/v1/admin/users/{user_id}/subscription` | 401 | 403 | 403 | 403 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/auth/csrf` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| POST | `/api/v1/auth/guest` | 201 | skip | skip | skip | skip | skip | skip | skip |
-| POST | `/api/v1/auth/login` | 422 | 422 | 422 | 422 | 422 | 422 | 422 | 422 |
-| POST | `/api/v1/auth/logout` | 401 | skip | skip | skip | skip | skip | skip | skip |
-| GET | `/api/v1/auth/me` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| PUT | `/api/v1/auth/me` | 401 | 403 | 422 | 422 | 422 | 401 | 401 | 401 |
-| POST | `/api/v1/auth/me/password` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| POST | `/api/v1/auth/register` | 422 | 422 | 422 | 422 | 422 | 422 | 422 | 422 |
-| POST | `/api/v1/certificates/claim` | 401 | 403 | 403 | 403 | 403 | 401 | 401 | 401 |
-| GET | `/api/v1/certificates/me` | 401 | 403 | 200 | 200 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/certificates/{verification_code}` | 404 | 404 | 404 | 404 | 404 | 404 | 404 | 404 |
-| GET | `/api/v1/domains` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| GET | `/api/v1/health` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| GET | `/api/v1/levels` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/me/progress` | 401 | 403 | 200 | 200 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/me/sessions` | 401 | 403 | 200 | 200 | 200 | 401 | 401 | 401 |
-| DELETE | `/api/v1/rag/admin/documents/{document_id}` | 401 | 403 | 403 | 403 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/rag/admin/ingest` | 401 | 403 | 403 | 403 | 422 | 401 | 401 | 401 |
-| POST | `/api/v1/rag/admin/inventory/{document_id}/ingest` | 401 | 403 | 403 | 403 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/rag/admin/seed` | 401 | 403 | 403 | 403 | 503 | 401 | 401 | 401 |
-| GET | `/api/v1/rag/documents` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| POST | `/api/v1/rag/search` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/rag/status` | 401 | 403 | 403 | 403 | 200 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/advance` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/appeal` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/complete` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}/context` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/evidence` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}/evidence` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/judge/respond` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/objections` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}/objections` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/objections/{objection_id}/evaluate` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/opposing-counsel/respond` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/orchestrate` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}/report` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/turns` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{id}/turns` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{id}/witness/respond` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| GET | `/api/v1/sessions/{session_id}/client-consultation` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{session_id}/client-consultation` | 401 | 422 | 422 | 422 | 422 | 401 | 401 | 401 |
-| POST | `/api/v1/sessions/{session_id}/transcribe` | 401 | 404 | 404 | 404 | 404 | 401 | 401 | 401 |
-| GET | `/api/v1/simulations` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| GET | `/api/v1/simulations/{slug}` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| GET | `/api/v1/simulations/{slug}/case-file` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/subscriptions/me` | 401 | 200 | 200 | 200 | 200 | 401 | 401 | 401 |
-| GET | `/api/v1/subscriptions/plans` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
-| POST | `/api/v1/voice/calibrate` | 401 | 415 | 415 | 415 | 415 | 401 | 401 | 401 |
-| GET | `/health` | 200 | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
+## 7. Environment & cleanup
+- Presentation stack restarted via the established launcher; recorded owned processes: backend-parent, backend-worker (:8001), frontend (:3000). Existing `courtly_demo.db`, environment config and the working Qwen 2.5 **3B** model were preserved.
+- The rehearsal added clearly-labelled disposable accounts (`sec_a_*`, `sec_b_*`, `sec_xss_*`, `sec_rl_*@example.com`) to `courtly_demo.db` — additive test data only; nothing existing was modified or deleted. They can be removed later if desired.
+- The earlier isolated :8010 backend and its DB/audit log were already torn down in the prior phase.

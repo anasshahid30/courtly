@@ -398,7 +398,8 @@ def get_session(
     db: DbSession = Depends(get_db),
 ) -> dict[str, Any]:
     """
-    Returns session details. Only the session owner can view it; others get 404.
+    Returns session details. Only the session owner can view it; a non-owner gets
+    403, and a nonexistent session gets 404.
     """
     session = get_verified_session(id, current_user, db)
     case = (
@@ -745,7 +746,8 @@ def get_session_report(
 ):
     """
     Returns the comprehensive assessment report for a completed session.
-    Only the session owner can view it; others get 404.
+    Only the session owner can view it; a non-owner gets 403, and a nonexistent
+    session gets 404.
     If the session is not COMPLETED, returns 409 Conflict.
     """
     session = get_verified_session(id, current_user, db)

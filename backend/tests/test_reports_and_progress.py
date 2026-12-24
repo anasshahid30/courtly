@@ -101,13 +101,13 @@ def test_report_on_completed_session_returns_scores():
     assert report["overall_score"] == 88.0
     assert report["passed"] is True
 
-    # Other user gets 404
+    # Other user accessing an existing report they do not own gets 403
     token_stranger, _ = register_and_login("stranger_report")
     stranger_res = client.get(
         f"/api/v1/sessions/{session_id}/report",
         headers={"Authorization": f"Bearer {token_stranger}"},
     )
-    assert stranger_res.status_code == 404
+    assert stranger_res.status_code == 403
 
 
 def test_session_history_includes_in_progress_sessions_without_fake_scores():

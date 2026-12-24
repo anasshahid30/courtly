@@ -141,46 +141,46 @@ def get_verified_session(
     db: Session,
 ) -> SessionModel:
     """
-    Retrieves the session ensuring:
-    1. For guest users (ROLE_GUEST), the token must have a valid 'session_id' claim
-       matching the requested session_id. Missing, malformed, or mismatched session_id
-       claims raise HTTP 404 to avoid leaking session existence.
-    2. The session must exist in the database and belong to the authenticated user.
-       Raises HTTP 404 if not found or owned by another user.
-    """
-    if current_user.role == ROLE_GUEST:
-        payload = getattr(current_user, "token_payload", None)
-        if not payload or "session_id" not in payload:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Session not found",
-            )
-        bound_session_id = payload.get("session_id")
-        if isinstance(bound_session_id, bool) or bound_session_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Session not found",
-            )
-        try:
-            parsed_bound_id = int(bound_session_id)
-        except (ValueError, TypeError):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Session not found",
-            )
-        if parsed_bound_id != session_id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Session not found",
-            )
+    Retrieves the session, enforcing resource ownership:
 
+    1. A session that does not exist raises HTTP 404 for every caller.
+    2. A session that exists but belongs to another user raises HTTP 403 with a
+       generic message that does not reveal the resource's contents or owner.
+    3. For guest users (ROLE_GUEST), the token must additionally carry a valid
+       'session_id' claim matching the requested session; otherwise HTTP 403.
+
+    Authentication failures (missing/expired/revoked session) are handled earlier
+    in get_current_user as HTTP 401.
+
+    Anti-enumeration trade-off: returning 403 (rather than 404) for an existing
+    but non-owned resource confirms that the id exists. This is an explicit lab
+    requirement; the generic message plus audit logging of denied access limit
+    the practical enumeration risk.
+    """
     session = db.get(SessionModel, session_id)
-    if not session or session.user_id != current_user.id:
-        if session is not None:
-            audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
+    if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
+        )
+
+    authorized = session.user_id == current_user.id
+    if current_user.role == ROLE_GUEST:
+        payload = getattr(current_user, "token_payload", None) or {}
+        bound_session_id = payload.get("session_id")
+        bound_ok = False
+        if bound_session_id is not None and not isinstance(bound_session_id, bool):
+            try:
+                bound_ok = int(bound_session_id) == session_id
+            except (ValueError, TypeError):
+                bound_ok = False
+        authorized = authorized and bound_ok
+
+    if not authorized:
+        audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this resource.",
         )
     return session
 

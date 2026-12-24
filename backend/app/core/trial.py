@@ -76,10 +76,15 @@ def is_session_active(status: str) -> bool:
 
 def get_owned_session(session_id: int, current_user: User | int, db: DbSession) -> SessionModel:
     """
-    Retrieves the session ensuring it belongs to the authenticated user and,
-    for guest JWTs, that the token's bound `session_id` matches.
-    Returns 404 if the session does not exist or belongs to another user,
-    or 403 if a guest token attempts to access a different session or lacks valid binding.
+    Retrieves the session, enforcing resource ownership:
+    - Returns 404 only if the session does not exist (for any caller).
+    - Returns 403 if the session exists but belongs to another user, or if a
+      guest token attempts to access a different session or lacks valid binding.
+
+    Anti-enumeration trade-off: returning 403 (rather than 404) for an existing
+    but non-owned resource confirms that the id exists. This is an explicit lab
+    requirement; the generic message plus audit logging of denied access limit
+    the practical enumeration risk.
     """
     if isinstance(current_user, int):
         user = db.get(User, current_user)
@@ -92,12 +97,16 @@ def get_owned_session(session_id: int, current_user: User | int, db: DbSession) 
         user = current_user
 
     session = db.get(SessionModel, session_id)
-    if not session or session.user_id != user.id:
-        if session is not None:
-            audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
+    if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
+        )
+    if session.user_id != user.id:
+        audit_event("hearing_access", "denied", resource_id=session_id, reason="not_owner")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this resource.",
         )
 
     claims = getattr(user, "_jwt_claims", None) or getattr(user, "token_payload", None) or {}

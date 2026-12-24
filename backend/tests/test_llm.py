@@ -248,8 +248,8 @@ def test_evaluator_uses_separate_endpoint_when_configured_and_leaves_other_agent
         assert client._api_key == "ollama-local"
 
 
-def test_evaluator_partial_override_falls_back_to_shared_values():
-    """Only the explicitly set evaluator override changes; the rest fall back."""
+def test_evaluator_separate_endpoint_without_key_is_rejected():
+    """Security: a separate evaluator endpoint must not inherit the shared LLM_API_KEY."""
     settings = Settings(
         LLM_PROVIDER="ollama",
         LLM_API_KEY="ollama-local",
@@ -257,11 +257,38 @@ def test_evaluator_partial_override_falls_back_to_shared_values():
         LLM_MODEL="qwen2.5:3b",
         LLM_EVALUATOR_BASE_URL="https://evaluator.example/v1",
     )
+    with pytest.raises(LLMConfigurationError, match="LLM_EVALUATOR_API_KEY is not set"):
+        get_llm_client(settings, agent="evaluator")
+    # Other agents are unaffected and continue to use the shared endpoint/key.
+    assert get_llm_client(settings, agent="judge").base_url == "http://127.0.0.1:11434/v1"
+
+
+def test_evaluator_separate_provider_without_key_is_rejected():
+    """A separate real evaluator provider also requires its own credential."""
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_EVALUATOR_PROVIDER="openai",
+    )
+    with pytest.raises(LLMConfigurationError, match="LLM_EVALUATOR_API_KEY is not set"):
+        get_llm_client(settings, agent="evaluator")
+
+
+def test_evaluator_partial_override_with_key_falls_back_provider_and_model():
+    """With an evaluator key present, unset provider/model fall back to shared values."""
+    settings = Settings(
+        LLM_PROVIDER="ollama",
+        LLM_API_KEY="ollama-local",
+        LLM_BASE_URL="http://127.0.0.1:11434/v1",
+        LLM_MODEL="qwen2.5:3b",
+        LLM_EVALUATOR_BASE_URL="https://evaluator.example/v1",
+        LLM_EVALUATOR_API_KEY="eval-endpoint-key",
+    )
     evaluator = get_llm_client(settings, agent="evaluator")
     assert evaluator.base_url == "https://evaluator.example/v1"
-    # Provider and key were not overridden, so they stay shared.
-    assert evaluator._api_key == "ollama-local"
-    assert evaluator.model == "qwen2.5:3b"
+    assert evaluator._api_key == "eval-endpoint-key"  # never the shared key
+    assert evaluator.model == "qwen2.5:3b"  # model falls back to shared
 
 
 def test_describe_evaluator_reports_provenance_without_secret():

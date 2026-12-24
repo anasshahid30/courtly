@@ -511,7 +511,7 @@ def test_orchestration_completed_session_returns_409():
 
 def test_orchestration_guest_session_isolation():
     """
-    A guest user token bound to session A cannot orchestrate session B (returns 404).
+    A guest user token bound to session A cannot orchestrate an existing session B (returns 403).
     """
     guest1 = create_guest()
     guest2 = create_guest()
@@ -519,14 +519,14 @@ def test_orchestration_guest_session_isolation():
     g1_token = guest1["access_token"]
     g2_session_id = guest2["session_id"]
 
-    # Guest 1 attempts to orchestrate Guest 2's session
+    # Guest 1 attempts to orchestrate Guest 2's existing session
     res = client.post(
         f"/api/v1/sessions/{g2_session_id}/orchestrate",
         headers={"Authorization": f"Bearer {g1_token}"},
         json={},
     )
-    assert res.status_code == 404
-    assert res.json()["detail"] == "Session not found"
+    assert res.status_code == 403
+    assert "permission" in res.json()["detail"].lower()
 
 
 def test_orchestration_unauthorized_access():
@@ -538,14 +538,14 @@ def test_orchestration_unauthorized_access():
 
     session_a = create_session_for_user(token_a, stage=0)
 
-    # User B attempts to access User A's session
+    # User B attempts to access User A's existing session
     res = client.post(
         f"/api/v1/sessions/{session_a}/orchestrate",
         headers={"Authorization": f"Bearer {token_b}"},
         json={},
     )
-    assert res.status_code == 404
-    assert res.json()["detail"] == "Session not found"
+    assert res.status_code == 403
+    assert "permission" in res.json()["detail"].lower()
 
 
 # ===========================================================================

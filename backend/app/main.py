@@ -156,10 +156,17 @@ app = FastAPI(title="Courtly API", **_docs)
 
 @app.exception_handler(RequestValidationError)
 async def sanitized_validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
-    """Describe the invalid field without echoing its value, which may be a password."""
+    """Describe the invalid field without echoing its value, which may be a password.
+
+    Malformed request payloads (wrong types, missing/extra fields, unparseable
+    bodies, object-injection values such as {"email": {"$ne": null}}) return a
+    consistent HTTP 400 with a safe field-level contract and never the submitted
+    value. Semantically invalid but well-formed input continues to raise an
+    explicit HTTPException with its own status (for example 422 or 409).
+    """
     errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
     audit_event("validation_failure", "rejected", fields=[".".join(map(str, e["loc"]))[:80] for e in errors[:10]])
-    return JSONResponse({"detail": errors}, status_code=422)
+    return JSONResponse({"detail": errors}, status_code=400)
 
 
 # Added before CORS so CORS can attach trusted-origin headers to 413 responses.

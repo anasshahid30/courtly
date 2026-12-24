@@ -1,0 +1,376 @@
+{
+  "info": {
+    "name": "Courtly — Final Lab Security Demonstration",
+    "_postman_id": "c0u7t1y-5ec0-4abc-9def-5ecur1tyd3m0",
+    "description": "Importable, demonstration-ordered security test suite for Courtly. Uses the real endpoints and Courtly's opaque HttpOnly cookie session + double-submit CSRF. Run top-to-bottom with the Collection Runner. Each request's Tests tab asserts the expected status. Set {{baseUrl}} in the environment to an ISOLATED test backend (never the live presentation DB). Disposable emails use {{ts}} so re-runs never collide.\n\nAuth model: login/register set the HttpOnly cookie `courtly_session` (Postman's cookie jar carries it automatically for {{baseUrl}}'s host). The CSRF token is fetched from GET /auth/csrf and echoed in the X-CSRF-Token header on non-safe methods. Origin is sent as {{origin}} so the backend treats the request as a trusted browser call.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "ts", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('ts')) {",
+          "  pm.collectionVariables.set('ts', String(Date.now()));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0 — Setup",
+      "item": [
+        {
+          "name": "Register Student A (expect 201)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('A registered -> 201', () => pm.response.to.have.status(201));",
+            "pm.environment.set('emailA', 'sec_a_' + pm.collectionVariables.get('ts') + '@example.com');"
+          ] } },
+          { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+            "pm.environment.set('emailA', 'sec_a_' + pm.collectionVariables.get('ts') + '@example.com');"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"Str0ng-Demo-Pass-A\",\n  \"full_name\": \"Security Demo A\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/register", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "Register Student B (expect 201)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "pm.environment.set('emailB', 'sec_b_' + pm.collectionVariables.get('ts') + '@example.com');"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('B registered -> 201', () => pm.response.to.have.status(201));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailB}}\",\n  \"password\": \"Str0ng-Demo-Pass-B\",\n  \"full_name\": \"Security Demo B\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/register", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "Register XSS-name user (expect 201, name stored inert)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "pm.environment.set('emailX', 'sec_x_' + pm.collectionVariables.get('ts') + '@example.com');"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('XSS-name registered -> 201', () => pm.response.to.have.status(201));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailX}}\",\n  \"password\": \"Str0ng-Demo-Pass-X\",\n  \"full_name\": \"<script>alert('XSS')</script>\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/register", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","register"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 — Authentication",
+      "item": [
+        {
+          "name": "Login A (expect 200, sets cookie)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('A login -> 200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"Str0ng-Demo-Pass-A\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Get CSRF token for A (expect 200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('csrf -> 200', () => pm.response.to.have.status(200));",
+            "pm.environment.set('csrfA', pm.response.json().csrf_token);"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/csrf", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","csrf"] }
+          }
+        },
+        {
+          "name": "GET /me authenticated (expect 200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('me -> 200', () => pm.response.to.have.status(200));",
+            "pm.test('no password hash leaked', () => pm.expect(pm.response.text()).to.not.include('argon2'));"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/me", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Test A: XSS inert",
+      "item": [
+        {
+          "name": "Login XSS user then GET /me (payload returned as literal text)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "const login = { url: pm.environment.get('baseUrl') + '/api/v1/auth/login', method: 'POST', header: { 'Content-Type':'application/json', 'Origin': pm.environment.get('origin') }, body: { mode:'raw', raw: JSON.stringify({ email: pm.environment.get('emailX'), password: 'Str0ng-Demo-Pass-X' }) } };",
+              "pm.sendRequest(login, () => {});"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('me -> 200', () => pm.response.to.have.status(200));",
+              "pm.test('XSS payload stored & returned as inert string (not executed)', () => pm.expect(pm.response.json().full_name).to.eql(\"<script>alert('XSS')</script>\"));"
+            ] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/me", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Test B: AuthZ & IDOR",
+      "item": [
+        {
+          "name": "GET /me WITHOUT auth (expect 401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('no-auth -> 401', () => pm.response.to.have.status(401));"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }, { "key": "Cookie", "value": "courtly_session=deleted" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/me", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","me"] }
+          },
+          "description": "Overrides the cookie jar with a bogus value to simulate a missing/malformed session. Expect 401."
+        },
+        {
+          "name": "Re-login A (restore valid session)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('A re-login -> 200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"Str0ng-Demo-Pass-A\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Refresh CSRF for A",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('csrf -> 200', () => pm.response.to.have.status(200));",
+            "pm.environment.set('csrfA', pm.response.json().csrf_token);"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/auth/csrf", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","csrf"] } }
+        },
+        {
+          "name": "A creates a session (expect 201)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('create session -> 201', () => pm.response.to.have.status(201));",
+            "pm.environment.set('sessionIdA', pm.response.json().id);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Token", "value": "{{csrfA}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"case_slug\": \"contract_breach_demo\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/sessions", "host": ["{{baseUrl}}"], "path": ["api","v1","sessions"] }
+          }
+        },
+        {
+          "name": "A reads own session (expect 200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('own session -> 200', () => pm.response.to.have.status(200));"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/sessions/{{sessionIdA}}", "host": ["{{baseUrl}}"], "path": ["api","v1","sessions","{{sessionIdA}}"] } }
+        },
+        {
+          "name": "B reads A's existing session — IDOR (expect 403)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "const login = { url: pm.environment.get('baseUrl') + '/api/v1/auth/login', method: 'POST', header: { 'Content-Type':'application/json', 'Origin': pm.environment.get('origin') }, body: { mode:'raw', raw: JSON.stringify({ email: pm.environment.get('emailB'), password: 'Str0ng-Demo-Pass-B' }) } };",
+              "pm.sendRequest(login, () => {});"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('cross-user read of existing resource -> 403', () => pm.response.to.have.status(403));",
+              "pm.test('403 body does not leak resource contents or owner', () => pm.expect(pm.response.text().toLowerCase()).to.include('permission'));"
+            ] } }
+          ],
+          "request": { "method": "GET", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/sessions/{{sessionIdA}}", "host": ["{{baseUrl}}"], "path": ["api","v1","sessions","{{sessionIdA}}"] } },
+          "description": "Logs in as B (prerequest) then reads A's existing session id. Courtly returns 403 Forbidden with a generic message that does not reveal the resource's contents or owner. A nonexistent id returns 404 (see next request)."
+        },
+        {
+          "name": "B reads a nonexistent session id (expect 404)",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('nonexistent resource -> 404 (not 403)', () => pm.response.to.have.status(404));"
+            ] } }
+          ],
+          "request": { "method": "GET", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/sessions/999999999", "host": ["{{baseUrl}}"], "path": ["api","v1","sessions","999999999"] } },
+          "description": "A genuinely nonexistent session returns 404, distinguishing it from the 403 forbidden-but-exists case above."
+        },
+        {
+          "name": "Normal user -> admin endpoint (expect 403 RBAC)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('student -> admin -> 403', () => pm.response.to.have.status(403));"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/admin/overview", "host": ["{{baseUrl}}"], "path": ["api","v1","admin","overview"] } },
+          "description": "B is still logged in from the previous step. A non-admin hitting an admin route must get 403 (authorization failure — existence is not secret)."
+        }
+      ]
+    },
+    {
+      "name": "4 — Test C: Rate limiting & injection",
+      "item": [
+        {
+          "name": "Object-injection {\"email\":{\"$ne\":null}} (expect 400)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('object injection -> 400', () => pm.response.to.have.status(400));",
+            "pm.test('safe error contract, no submitted values echoed', () => { const b = pm.response.json(); pm.expect(b).to.have.property('detail'); pm.expect(JSON.stringify(b)).to.not.include('$ne'); });"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": {\"$ne\": null},\n  \"password\": \"x\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "SQLi string in email (expect 400 — treated as invalid literal)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('SQLi literal -> 400 (no bypass)', () => pm.response.to.have.status(400));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"' OR '1'='1' --@example.com\",\n  \"password\": \"anything\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Wrong-type password (int) (expect 400)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('wrong type -> 400', () => pm.response.to.have.status(400));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": 12345\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Rapid failed logins -> 429 (run 7x in Runner)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('failed login is 401 or rate-limited 429', () => pm.expect([401,429]).to.include(pm.response.code));",
+            "if (pm.response.code === 429) pm.environment.set('hit429','yes');"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"wrong-password\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          },
+          "description": "Set Iterations=7 (or higher) in the Collection Runner for this request, or run it repeatedly. The 6th+ failed attempt for the same email within the window returns 429 with Retry-After."
+        }
+      ]
+    },
+    {
+      "name": "5 — CSRF / CORS / size / logout",
+      "item": [
+        {
+          "name": "POST logout WITHOUT CSRF header (expect 403)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "const login = { url: pm.environment.get('baseUrl') + '/api/v1/auth/login', method: 'POST', header: { 'Content-Type':'application/json', 'Origin': pm.environment.get('origin') }, body: { mode:'raw', raw: JSON.stringify({ email: pm.environment.get('emailA'), password: 'Str0ng-Demo-Pass-A' }) } };",
+              "pm.sendRequest(login, () => {});"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('CSRF-less state change -> 403', () => pm.response.to.have.status(403));"
+            ] } }
+          ],
+          "request": { "method": "POST", "header": [{ "key": "Origin", "value": "{{origin}}" }], "url": { "raw": "{{baseUrl}}/api/v1/auth/logout", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","logout"] } }
+        },
+        {
+          "name": "Hostile CORS preflight (expect no ACAO for evil origin)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('hostile origin not reflected', () => { const acao = pm.response.headers.get('Access-Control-Allow-Origin'); pm.expect(acao === null || acao !== 'https://evil.example.com').to.be.true; });"
+          ] } }],
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              { "key": "Origin", "value": "https://evil.example.com" },
+              { "key": "Access-Control-Request-Method", "value": "POST" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Oversized JSON body (expect 413)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "pm.environment.set('bigBlob', 'A'.repeat(1100000));"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('oversized body -> 413', () => pm.response.to.have.status(413));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{origin}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"{{bigBlob}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Proper logout WITH CSRF (expect 200/204), then replay (expect 401)",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "const base = pm.environment.get('baseUrl'); const origin = pm.environment.get('origin');",
+              "pm.sendRequest({ url: base + '/api/v1/auth/login', method:'POST', header:{ 'Content-Type':'application/json','Origin':origin }, body:{ mode:'raw', raw: JSON.stringify({ email: pm.environment.get('emailA'), password:'Str0ng-Demo-Pass-A' }) } }, () => {",
+              "  pm.sendRequest({ url: base + '/api/v1/auth/csrf', method:'GET', header:{ 'Origin':origin } }, (e, r) => { if (!e) pm.environment.set('csrfA', r.json().csrf_token); });",
+              "});"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('logout with CSRF succeeds', () => pm.expect([200,204]).to.include(pm.response.code));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }, { "key": "X-CSRF-Token", "value": "{{csrfA}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/logout", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","logout"] }
+          },
+          "description": "After this succeeds, re-run request '3 — Test B: GET /me WITHOUT auth' style call or any /me using the now-revoked cookie to observe 401 (revoked session cannot be reused)."
+        }
+      ]
+    }
+  ]
+}

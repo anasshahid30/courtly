@@ -55,9 +55,9 @@ class CourtroomContextService:
         Assembles verified CourtroomContext for a specific courtroom session.
 
         Raises:
-            HTTPException 404: If user, session, or case dossier does not exist,
-                               or session belongs to another user.
-            HTTPException 403: If guest token is not authorized for the requested session.
+            HTTPException 404: If user, session, or case dossier does not exist.
+            HTTPException 403: If the session exists but belongs to another user,
+                              or a guest token is not authorized for it.
         """
         # 1. Resolve and authenticate user
         if isinstance(current_user, int):
@@ -70,12 +70,17 @@ class CourtroomContextService:
         else:
             user = current_user
 
-        # 2. Verify session existence and ownership
+        # 2. Verify session existence (404) and ownership (403).
         session = db.get(SessionModel, session_id)
-        if not session or session.user_id != user.id:
+        if session is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Session not found",
+            )
+        if session.user_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to access this resource.",
             )
 
         # 3. Enforce guest JWT session-binding isolation
