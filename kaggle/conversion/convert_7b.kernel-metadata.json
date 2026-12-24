@@ -1,0 +1,15 @@
+{
+ "id": "hajrashahbaz/convert-7b-to-gguf",
+ "title": "convert-7b-to-gguf",
+ "code_file": "convert_7b_to_gguf.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": "true",
+ "enable_gpu": "true",
+ "enable_internet": "true",
+ "dataset_sources": [
+  "hajrashahbaz/courtly-eval-7b-adapter"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}

@@ -1,0 +1,15 @@
+{
+ "id": "hajrashahbaz/convert-3b-to-gguf",
+ "title": "convert-3b-to-gguf",
+ "code_file": "convert_3b_to_gguf.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": "true",
+ "enable_gpu": "true",
+ "enable_internet": "true",
+ "dataset_sources": [
+  "hajrashahbaz/courtly-sim-3b-adapter"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}

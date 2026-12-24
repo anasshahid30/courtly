@@ -162,6 +162,31 @@ def build_reference_catalog(context: Any) -> dict[str, dict[str, str]]:
     return {"student_turn_refs": student, "document_refs": documents, "case_fact_refs": facts}
 
 
+def bound_reference_catalog(
+    catalog: dict[str, dict[str, str]],
+    budget: int = MAX_EVIDENCE_CONTEXT_CHARS,
+) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
+    """Deterministically keep as many references as fit within ``budget`` characters.
+
+    Order is preserved and student turns are prioritised (primary evidence), then
+    documents, then case facts. Returns ``(bounded, omitted)`` so any set-aside
+    identifier is reported explicitly rather than silently dropped. A normal-length
+    hearing (total under budget) is returned unchanged with no omissions, so this
+    never refuses an ordinary hearing.
+    """
+    bounded: dict[str, dict[str, str]] = {key: {} for key in catalog}
+    omitted: dict[str, list[str]] = {key: [] for key in catalog}
+    used = 0
+    for group in ("student_turn_refs", "document_refs", "case_fact_refs"):
+        for ref, text in catalog.get(group, {}).items():
+            if used + len(text) <= budget:
+                bounded[group][ref] = text
+                used += len(text)
+            else:
+                omitted[group].append(ref)
+    return bounded, omitted
+
+
 def _criterion_schema(
     student_refs: list[str],
     document_refs: list[str],
@@ -310,17 +335,26 @@ class CriterionClassificationEvaluator:
         catalog: dict[str, dict[str, str]],
         *,
         model_label: str,
+        omitted: dict[str, list[str]] | None = None,
     ) -> dict[str, Any]:
         classification = validated["classification"]
         score = CLASSIFICATION_SCORE[classification]
         status = CLASSIFICATION_STATUS[classification]
         student_refs = validated["student_turn_refs"]
         evidence_quote = catalog["student_turn_refs"].get(student_refs[0]) if student_refs else None
+        omitted = {key: vals for key, vals in (omitted or {}).items() if vals}
+        bounded_note = ""
+        if omitted:
+            total = sum(len(vals) for vals in omitted.values())
+            bounded_note = (
+                f" Note: {total} lower-priority reference(s) were set aside to fit the evaluator's "
+                f"context budget and were not shown to the model: {omitted}."
+            )
         explanation = (
             f"7B evaluator classification: {classification}. {validated['rationale']} "
             f"(Deterministic server-owned anchor: {classification} -> "
             f"{'no score (abstained)' if score is None else f'{score:.0f}/100'}; "
-            f"official weight {CRITERION_WEIGHTS[system_code]} unchanged.)"
+            f"official weight {CRITERION_WEIGHTS[system_code]} unchanged.){bounded_note}"
         )
         breakdown = {
             "assessment_method": ASSESSMENT_METHOD,
@@ -333,6 +367,8 @@ class CriterionClassificationEvaluator:
             "case_fact_refs": validated["case_fact_refs"],
             "rationale": validated["rationale"],
             "score_owner": "deterministic_server_mapping",
+            "evidence_bounded": bool(omitted),
+            "omitted_refs": omitted,
         }
         return {
             "criterion_code": system_code,
@@ -348,8 +384,9 @@ class CriterionClassificationEvaluator:
 
     def _oversized_row(self, system_code: str, context_chars: int, *, model_label: str) -> dict[str, Any]:
         reason = (
-            f"The saved transcript's evidence context ({context_chars} chars) exceeds the evaluator's "
-            f"verified budget ({MAX_EVIDENCE_CONTEXT_CHARS}); refusing to score on possibly-truncated evidence."
+            f"A single student submission alone exceeds the evaluator's verified context budget "
+            f"({MAX_EVIDENCE_CONTEXT_CHARS} chars); it cannot be bounded without losing its own content, "
+            f"so no score was assigned rather than scoring on a silently truncated sentence."
         )
         return {
             "criterion_code": system_code,
@@ -397,6 +434,7 @@ class CriterionClassificationEvaluator:
         schema: dict[str, Any],
         *,
         model_label: str,
+        omitted: dict[str, list[str]] | None = None,
     ) -> dict[str, Any]:
         messages = self._prompt(system_code, catalog)
         last_error = "no response"
@@ -409,7 +447,7 @@ class CriterionClassificationEvaluator:
                 break
             try:
                 validated = validate_classification(response.text, catalog)
-                return self._assessed_row(system_code, validated, catalog, model_label=model_label)
+                return self._assessed_row(system_code, validated, catalog, model_label=model_label, omitted=omitted)
             except CriterionContractError as exc:
                 last_error = str(exc)
                 logger.warning(
@@ -433,15 +471,19 @@ class CriterionClassificationEvaluator:
         started = time.perf_counter()
         catalog = build_reference_catalog(context)
         existing_by_code = {item.get("criterion_code"): item for item in existing_assessments or []}
-        # Guard against silent evidence loss: if the assembled evidence context is
-        # larger than the verified budget, fail closed for every not-yet-preserved
-        # criterion instead of letting the model truncate the prompt unnoticed.
-        context_chars = sum(len(text) for group in catalog.values() for text in group.values())
-        oversized = context_chars > MAX_EVIDENCE_CONTEXT_CHARS
+        # Prevent silent evidence loss on long transcripts WITHOUT refusing normal
+        # hearings: deterministically keep as many references as fit the budget
+        # (student turns first) and report any set-aside identifier explicitly. A
+        # normal-length hearing is returned unchanged with no omissions. Only the
+        # degenerate case -- a single submission larger than the whole budget, which
+        # cannot be bounded without truncating its own text -- fails closed.
+        full_context_chars = sum(len(text) for group in catalog.values() for text in group.values())
+        bounded, omitted = bound_reference_catalog(catalog)
+        degenerate_oversize = bool(catalog["student_turn_refs"]) and not bounded["student_turn_refs"]
         schema = _criterion_schema(
-            list(catalog["student_turn_refs"]),
-            list(catalog["document_refs"]),
-            list(catalog["case_fact_refs"]),
+            list(bounded["student_turn_refs"]),
+            list(bounded["document_refs"]),
+            list(bounded["case_fact_refs"]),
         )
 
         results: list[dict[str, Any]] = []
@@ -471,11 +513,11 @@ class CriterionClassificationEvaluator:
                     }
                 )
                 continue
-            if oversized:
-                results.append(self._oversized_row(system_code, context_chars, model_label=model_label))
+            if degenerate_oversize:
+                results.append(self._oversized_row(system_code, full_context_chars, model_label=model_label))
                 continue
             results.append(
-                await self._classify_one(system_code, catalog, schema, model_label=model_label)
+                await self._classify_one(system_code, bounded, schema, model_label=model_label, omitted=omitted)
             )
 
         logger.info(

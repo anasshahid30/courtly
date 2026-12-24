@@ -1,0 +1,7 @@
+# Path A — fine-tuned 3B courtroom-simulation adapter on the base GGUF already in Ollama.
+# Reuses qwen2.5:3b and inherits its ChatML chat template. No base download or merge.
+# Place courtly-simulation-3b-lora-f16.gguf (from the Kaggle conversion kernel) beside this file, then:
+#   ollama create courtly-simulation-3b -f courtly-simulation-3b.Modelfile
+FROM qwen2.5:3b
+ADAPTER ./courtly-simulation-3b-lora-f16.gguf
+PARAMETER temperature 0.2

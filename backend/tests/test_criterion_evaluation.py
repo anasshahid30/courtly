@@ -285,9 +285,9 @@ def test_reference_validated_against_this_inputs_catalog_not_the_answer(hallucin
         validate_classification(json.dumps(payload), catalog)
 
 
-def test_long_transcript_fails_closed_without_silent_evidence_loss():
-    # A transcript whose evidence context exceeds the budget must NOT be scored on
-    # possibly-truncated input; every criterion returns not_assessed with a reason.
+def test_single_oversized_submission_fails_closed_without_silent_truncation():
+    # The degenerate case only: ONE submission larger than the whole budget cannot be
+    # bounded without truncating its own text, so it fails closed (not_assessed).
     big_turn = SimpleNamespace(speaker_type="learner", text="x " * (MAX_EVIDENCE_CONTEXT_CHARS // 2 + 500), sequence_no=2)
     ctx = SimpleNamespace(
         transcript=[big_turn],
@@ -297,13 +297,45 @@ def test_long_transcript_fails_closed_without_silent_evidence_loss():
 
     class _Boom:
         async def complete_json(self, *a, **k):
-            raise AssertionError("model must not be called for an oversized transcript")
+            raise AssertionError("model must not be called for a single oversized submission")
 
     rows = asyncio.run(CriterionClassificationEvaluator(_Boom()).evaluate(ctx))
     assert len(rows) == len(CRITERION_WEIGHTS)
     assert all(r["assessment_status"] == "not_assessed" and r["score"] is None for r in rows)
-    assert all("exceeds the evaluator's verified budget" in r["explanation"] for r in rows)
     assert all((r["behaviour_breakdown"] or {}).get("error") == "context_too_large" for r in rows)
+
+
+def test_many_turns_over_budget_are_bounded_and_flagged_not_refused():
+    # A long hearing of many normal-sized turns exceeding the budget must NOT be
+    # refused: evidence is bounded deterministically, lower-priority turns are set
+    # aside EXPLICITLY (evidence_bounded + omitted_refs), and scoring proceeds.
+    turns = [
+        SimpleNamespace(speaker_type="learner", text="This is student submission number " + str(i) + " " + ("detail " * 60), sequence_no=i)
+        for i in range(60)
+    ]
+    ctx = SimpleNamespace(
+        transcript=turns,
+        case=SimpleNamespace(evidence_bundle=[], agreed_facts=[], disputed_facts=[]),
+        session=SimpleNamespace(),
+    )
+    client = _ScriptClient([_valid_payload("demonstrated_correctly")] * len(CRITERION_WEIGHTS))
+    rows = asyncio.run(CriterionClassificationEvaluator(client).evaluate(ctx))
+    assert len(rows) == len(CRITERION_WEIGHTS)
+    # Not refused: the model was called and criteria were assessed.
+    assert client.calls == len(CRITERION_WEIGHTS)
+    assert all(r["assessment_status"] == "assessed" for r in rows)
+    # Omission is explicit, never silent.
+    assert all((r["behaviour_breakdown"] or {}).get("evidence_bounded") is True for r in rows)
+    assert all((r["behaviour_breakdown"] or {}).get("omitted_refs", {}).get("student_turn_refs") for r in rows)
+    assert all("set aside to fit the evaluator's context budget" in r["explanation"] for r in rows)
+
+
+def test_normal_hearing_is_not_bounded():
+    # A normal-length hearing has no omissions and no bounded flag.
+    client = _ScriptClient([_valid_payload("demonstrated_correctly")] * len(CRITERION_WEIGHTS))
+    rows = asyncio.run(CriterionClassificationEvaluator(client).evaluate(_context()))
+    assert all((r["behaviour_breakdown"] or {}).get("evidence_bounded") is False for r in rows)
+    assert all(not (r["behaviour_breakdown"] or {}).get("omitted_refs") for r in rows)
 
 
 # --------------------------------------------------------------------------- #

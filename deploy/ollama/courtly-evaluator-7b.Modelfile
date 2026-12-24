@@ -1,0 +1,9 @@
+# Path A — fine-tuned 7B evaluator as a LoRA adapter on the base GGUF already in Ollama.
+# No 15 GB base download or merge: reuses qwen2.5:7b and inherits its ChatML chat template.
+# Place courtly-evaluator-7b-lora-f16.gguf (from the Kaggle conversion kernel) beside this file, then:
+#   ollama create courtly-evaluator-7b -f courtly-evaluator-7b.Modelfile
+FROM qwen2.5:7b
+ADAPTER ./courtly-evaluator-7b-lora-f16.gguf
+# Deterministic evaluation.
+PARAMETER temperature 0
+PARAMETER top_p 1
