@@ -21,6 +21,7 @@ from app.core.criterion_evaluation import (
     CLASSIFICATION_SCORE,
     CLASSIFICATION_STATUS,
     CONTRACT_VERSION,
+    MAX_EVIDENCE_CONTEXT_CHARS,
     CriterionClassificationEvaluator,
     CriterionContractError,
     build_reference_catalog,
@@ -264,6 +265,45 @@ def test_existing_assessment_is_preserved_without_recall():
     assert kept["score"] == 88.0
     # One fewer model call than criteria, because the preserved one was not recalled.
     assert client.calls == len(CRITERION_WEIGHTS) - 1
+
+
+@pytest.mark.parametrize("hallucinated", ["S3", "D2", "F5", "S99"])
+def test_reference_validated_against_this_inputs_catalog_not_the_answer(hallucinated):
+    # The catalog is built from THIS input's context (2 student turns, 1 doc, 2 facts);
+    # a ref the input never offered is rejected even though it is a plausible identifier.
+    catalog = build_reference_catalog(_context())
+    key = {"S": "student_turn_refs", "D": "document_refs", "F": "case_fact_refs"}[hallucinated[0]]
+    payload = {
+        "classification": "demonstrated_correctly",
+        "student_turn_refs": ["S1"],
+        "document_refs": [],
+        "case_fact_refs": [],
+        "rationale": "cited an identifier not in this input",
+    }
+    payload[key] = payload[key] + [hallucinated] if key != "student_turn_refs" else ["S1", hallucinated]
+    with pytest.raises(CriterionContractError):
+        validate_classification(json.dumps(payload), catalog)
+
+
+def test_long_transcript_fails_closed_without_silent_evidence_loss():
+    # A transcript whose evidence context exceeds the budget must NOT be scored on
+    # possibly-truncated input; every criterion returns not_assessed with a reason.
+    big_turn = SimpleNamespace(speaker_type="learner", text="x " * (MAX_EVIDENCE_CONTEXT_CHARS // 2 + 500), sequence_no=2)
+    ctx = SimpleNamespace(
+        transcript=[big_turn],
+        case=SimpleNamespace(evidence_bundle=[], agreed_facts=[], disputed_facts=[]),
+        session=SimpleNamespace(),
+    )
+
+    class _Boom:
+        async def complete_json(self, *a, **k):
+            raise AssertionError("model must not be called for an oversized transcript")
+
+    rows = asyncio.run(CriterionClassificationEvaluator(_Boom()).evaluate(ctx))
+    assert len(rows) == len(CRITERION_WEIGHTS)
+    assert all(r["assessment_status"] == "not_assessed" and r["score"] is None for r in rows)
+    assert all("exceeds the evaluator's verified budget" in r["explanation"] for r in rows)
+    assert all((r["behaviour_breakdown"] or {}).get("error") == "context_too_large" for r in rows)
 
 
 # --------------------------------------------------------------------------- #

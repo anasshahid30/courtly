@@ -99,6 +99,13 @@ _REQUIRED_KEYS = frozenset(
 )
 _MAX_RATIONALE = 600
 
+# Conservative upper bound on the assembled evidence context (characters) offered
+# to the evaluator for one criterion. A hearing larger than this is refused
+# fail-closed (every criterion -> not_assessed with an explicit reason) rather
+# than risk the model silently truncating and scoring on partial evidence. This
+# is deliberately generous (normal hearings pass) and documented as adjustable.
+MAX_EVIDENCE_CONTEXT_CHARS = 24000
+
 
 class CriterionContractError(ValueError):
     """The model response violated the trained criterion-classification contract."""
@@ -339,6 +346,31 @@ class CriterionClassificationEvaluator:
             "behaviour_breakdown": breakdown,
         }
 
+    def _oversized_row(self, system_code: str, context_chars: int, *, model_label: str) -> dict[str, Any]:
+        reason = (
+            f"The saved transcript's evidence context ({context_chars} chars) exceeds the evaluator's "
+            f"verified budget ({MAX_EVIDENCE_CONTEXT_CHARS}); refusing to score on possibly-truncated evidence."
+        )
+        return {
+            "criterion_code": system_code,
+            "assessment_status": "not_assessed",
+            "score": None,
+            "explanation": reason,
+            "feedback": "Shorten or split the hearing, or raise the configured context budget after verifying the model's window.",
+            "evidence_quote": None,
+            "assessment_method": ASSESSMENT_METHOD,
+            "rubric_version": CONTRACT_VERSION,
+            "behaviour_breakdown": {
+                "assessment_method": ASSESSMENT_METHOD,
+                "contract_version": CONTRACT_VERSION,
+                "model": model_label,
+                "error": "context_too_large",
+                "context_chars": context_chars,
+                "context_budget_chars": MAX_EVIDENCE_CONTEXT_CHARS,
+                "score_owner": "deterministic_server_mapping",
+            },
+        }
+
     def _unavailable_row(self, system_code: str, reason: str, *, model_label: str) -> dict[str, Any]:
         return {
             "criterion_code": system_code,
@@ -401,6 +433,11 @@ class CriterionClassificationEvaluator:
         started = time.perf_counter()
         catalog = build_reference_catalog(context)
         existing_by_code = {item.get("criterion_code"): item for item in existing_assessments or []}
+        # Guard against silent evidence loss: if the assembled evidence context is
+        # larger than the verified budget, fail closed for every not-yet-preserved
+        # criterion instead of letting the model truncate the prompt unnoticed.
+        context_chars = sum(len(text) for group in catalog.values() for text in group.values())
+        oversized = context_chars > MAX_EVIDENCE_CONTEXT_CHARS
         schema = _criterion_schema(
             list(catalog["student_turn_refs"]),
             list(catalog["document_refs"]),
@@ -433,6 +470,9 @@ class CriterionClassificationEvaluator:
                         "behaviour_breakdown": breakdown,
                     }
                 )
+                continue
+            if oversized:
+                results.append(self._oversized_row(system_code, context_chars, model_label=model_label))
                 continue
             results.append(
                 await self._classify_one(system_code, catalog, schema, model_label=model_label)
