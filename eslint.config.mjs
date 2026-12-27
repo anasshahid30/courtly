@@ -30,6 +30,10 @@ const eslintConfig = defineConfig([
     ".pytest_cache/**",
     "backend/.phase9a-test-scratch/**",
     "data/legal_sources/processed/**",
+    // Local model conversion output may contain CMake-generated .ts dependency
+    // files that are not TypeScript source and cannot be parsed by ESLint.
+    "data/conversion_recovery/**/llama.cpp/build/**",
+    "llama.cpp/**/build/**",
   ]),
 ]);
 
