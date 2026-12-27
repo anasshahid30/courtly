@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import os
 from typing import ClassVar
 
 from fastapi import FastAPI, Request
@@ -28,6 +30,7 @@ from app.db import (
 from app.routes.admin import router as admin_router
 from app.routes.auth import router as auth_router
 from app.routes.certificates import router as certificates_router
+from app.routes.contact import router as contact_router
 from app.routes.client_consultation import router as client_consultation_router
 from app.routes.domains import router as domains_router
 from app.routes.rag import router as rag_router
@@ -149,6 +152,17 @@ class RequestBodyLimitMiddleware:
         await self.app(scope, replay_receive, send)
 
 
+# Surface Courtly's own INFO logs (per-call model latency, the async evaluation
+# worker, evaluator provenance) on the same stream as uvicorn, without
+# duplicating uvicorn's access logs. This is observability only; no behaviour changes.
+_courtly_log = logging.getLogger("courtly")
+if not _courtly_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
+    _courtly_log.addHandler(_handler)
+_courtly_log.setLevel(logging.INFO)
+_courtly_log.propagate = False
+
 # Interactive documentation maps the whole API, so production does not publish it.
 _docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.is_production else {}
 app = FastAPI(title="Courtly API", **_docs)
@@ -210,11 +224,75 @@ app.include_router(simulations_router)
 app.include_router(sessions_router)
 app.include_router(subscriptions_router)
 app.include_router(certificates_router)
+app.include_router(contact_router)
 app.include_router(client_consultation_router)
 app.include_router(admin_router)
 app.include_router(trial_router)
 app.include_router(voice_router)
 app.include_router(rag_router)
+
+
+@app.on_event("startup")
+async def _prewarm_simulation_model() -> None:
+    """Load the simulation model into VRAM shortly after boot, best-effort.
+
+    The automatic judge opening is otherwise a cold model load (~20s on this
+    GPU). Warming once at startup makes the first courtroom turn fast without
+    changing any behaviour. It never blocks or fails startup, is skipped under
+    pytest and for mock providers, and yields to an evaluation (the Phase-11
+    sequential-memory guard unloads the 3B when the 7B needs the GPU).
+    """
+    import sys
+
+    if "pytest" in sys.modules or os.environ.get("COURTLY_DISABLE_PREWARM") == "1":
+        return
+    provider = (getattr(settings, "LLM_PROVIDER", "") or "").strip().lower()
+    if provider in ("mock", "test", "offline", ""):
+        return
+
+    async def _warm() -> None:
+        latency = logging.getLogger("courtly.llm.latency")
+        try:
+            from app.core.llm import get_llm_client
+            from app.core.llm.base import LLMMessage
+
+            client = get_llm_client(agent="judge")
+            await client.complete(
+                [LLMMessage(role="user", content="ready check")],
+                max_tokens=1,
+                timeout_seconds=120,
+            )
+            latency.info("prewarm simulation model complete")
+        except Exception as exc:  # noqa: BLE001 - warming is best-effort
+            latency.info("prewarm skipped: %s", type(exc).__name__)
+
+    try:
+        asyncio.get_running_loop().create_task(_warm())
+    except RuntimeError:
+        pass
+
+
+@app.on_event("startup")
+async def _resume_interrupted_evaluations() -> None:
+    """Re-queue evaluations interrupted by a restart, once the event loop is up.
+
+    Evaluation is idempotent: the worker preserves every criterion already
+    validated and re-runs only the rest, so resuming never duplicates a score.
+    """
+    try:
+        from app.core.evaluation_jobs import recover_pending_jobs, start_job
+
+        session_ids = recover_pending_jobs()
+        for session_id in session_ids:
+            start_job(session_id)
+        if session_ids:
+            logging.getLogger("courtly.evaluation_jobs").info(
+                "Resumed %s interrupted evaluation(s): %s", len(session_ids), session_ids
+            )
+    except Exception:  # noqa: BLE001 - startup must not fail if recovery hiccups
+        logging.getLogger("courtly.evaluation_jobs").exception(
+            "Evaluation job recovery failed at startup"
+        )
 
 
 @app.get("/")

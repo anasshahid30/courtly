@@ -1,0 +1,18 @@
+{
+  "id": "hajrashahbaz/serve-7b-adapter",
+  "title": "serve-7b-adapter",
+  "code_file": "serve_7b_adapter.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": [
+    "hajrashahbaz/courtly-eval-7b-adapter"
+  ],
+  "model_sources": [
+    "qwen-lm/qwen2.5/transformers/7b-instruct/1"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

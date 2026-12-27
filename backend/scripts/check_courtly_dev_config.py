@@ -19,8 +19,12 @@ def main() -> None:
     settings = get_settings()
     if settings.LLM_PROVIDER.strip().lower() != "ollama":
         raise SystemExit("Courtly requires LLM_PROVIDER=ollama for real-mode startup.")
-    if settings.LLM_MODEL.strip() != "qwen2.5:3b":
-        raise SystemExit("Courtly requires LLM_MODEL=qwen2.5:3b for this startup procedure.")
+    allowed_models = {"qwen2.5:3b", "courtly-simulation-3b", "courtly-simulation-3b:latest"}
+    if settings.LLM_MODEL.strip() not in allowed_models:
+        raise SystemExit(
+            "Courtly requires LLM_MODEL to be the base qwen2.5:3b or the fine-tuned "
+            "courtly-simulation-3b for this startup procedure."
+        )
     if not (settings.LLM_API_KEY or "").strip():
         raise SystemExit("LLM_API_KEY must be configured; its value is not displayed.")
 
@@ -40,8 +44,12 @@ def main() -> None:
             f"Ollama is not reachable at the configured local endpoint: {type(exc).__name__}."
         ) from exc
 
+    def _norm(name: str) -> str:
+        return name if ":" in name else f"{name}:latest"
+
     installed = {item.get("name") for item in models if isinstance(item, dict)}
-    if settings.LLM_MODEL not in installed:
+    installed_norm = {_norm(name) for name in installed if name}
+    if _norm(settings.LLM_MODEL.strip()) not in installed_norm:
         raise SystemExit("Configured Ollama model is not installed. No server was started.")
 
     print(f"LLM_PROVIDER={settings.LLM_PROVIDER}")

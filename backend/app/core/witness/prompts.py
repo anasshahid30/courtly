@@ -15,7 +15,12 @@ def witness_response_violations(
 ) -> list[str]:
     """Detect unsupported personal-knowledge claims and direct polarity reversals."""
     text = " ".join((spoken_text or "").casefold().split())
-    personal_material = f"{witness.background} {witness.statement_summary}".casefold()
+    personal_material = " ".join([
+        witness.background,
+        witness.statement_summary,
+        *witness.personal_knowledge_boundaries,
+        *witness.uncertainties,
+    ]).casefold()
     violations: list[str] = []
 
     # Agreed facts are a consistency boundary, not a source of personal
@@ -222,6 +227,22 @@ def build_witness_restricted_context(
         f"Sworn Statement (Your Personal Observations & Testimony):\n"
         f"\"{target_witness.statement_summary}\""
     )
+    if target_witness.personal_knowledge_boundaries or target_witness.uncertainties:
+        notes = [
+            f"- {note}"
+            for note in [*target_witness.personal_knowledge_boundaries, *target_witness.uncertainties]
+        ]
+        parts.append(
+            "=== EXPRESS PERSONAL KNOWLEDGE LIMITS AND UNCERTAINTIES ===\n"
+            "Treat these as limits on what you can assert. Do not fill gaps with facts from another witness or a case document.\n"
+            + "\n".join(notes)
+        )
+    if target_witness.interest:
+        parts.append(
+            "=== DISCLOSED WITNESS INTEREST ===\n"
+            f"{target_witness.interest}\n"
+            "Answer truthfully; do not conceal this interest or treat it as proof that another fact is true."
+        )
 
     if context.case.agreed_facts:
         fact_lines = "\n".join(f"- {fact}" for fact in context.case.agreed_facts)

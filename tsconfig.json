@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -19,7 +23,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     }
   },
   "include": [
@@ -34,7 +40,15 @@
     ".next-phase8b1-verification/types/**/*.ts",
     ".next-phase8b1-verification/dev/types/**/*.ts",
     ".next-courtly-presentation/types/**/*.ts",
-    ".next-courtly-presentation/dev/types/**/*.ts"
+    ".next-courtly-presentation/dev/types/**/*.ts",
+    ".next-phase1-verify/types/**/*.ts",
+    ".next-phase1-verify/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "data",
+    "llama.cpp",
+    "kaggle",
+    "backend"
+  ]
 }

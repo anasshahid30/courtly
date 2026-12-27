@@ -145,14 +145,14 @@ def test_free_access_is_independent_and_pro_can_start_level_five_directly():
     free_headers = {"Authorization": f"Bearer {free_token}"}
     level_two = client.post(
         "/api/v1/sessions",
-        json={"case_slug": "level2_caldera_medical_supply"},
+        json={"case_slug": "level2_shifa_v_mehran_pk_v2"},
         headers=free_headers,
     )
     assert level_two.status_code == 201
     free_progress = client.get("/api/v1/me/progress", headers=free_headers).json()
     assert free_progress["levels"][0]["status"] == "NOT_STARTED"
     assert free_progress["levels"][1]["status"] == "IN_PROGRESS"
-    blocked = client.post("/api/v1/sessions", json={"case_slug": "level5_northquay_port_consortium"}, headers=free_headers)
+    blocked = client.post("/api/v1/sessions", json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"}, headers=free_headers)
     assert blocked.status_code == 403
     assert "Courtly Pro" in blocked.json()["detail"]
 
@@ -164,14 +164,14 @@ def test_free_access_is_independent_and_pro_can_start_level_five_directly():
     db.commit()
     db.close()
 
-    res_sess = client.post("/api/v1/sessions", json={"case_slug": "level5_northquay_port_consortium"}, headers=pro_headers)
+    res_sess = client.post("/api/v1/sessions", json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"}, headers=pro_headers)
     assert res_sess.status_code == 201
-    assert res_sess.json()["case_slug"] == "level5_northquay_port_consortium"
+    assert res_sess.json()["case_slug"] == "level5_karachi_gateway_v_crescent_pk_v1"
     assert res_sess.json()["level_number"] == 5
 
     res_levels = client.get("/api/v1/levels", headers=pro_headers)
     levels = res_levels.json()
-    assert [level["unlocked"] for level in levels] == [True] * 5
+    assert [level["unlocked"] for level in levels] == [False, False, True, True, True]
     assert levels[4]["status"] == "IN_PROGRESS"
     assert all(levels[index]["status"] == "NOT_STARTED" for index in range(4))
 

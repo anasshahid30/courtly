@@ -14,6 +14,7 @@ import {
   Layers,
   ExternalLink,
   UserPlus,
+  Loader2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -132,6 +133,14 @@ function PerformanceContent() {
   const visibleSessionHistory = isRealMode && isAuthenticated && !isGuestMode ? sessionHistory : [];
   const [retryingEvaluation, setRetryingEvaluation] = useState(false);
   const [evaluationRetryMessage, setEvaluationRetryMessage] = useState<string | null>(null);
+  const [evaluationProgress, setEvaluationProgress] = useState<{
+    status: 'none' | 'queued' | 'running' | 'succeeded' | 'failed';
+    completed: number;
+    total: number;
+    currentCriterion: string | null;
+    error: string | null;
+  } | null>(null);
+  const [pollNonce, setPollNonce] = useState(0);
   const [savedTranscript, setSavedTranscript] = useState<Awaited<ReturnType<typeof httpCourtroomService.getTranscript>> | null>(null);
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
@@ -145,29 +154,85 @@ function PerformanceContent() {
   useEffect(() => {
     if (!isRealMode || !sessionId) return;
     let isCurrent = true;
-    // Deferring the call into a promise also catches a synchronous TypeError
-    // if a stale hot-reloaded module exposes an older service object.
-    Promise.resolve().then(() => httpCourtroomService.getReportOrThrow(String(sessionId))).then((report) => {
-      if (!isCurrent) return;
-      setReportResult({
-        sessionId,
-        report,
-        error: null,
-      });
-    }).catch((error: unknown) => {
-      if (!isCurrent) return;
-      console.error('[Courtly evaluation] saved report retrieval failed', {
-        sessionId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      setReportResult({
-        sessionId,
-        report: null,
-        error: 'The saved evaluation could not be retrieved right now. Return to the courtroom to retry.',
-      });
-    });
-    return () => { isCurrent = false; };
-  }, [isRealMode, sessionId]);
+    let pollTimer: number | undefined;
+
+    const loadReport = () => {
+      // Deferring the call into a promise also catches a synchronous TypeError
+      // if a stale hot-reloaded module exposes an older service object.
+      Promise.resolve()
+        .then(() => httpCourtroomService.getReportOrThrow(String(sessionId)))
+        .then((report) => {
+          if (!isCurrent) return;
+          setEvaluationProgress(null);
+          setReportResult({ sessionId, report, error: null });
+          // Stop the "report ready" notice recurring on other pages.
+          void httpCourtroomService.acknowledgeEvaluation(String(sessionId));
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent) return;
+          console.error('[Courtly evaluation] saved report retrieval failed', {
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          setReportResult({
+            sessionId,
+            report: null,
+            error: 'The saved evaluation could not be retrieved right now. Return to the courtroom to retry.',
+          });
+        });
+    };
+
+    // Poll genuine evaluation progress. While a background job runs we show a
+    // live "criterion N of 8" indicator; the report loads the moment it is
+    // ready. This survives a refresh and a backend restart because the status
+    // is read from the durable job row, not from client state.
+    const poll = () => {
+      Promise.resolve()
+        .then(() => httpCourtroomService.getEvaluationStatus(String(sessionId)))
+        .then((status) => {
+          if (!isCurrent) return;
+          if (status.report_ready) {
+            loadReport();
+            return;
+          }
+          if (status.status === 'failed') {
+            setEvaluationProgress({
+              status: 'failed',
+              completed: status.criteria_completed,
+              total: status.criteria_total,
+              currentCriterion: null,
+              error: status.error,
+            });
+            return;
+          }
+          if (status.status === 'queued' || status.status === 'running') {
+            setEvaluationProgress({
+              status: status.status,
+              completed: status.criteria_completed,
+              total: status.criteria_total,
+              currentCriterion: status.current_criterion,
+              error: null,
+            });
+            pollTimer = window.setTimeout(poll, 2500);
+            return;
+          }
+          // No job and no finished report (e.g. an older session): fall back to
+          // a direct report fetch, which yields the report or an honest error.
+          loadReport();
+        })
+        .catch(() => {
+          if (!isCurrent) return;
+          // The status endpoint is unavailable; try the report directly.
+          loadReport();
+        });
+    };
+
+    poll();
+    return () => {
+      isCurrent = false;
+      if (pollTimer) window.clearTimeout(pollTimer);
+    };
+  }, [isRealMode, sessionId, pollNonce]);
 
   useEffect(() => {
     if (!isRealMode || !isAuthenticated || isGuestMode) {
@@ -225,6 +290,88 @@ function PerformanceContent() {
     : mockSelectedReport;
   const setSelectedReport = setMockSelectedReport;
 
+  const restartEvaluation = async () => {
+    if (!sessionId || retryingEvaluation) return;
+    setRetryingEvaluation(true);
+    try {
+      // Re-queue the same durable job; it preserves criteria already scored and
+      // re-runs only the rest, then the poll below resumes tracking progress.
+      await httpCourtroomService.startEvaluation(sessionId);
+      setEvaluationProgress({ status: 'queued', completed: 0, total: 8, currentCriterion: null, error: null });
+      setPollNonce((n) => n + 1);
+    } catch {
+      setEvaluationProgress((prev) => prev
+        ? { ...prev, status: 'failed', error: 'The evaluation could not be restarted right now. Please try again shortly.' }
+        : { status: 'failed', completed: 0, total: 8, currentCriterion: null, error: 'The evaluation could not be restarted right now. Please try again shortly.' });
+    } finally {
+      setRetryingEvaluation(false);
+    }
+  };
+
+  if (isRealMode && evaluationProgress && evaluationProgress.status === 'failed') {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6 text-foreground">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold">Evaluation didn’t finish</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {evaluationProgress.error || 'The evaluation stopped before it completed. Your recorded hearing is preserved and no score is shown unless a genuine report is saved.'}
+          </p>
+          {evaluationProgress.completed > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {evaluationProgress.completed} of {evaluationProgress.total} criteria were already assessed and will be kept — only the rest are re-run.
+            </p>
+          )}
+          <div className="mt-5 flex flex-col gap-2">
+            <Button onClick={restartEvaluation} disabled={retryingEvaluation}>
+              {retryingEvaluation ? 'Restarting…' : 'Resume evaluation'}
+            </Button>
+            <Link className="text-sm underline" href="/courtroom">Return to courtroom</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (isRealMode && evaluationProgress && (evaluationProgress.status === 'queued' || evaluationProgress.status === 'running')) {
+    const pct = evaluationProgress.total > 0
+      ? Math.round((evaluationProgress.completed / evaluationProgress.total) * 100)
+      : 0;
+    const currentLabel = evaluationProgress.currentCriterion
+      ? getCriterionChartLabel(evaluationProgress.currentCriterion)
+      : null;
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6 text-foreground">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <h1 className="text-lg font-semibold">Evaluating your hearing</h1>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The fine-tuned evaluator is assessing your recorded submissions against all eight criteria.
+          </p>
+          <div className="mt-5" role="status" aria-live="polite">
+            <div className="flex items-center justify-between text-sm font-medium">
+              <span>
+                {evaluationProgress.status === 'queued'
+                  ? 'Preparing…'
+                  : `Criterion ${Math.min(evaluationProgress.completed + 1, evaluationProgress.total)} of ${evaluationProgress.total}`}
+              </span>
+              <span className="tabular-nums text-muted-foreground">{evaluationProgress.completed}/{evaluationProgress.total}</span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${pct}%` }} />
+            </div>
+            {currentLabel && (
+              <p className="mt-2 text-xs text-muted-foreground">Currently assessing: {currentLabel}</p>
+            )}
+          </div>
+          <p className="mt-5 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+            You can leave this page — the evaluation keeps running and your report will be ready in your history. It also resumes automatically if the server restarts.
+          </p>
+          <Link className="mt-4 inline-block text-sm underline" href="/dashboard">Go to dashboard</Link>
+        </div>
+      </main>
+    );
+  }
   if (isRealMode && reportLoading) {
     return <main className="min-h-screen p-10 text-center text-muted-foreground">Loading your saved evaluation…</main>;
   }
@@ -795,7 +942,7 @@ function PerformanceContent() {
             <h2 className="text-sm font-semibold text-foreground">Detailed Criterion Feedback</h2>
 
             <div className="space-y-4">
-              {(selectedReport.skillScores || selectedReport.skills || []).map((score: { skillCategory?: string; name?: string; score: number | null; maxScore?: number; description?: string; feedback?: string; assessmentStatus?: string; evidenceQuote?: string | null; behaviourBreakdown?: { behaviours?: Array<{ behaviour_id: string; title: string; allocation: number; status: string; earned_points: number | null; evidence_quotes?: string[]; reason?: string }> } | null }, i: number) => (
+              {(selectedReport.skillScores || selectedReport.skills || []).map((score: { skillCategory?: string; name?: string; score: number | null; maxScore?: number; description?: string; feedback?: string; assessmentStatus?: string; failureCategory?: string; evidenceQuote?: string | null; behaviourBreakdown?: { behaviours?: Array<{ behaviour_id: string; title: string; allocation: number; status: string; earned_points: number | null; evidence_quotes?: string[]; reason?: string }> } | null }, i: number) => (
                 <div key={i} className="p-5 rounded-xl border border-border/70 bg-card space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-foreground text-sm">{score.skillCategory || score.name}</span>
@@ -809,6 +956,11 @@ function PerformanceContent() {
                         : `${score.score} / ${score.maxScore || 100}`}
                     </span>
                   </div>
+                  {score.assessmentStatus === 'not_assessed' && score.failureCategory && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      Technical status: {score.failureCategory.replaceAll('_', ' ')}. No academic score was recorded.
+                    </p>
+                  )}
                   {score.score !== null && <Progress value={(score.score / (score.maxScore || 100)) * 100} className="h-2" />}
                   {score.description && (
                     <p className="pt-1 text-xs leading-relaxed text-muted-foreground">

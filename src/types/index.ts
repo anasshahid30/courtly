@@ -343,6 +343,7 @@ export interface TimelineEvent {
 export interface CaseFile {
   id: string;
   simulationId?: string;
+  levelNumber?: number;
   title: string;
   caseNumber: string;
   court?: string;
@@ -350,6 +351,7 @@ export interface CaseFile {
   proceduralHistory?: string;
   proceedingType: string;
   summary: string;
+  mainNarrative?: string;
   parties: CaseParty[];
   facts: CaseFact[];
   legalIssues?: string[];
@@ -438,6 +440,7 @@ export interface SkillScore {
   score: number | null;
   maxScore: number;
   assessmentStatus?: 'assessed' | 'insufficient_evidence' | 'not_observed' | 'not_assessed';
+  failureCategory?: string;
   evidenceQuote?: string | null;
   description?: string;
   feedback?: string;

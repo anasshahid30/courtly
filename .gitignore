@@ -89,3 +89,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Untracked model-conversion build artifacts (CMake *.ts files break tsc/next build)
+/data/conversion_recovery/
+/llama.cpp/

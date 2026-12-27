@@ -281,6 +281,8 @@ class OpposingCounselService:
             rag_query,
             stage=session.current_stage,
             jurisdiction=context.case.jurisdiction,
+            case_id=context.case.slug,
+            case_version=context.case.case_version,
             timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
         )
 

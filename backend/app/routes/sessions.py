@@ -7,16 +7,23 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.config import settings
+from app.core.case_versions import active_case_slug, is_active_case_for_new_hearing
 from app.core.evaluation import CourtroomEvaluationService, EvaluationError
+from app.core.evaluation_jobs import (
+    get_or_create_job,
+    job_status_payload,
+    start_job,
+)
 from app.core.levels import FINAL_LEVEL, certificate_eligible, initialize_user_progress
 from app.core.rate_limit import check_expensive_rate_limit
 from app.core.resource_guard import ai_slot, exclusive_evaluation
 from app.core.roles import ROLE_GUEST
+from app.core.sequential_memory import sequential_evaluation_memory
 from app.core.scoring import (
     CRITERION_WEIGHTS,
+    INCOMPLETE_HEARING_MESSAGE,
     REQUIRED_CRITERIA,
-    calculate_provisional_score,
-    is_session_passed,
+    final_outcome,
 )
 from app.core.subscriptions import effective_subscription
 from app.db import get_db
@@ -24,6 +31,7 @@ from app.deps import get_current_user, get_evaluator_llm_service, get_verified_s
 from app.models import (
     Appeal,
     Case,
+    EvaluationJob as EvaluationJobModel,
     LevelProgress,
     SessionCriterionAssessment,
     SessionScore,
@@ -36,6 +44,9 @@ router = APIRouter(prefix="/api/v1", tags=["sessions"])
 
 EARLY_FINALIZING = "EARLY_FINALIZING"
 EARLY_COMPLETED = "EARLY_COMPLETED"
+# Modes the evaluation dispatcher can run. A persisted assessment_method such as
+# the 7B contract tag is NOT one of these and must not be used as a mode.
+_VALID_EVALUATION_MODES = {"hybrid", "criterion_7b", "criterion_7b_assisted", "legacy"}
 MIN_SUBSTANTIVE_TURN_WORDS = 8
 
 
@@ -135,7 +146,15 @@ class SessionReportOut(BaseModel):
 
 
 def _assessment_summary(criterion_scores: list[dict[str, Any]], *, early: bool) -> dict[str, Any]:
-    """Build honest coverage, score, and user-facing status from persisted results."""
+    """Build honest coverage, score, pass/fail, and user-facing status.
+
+    The overall percentage and pass/fail are resolved through the single
+    ``final_outcome`` gate: they are populated only for a complete six-stage
+    hearing with all eight criteria scored. Incomplete hearings and partial
+    assessments return ``overall_score=None`` ("Not available") so no surface
+    can present a final score for them, while per-criterion formative feedback
+    is preserved in the criterion rows.
+    """
     total = len(REQUIRED_CRITERIA)
     assessed_count = sum(item.get("assessment_status") != "not_assessed" for item in criterion_scores)
     scored_count = sum(
@@ -143,21 +162,22 @@ def _assessment_summary(criterion_scores: list[dict[str, Any]], *, early: bool) 
         for item in criterion_scores
     )
     available = assessed_count > 0
-    score = calculate_provisional_score(criterion_scores)
     complete_numeric = scored_count == total
+    overall, passed = final_outcome(criterion_scores, early=early)
+    is_final = overall is not None
     if not available:
         message = (
             "AI assessment was unavailable. This report contains factual session activity only; "
             "no score, pass, or progression was generated."
         )
-    elif assessed_count < total or not complete_numeric:
+    elif early:
+        message = INCOMPLETE_HEARING_MESSAGE
+    elif not complete_numeric:
         message = (
             f"Partial assessment: {assessed_count} of {total} criteria were validated and "
-            f"{scored_count} have supported scores. Only supported scores are included in the provisional result; "
-            "no pass or progression is awarded."
+            f"{scored_count} have supported scores. Insufficient advocacy evidence was captured "
+            "for a final score; no pass or progression is awarded."
         )
-    elif early:
-        message = f"Early assessment: {total} of {total} criteria were assessed. This provisional result does not award progression."
     else:
         message = f"Complete assessment: {total} of {total} criteria have supported scores."
     return {
@@ -166,8 +186,9 @@ def _assessment_summary(criterion_scores: list[dict[str, Any]], *, early: bool) 
         "criteria_count": total,
         "scored_criteria_count": scored_count,
         "assessment_message": message,
-        "provisional": early or not complete_numeric,
-        "overall_score": score,
+        "provisional": not is_final,
+        "overall_score": overall,
+        "passed": passed,
     }
 
 
@@ -178,22 +199,15 @@ def _completion_result(
     early: bool,
 ) -> dict[str, Any]:
     summary = _assessment_summary(criterion_scores, early=early)
-    if not early and summary["scored_criteria_count"] == len(REQUIRED_CRITERIA):
-        passed, overall = is_session_passed(
-            {item["criterion_code"]: float(item["score"]) for item in criterion_scores}
-        )
-        provisional = False
-    else:
-        passed, overall, provisional = None, summary["overall_score"], True
     return {
         "session_id": session.id,
         "status": session.status,
-        "overall_score": overall,
-        "passed": passed,
+        "overall_score": summary["overall_score"],
+        "passed": summary["passed"],
         "level_number": session.level_number,
         "completed_early": early,
         "completed_stage": session.current_stage,
-        "provisional": provisional,
+        "provisional": summary["provisional"],
         "assessment_available": summary["assessment_available"],
         "assessment_coverage": summary["assessment_coverage"],
         "criteria_count": summary["criteria_count"],
@@ -311,6 +325,16 @@ def create_session(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Case with slug '{data.case_slug}' not found",
+        )
+
+    if not is_active_case_for_new_hearing(case.slug, case.level_number):
+        replacement = active_case_slug(case.level_number)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"This case version is preserved for historical sessions. "
+                f"New Level {case.level_number} hearings use '{replacement}'."
+            ),
         )
 
     # Ensure level is between 1 and 5
@@ -461,6 +485,7 @@ def get_session(
 async def complete_session(
     id: int,
     request: Request,
+    defer: bool = False,
     current_user: User = Depends(get_current_user),
     db: DbSession = Depends(get_db),
     llm_client=Depends(get_evaluator_llm_service),
@@ -579,13 +604,42 @@ async def complete_session(
             status_code=status.HTTP_409_CONFLICT,
             detail="The session cannot be evaluated in its current state.",
         )
-    try:
-        scores_list = await CourtroomEvaluationService(llm_client, evaluation_mode=evaluation_mode).evaluate(
-            session.id,
-            current_user,
-            db,
-            existing_assessments=existing_values,
+    # The frontend requests a deferred (asynchronous) evaluation with
+    # ?defer=true so the student can leave the page while a durable, resumable
+    # background job runs the SAME validated rubric; progress and the finished
+    # report then survive a refresh and a backend restart, and a duplicate
+    # request never starts a second run or writes a duplicate score. Without the
+    # flag the evaluation runs inline and returns the full report, unchanged.
+    if defer:
+        mode = (
+            evaluation_mode
+            if evaluation_mode in _VALID_EVALUATION_MODES
+            else settings.EVALUATOR_MODE
         )
+        get_or_create_job(
+            db,
+            session,
+            current_user.id,
+            evaluation_mode=mode,
+            early_evaluation=early_evaluation,
+        )
+        start_job(session.id)
+        payload = job_status_payload(db, session)
+        payload["evaluation_async"] = True
+        return payload
+
+    try:
+        # Phase 11: on a memory-constrained host, free the simulation model from
+        # memory before the dedicated 7B evaluator loads, so the two models never
+        # sit resident together and OOM the process. Inert unless configured; the
+        # simulation model reloads lazily on the next courtroom turn.
+        async with sequential_evaluation_memory(evaluation_mode=evaluation_mode):
+            scores_list = await CourtroomEvaluationService(llm_client, evaluation_mode=evaluation_mode).evaluate(
+                session.id,
+                current_user,
+                db,
+                existing_assessments=existing_values,
+            )
     except Exception as exc:
         if early_evaluation:
             db.rollback()
@@ -606,11 +660,10 @@ async def complete_session(
         if s.get("assessment_status") == "assessed" and s.get("score") is not None
     }
     scoring_complete = len(scores_dict) == len(REQUIRED_CRITERIA) and set(scores_dict) == REQUIRED_CRITERIA
-    if early_evaluation or not scoring_complete:
-        overall = calculate_provisional_score(scores_list)
-        passed = None
-    else:
-        passed, overall = is_session_passed(scores_dict)
+    # One gate decides progression: a final overall and pass/fail exist only for
+    # a complete six-stage hearing with all eight criteria scored. Incomplete
+    # hearings never advance progress and carry no final percentage.
+    overall, passed = final_outcome(scores_list, early=early_evaluation)
 
     existing_assessment_by_code = {
         item.criterion_code: item
@@ -738,6 +791,80 @@ async def complete_session(
     return _completion_result(session, scores_list, early=early_evaluation)
 
 
+@router.get("/sessions/{id}/evaluation")
+def get_evaluation_status(
+    id: int,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Durable progress for a hearing's evaluation.
+
+    Safe to poll: it reads the persisted job row and committed criteria, so it
+    reports genuine progress (criteria completed out of eight), survives a
+    refresh and a backend restart, and reports ``report_ready`` once the full
+    rubric is persisted. It never starts or mutates an evaluation.
+    """
+    session = get_verified_session(id, current_user, db)
+    return job_status_payload(db, session)
+
+
+@router.post("/sessions/{id}/evaluation/acknowledge")
+def acknowledge_evaluation(
+    id: int,
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Mark a finished evaluation as seen, so its 'report ready' notice stops recurring."""
+    session = get_verified_session(id, current_user, db)
+    job = (
+        db.query(EvaluationJobModel)
+        .filter(EvaluationJobModel.session_id == session.id)
+        .first()
+    )
+    if job is not None:
+        job.acknowledged = 1
+        job.updated_at = datetime.now(UTC)
+        db.add(job)
+        db.commit()
+    return {"session_id": session.id, "acknowledged": True}
+
+
+@router.get("/me/evaluations/pending")
+def list_pending_evaluations(
+    current_user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Evaluations still running, and finished-but-unseen reports, for this student.
+
+    Lets any page show a live 'evaluating…' indicator and a one-time 'your report
+    is ready' notice even if the student navigated away while it ran.
+    """
+    jobs = (
+        db.query(EvaluationJobModel)
+        .filter(EvaluationJobModel.user_id == current_user.id)
+        .filter(EvaluationJobModel.status.in_(("queued", "running", "succeeded", "failed")))
+        .all()
+    )
+    in_progress: list[dict[str, Any]] = []
+    ready: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    for job in jobs:
+        entry = {
+            "session_id": job.session_id,
+            "status": job.status,
+            "criteria_total": job.criteria_total,
+            "criteria_completed": job.criteria_completed,
+            "current_criterion": job.current_criterion,
+        }
+        if job.status in ("queued", "running"):
+            in_progress.append(entry)
+        elif job.status == "succeeded" and not job.acknowledged:
+            ready.append(entry)
+        elif job.status == "failed" and not job.acknowledged:
+            failed.append({**entry, "error": job.error_detail})
+    return {"in_progress": in_progress, "ready": ready, "failed": failed}
+
+
 @router.get("/sessions/{id}/report", response_model=SessionReportOut)
 def get_session_report(
     id: int,
@@ -786,13 +913,8 @@ def get_session_report(
             for code in CRITERION_WEIGHTS
         ]
         assessment_info = _assessment_summary(criterion_scores, early=early)
-        if early or assessment_info["scored_criteria_count"] < len(REQUIRED_CRITERIA):
-            overall = assessment_info["overall_score"]
-            passed = None
-        else:
-            passed, overall = is_session_passed(
-                {item["criterion_code"]: float(item["score"]) for item in criterion_scores}
-            )
+        overall = assessment_info["overall_score"]
+        passed = assessment_info["passed"]
     else:
         # Legacy full/early reports are adapted without rewriting their rows.
         scores = db.query(SessionScore).filter(SessionScore.session_id == session.id).all()
@@ -804,12 +926,9 @@ def get_session_report(
              "assessment_status": "assessed", "evidence_quote": None}
             for code in CRITERION_WEIGHTS
         ]
-        if early:
-            overall = calculate_provisional_score(criterion_scores)
-            passed = None
-        else:
-            passed, overall = is_session_passed({code: row.score for code, row in legacy.items()})
         assessment_info = _assessment_summary(criterion_scores, early=early)
+        overall = assessment_info["overall_score"]
+        passed = assessment_info["passed"]
 
     case = db.query(Case).filter(Case.slug == session.case_slug).first()
     return {
@@ -953,32 +1072,22 @@ def get_my_sessions(
                  "behaviour_breakdown": _assessment_breakdown(by_code[code].behaviour_breakdown_json)}
                 for code in CRITERION_WEIGHTS
             ]
-            if session.status == EARLY_COMPLETED:
-                overall, passed = calculate_provisional_score(criterion_scores), None
-            elif all(item["score"] is not None for item in criterion_scores):
-                passed, overall = is_session_passed({item["criterion_code"]: item["score"] for item in criterion_scores})
-            else:
-                overall, passed = calculate_provisional_score(criterion_scores), None
+            overall, passed = final_outcome(criterion_scores, early=session.status == EARLY_COMPLETED)
             coverage = sum(item["assessment_status"] != "not_assessed" for item in criterion_scores)
             scored_count = sum(item["assessment_status"] == "assessed" and item["score"] is not None for item in criterion_scores)
         else:
             score_map = {score.criterion_code: score.score for score in persisted_scores}
             evaluated = len(persisted_scores) == len(REQUIRED_CRITERIA) and set(score_map) == REQUIRED_CRITERIA
-            if evaluated and session.status == EARLY_COMPLETED:
-                overall = calculate_provisional_score(
-                    [
-                        {"criterion_code": code, "score": score, "assessment_status": "assessed"}
-                        for code, score in score_map.items()
-                    ]
-                )
-                passed = None
-            else:
-                passed, overall = is_session_passed(score_map) if evaluated else (None, None)
             criterion_scores = [
                 {"criterion_code": score.criterion_code, "score": score.score, "explanation": score.explanation,
                  "assessment_status": "assessed", "evidence_quote": None}
                 for score in persisted_scores
             ]
+            overall, passed = (
+                final_outcome(criterion_scores, early=session.status == EARLY_COMPLETED)
+                if evaluated
+                else (None, None)
+            )
             coverage = len(criterion_scores)
             scored_count = len(criterion_scores)
         result.append(

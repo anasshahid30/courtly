@@ -93,7 +93,7 @@ def test_successful_guest_session_creation():
 @pytest.mark.parametrize(
     ("case_slug", "level_number"),
     [
-        ("level2_caldera_medical_supply", 2),
+        ("level2_shifa_v_mehran_pk_v2", 2),
     ],
 )
 def test_guest_can_launch_free_levels_without_academic_progress(case_slug, level_number):
@@ -112,7 +112,11 @@ def test_guest_can_launch_free_levels_without_academic_progress(case_slug, level
 
 @pytest.mark.parametrize(
     "case_slug",
-    ["level3_elmwood_partnership", "level4_harborlink_grid_systems", "level5_northquay_port_consortium"],
+    [
+        "level3_elmwood_partnership_pk_v1",
+        "level4_indus_v_pakgrid_pk_v1",
+        "level5_karachi_gateway_v_crescent_pk_v1",
+    ],
 )
 def test_guest_cannot_start_pro_cases_without_explicit_demo(case_slug):
     response = create_guest_session(case_slug)

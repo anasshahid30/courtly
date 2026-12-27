@@ -178,6 +178,9 @@ async def retrieve_prompt_rag_context(
     *,
     stage: int = 0,
     jurisdiction: str | None = None,
+    case_id: str | None = None,
+    case_version: str | None = None,
+    permitted_role: str | None = "student",
     top_k: int = 3,
     timeout_seconds: float = 10.0,
 ) -> tuple[str, list[str]]:
@@ -203,6 +206,8 @@ async def retrieve_prompt_rag_context(
 
     clean_jur = (jurisdiction or "").strip()
     jur_filter = None if clean_jur.lower() in _NEUTRAL_JURISDICTIONS else clean_jur
+    if jur_filter and "pakistan" in jur_filter.casefold():
+        jur_filter = "Pakistan"
 
     try:
         response = await asyncio.wait_for(
@@ -211,6 +216,9 @@ async def retrieve_prompt_rag_context(
                 top_k=top_k,
                 domain="contract_law",
                 jurisdiction=jur_filter,
+                case_id=case_id,
+                case_version=case_version,
+                permitted_role=permitted_role if case_id else None,
                 deduplicate_by_document=True,
             ),
             timeout=timeout_seconds,
@@ -259,6 +267,13 @@ async def retrieve_prompt_rag_context(
         prompt_section = build_rag_prompt_section(response, max_results=top_k)
         results = response.results[:top_k]
         sources = [result.source_reference for result in results]
+        if case_id and prompt_section:
+            prompt_section += (
+                "\n\nCASE-SCOPE RULE: Passages tagged to this fictional case are study-bundle "
+                "material. They do not become admitted evidence merely because retrieval returned "
+                "them. Use the courtroom context's presented-exhibit status and never describe an "
+                "unpresented exhibit as proof."
+            )
     except Exception as exc:  # noqa: BLE001 - context formatting also fails open.
         elapsed_ms = round((perf_counter() - started_at) * 1000)
         logger.warning(

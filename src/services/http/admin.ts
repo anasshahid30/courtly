@@ -1,6 +1,38 @@
 import { apiFetch } from './client';
 
-export type AdminTab = 'overview' | 'users' | 'sessions' | 'cases' | 'certificates' | 'appeals';
+export type AdminTab = 'overview' | 'users' | 'sessions' | 'cases' | 'certificates' | 'appeals' | 'system';
+
+export interface AdminSystemHealthResponse {
+  status: string;
+  generated_at: string;
+  services: Record<string, { state: string; endpoint?: string }>;
+  simulation_model: {
+    name: string;
+    model_id: string;
+    runtime: string;
+    quantization: string;
+    context_window: number;
+    available: boolean;
+    model_present: boolean;
+    serves: string[];
+  };
+  evaluation_model: {
+    name: string;
+    model_id: string;
+    base: string;
+    endpoint_reachable: boolean;
+    residency: string;
+    residency_label: string;
+    configured_evaluator_mode: string;
+    serves: string[];
+    note: string;
+  };
+  historical_benchmarks: {
+    label: string;
+    evaluator_7b: Record<string, unknown>;
+    simulation_3b_rehearsal: Record<string, unknown>;
+  };
+}
 
 export interface AdminOverviewResponse {
   status: string;
@@ -96,6 +128,10 @@ class HttpAdminService {
 
   getAppeals(status = 'open'): Promise<Array<Record<string, unknown>>> {
     return apiFetch(`/api/v1/admin/appeals?status=${encodeURIComponent(status)}`);
+  }
+
+  getSystemHealth(): Promise<AdminSystemHealthResponse> {
+    return apiFetch('/api/v1/admin/system-health');
   }
 
   resolveAppeal(id: number, decision: 'upheld' | 'rejected', resolutionNote: string): Promise<Record<string, unknown>> {

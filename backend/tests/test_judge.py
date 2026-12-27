@@ -605,6 +605,57 @@ def test_judge_does_not_persist_two_invalid_future_stage_responses():
     assert "replace that with one concise, neutral direction" in model.call_history[1][-1].content
 
 
+def test_judge_recovers_when_model_keeps_reopening_opening_submissions():
+    """Regression for the bricked preliminary hearing (session 88): at Stage 0 with a
+    prior Judge direction on the record and Opposing Counsel as the latest speaker, a
+    model that keeps 're-opening opening submissions' used to 502 on every retry because
+    the deterministic recovery only covered repeat violations. It must now recover with a
+    safe, neutral in-stage direction that hands the floor to the Student Advocate, persist
+    exactly one Judge turn, and leave the hearing playable."""
+    _token, _user_id, user = register_learner("judge_reopen_recovery")
+    session_id = create_session_for_user(_token)
+    opening = "Good morning. Claimant Counsel may make an opening submission."
+    learner = "Your Honour, I appear for the claimant and will address the delivery dates."
+    counsel = "The Defendant disputes the causal link and the amount of claimed loss."
+    reopen_first = (
+        '{"spoken_text":"The Court invites the parties to make their opening submissions.",'
+        '"procedural_action":null,"ruling":null,"reasoning":null,"next_recommended_speaker":"learner"}'
+    )
+    reopen_repair = (
+        '{"spoken_text":"We will now begin with opening submissions from counsel.",'
+        '"procedural_action":null,"ruling":null,"reasoning":null,"next_recommended_speaker":"learner"}'
+    )
+    model = SequenceLLMClient([reopen_first, reopen_repair])
+    service = JudgeService(llm_client=model)
+
+    with SessionLocal() as db:
+        db.add_all([
+            Turn(session_id=session_id, sequence_no=1, speaker_type=SPEAKER_JUDGE, stage_index=0, text=opening),
+            Turn(session_id=session_id, sequence_no=2, speaker_type=SPEAKER_LEARNER, stage_index=0, text=learner),
+            Turn(session_id=session_id, sequence_no=3, speaker_type="opposing_counsel", stage_index=0, text=counsel),
+        ])
+        db.commit()
+
+        response = asyncio.run(service.respond(session_id, user, db))
+        session = db.get(Session, session_id)
+        judge_turns = db.query(Turn).filter(
+            Turn.session_id == session_id,
+            Turn.speaker_type == SPEAKER_JUDGE,
+        ).order_by(Turn.sequence_no).all()
+
+    # The invalid model output is never persisted; a safe neutral direction is.
+    assert response.generation_source == "deterministic_recovery"
+    assert response.next_recommended_speaker == "learner"
+    assert "opening submission" not in response.text.casefold()
+    # Exactly one new Judge turn was added (the recovery), not a duplicate or a brick.
+    assert len(judge_turns) == 2
+    assert judge_turns[0].text == opening
+    assert db.query(Turn).filter(Turn.session_id == session_id).count() == 4
+    assert session.current_stage == 0
+    # Only two model calls were made (initial + single repair); recovery is deterministic.
+    assert len(model.call_history) == 2
+
+
 def test_judge_repairs_wrong_next_speaker_without_duplicating_saved_turn(monkeypatch):
     from app.core.rag.config import rag_settings
 

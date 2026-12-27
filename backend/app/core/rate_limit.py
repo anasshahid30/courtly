@@ -210,6 +210,28 @@ def check_public_lookup_rate_limit(ip: str) -> None:
     _public_lookup_attempts[ip] = attempts
 
 
+_contact_attempts_by_ip: dict[str, list[datetime]] = defaultdict(list)
+MAX_CONTACT_ATTEMPTS = 5
+CONTACT_WINDOW = timedelta(minutes=15)
+
+
+@_synchronised
+def check_contact_rate_limit(ip: str) -> None:
+    """Bound anonymous contact-form submissions from one address."""
+    now = datetime.now(UTC)
+    cutoff = now - CONTACT_WINDOW
+    attempts = [ts for ts in _contact_attempts_by_ip[ip] if ts > cutoff]
+    if len(attempts) >= MAX_CONTACT_ATTEMPTS:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many messages sent from this network. Please try again in 15 minutes.",
+            headers={"Retry-After": "900"},
+        )
+    attempts.append(now)
+    _prune(_contact_attempts_by_ip, cutoff)
+    _contact_attempts_by_ip[ip] = attempts
+
+
 @_synchronised
 def clear_all_rate_limits() -> None:
     """
@@ -222,3 +244,4 @@ def clear_all_rate_limits() -> None:
     _rag_search_attempts.clear()
     _expensive_request_attempts.clear()
     _public_lookup_attempts.clear()
+    _contact_attempts_by_ip.clear()

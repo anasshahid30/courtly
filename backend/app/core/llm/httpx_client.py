@@ -6,6 +6,8 @@ Handles authentication, timeouts, transient retries, and safe error masking.
 """
 
 import asyncio
+import logging
+import time
 from typing import Any
 
 import httpx
@@ -20,6 +22,12 @@ from app.core.llm.exceptions import (
 from app.core.prompt_safety import escape_control_tokens
 
 TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
+
+# Per-call latency is logged here (not inside the courtroom services) so every
+# model-backed component is measured at one genuine choke point. The label lets
+# the profiler attribute a call to Judge, Opposing Counsel, Witness, Client, or
+# the Evaluator without changing any behaviour.
+latency_log = logging.getLogger("courtly.llm.latency")
 
 
 class HTTPXLLMClient(LLMClient):
@@ -38,6 +46,7 @@ class HTTPXLLMClient(LLMClient):
         default_timeout_seconds: float = 30.0,
         max_retries: int = 2,
         http_client: httpx.AsyncClient | None = None,
+        agent_label: str = "llm",
     ) -> None:
         if not api_key or not api_key.strip():
             raise LLMConfigurationError("API key must be provided to initialize HTTPXLLMClient.")
@@ -50,6 +59,7 @@ class HTTPXLLMClient(LLMClient):
         self.default_timeout_seconds = default_timeout_seconds
         self.max_retries = max_retries
         self._custom_client = http_client
+        self.agent_label = agent_label
 
     def _get_headers(self) -> dict[str, str]:
         """Returns request headers. Never log or leak this dictionary."""
@@ -201,11 +211,32 @@ class HTTPXLLMClient(LLMClient):
         if response_format is not None:
             payload["response_format"] = response_format
 
-        if self._custom_client is not None:
-            raw_data = await self._send_request(self._custom_client, payload, timeout)
-        else:
-            async with httpx.AsyncClient() as client:
-                raw_data = await self._send_request(client, payload, timeout)
+        started = time.perf_counter()
+        try:
+            if self._custom_client is not None:
+                raw_data = await self._send_request(self._custom_client, payload, timeout)
+            else:
+                async with httpx.AsyncClient() as client:
+                    raw_data = await self._send_request(client, payload, timeout)
+        except Exception as exc:  # noqa: BLE001 - log latency then re-raise unchanged
+            latency_log.info(
+                "llm_call agent=%s model=%s outcome=error error=%s elapsed_s=%.2f",
+                self.agent_label,
+                self.model,
+                type(exc).__name__,
+                time.perf_counter() - started,
+            )
+            raise
+        elapsed = time.perf_counter() - started
+        _usage = raw_data.get("usage") if isinstance(raw_data, dict) else None
+        latency_log.info(
+            "llm_call agent=%s model=%s outcome=ok prompt_tokens=%s completion_tokens=%s elapsed_s=%.2f",
+            self.agent_label,
+            self.model,
+            (_usage or {}).get("prompt_tokens", "?"),
+            (_usage or {}).get("completion_tokens", "?"),
+            elapsed,
+        )
 
         # Parse OpenAI-compatible response
         choices = raw_data.get("choices")

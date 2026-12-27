@@ -13,6 +13,7 @@ if ($state.repositoryRoot -ne $repositoryRoot) {
 
 $backendParents = @($state.processes | Where-Object name -eq 'backend-parent')
 foreach ($parent in $backendParents) {
+    if ($parent.adopted -eq $true) { continue }
     if (@($state.processes | Where-Object { $_.name -eq 'backend-worker' -and [int]$_.parentPid -eq [int]$parent.pid }).Count -eq 0) {
         $logPath = Join-Path (Join-Path $env:TEMP 'Courtly\presentation\logs') "backend-$($parent.port).stderr.log"
         if (Test-Path $logPath) {
@@ -32,6 +33,14 @@ foreach ($parent in $backendParents) {
 $blocked = @()
 $rank = @{ frontend = 0; 'backend-worker' = 1; 'backend-parent' = 2 }
 foreach ($entry in @($state.processes | Sort-Object { $rank[$_.name] })) {
+    if ($entry.adopted -eq $true) {
+        # Adopted services were started by someone else (e.g. a backend already
+        # running on the port). The launcher only borrowed them, so it must never
+        # stop them — doing so could terminate an unrelated process or interrupt
+        # an active evaluation.
+        Write-Host "Left adopted $($entry.name) PID $($entry.pid) running (not launcher-started; not stopped)."
+        continue
+    }
     $process = Get-Process -Id ([int]$entry.pid) -ErrorAction SilentlyContinue
     if (-not $process) { continue }
     try { $actualPath = $process.Path } catch { $actualPath = $null }

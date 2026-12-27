@@ -57,6 +57,9 @@ class LegalRetrievalService:
         document_id: str | None = None,
         document_type: str | None = None,
         verification_status: str | None = None,
+        case_id: str | None = None,
+        case_version: str | None = None,
+        permitted_role: str | None = None,
         deduplicate_by_document: bool = False,
     ) -> RetrievalResponse:
         """
@@ -182,8 +185,18 @@ class LegalRetrievalService:
                 document_id=document_id,
                 document_type=document_type,
                 verification_status=verification_status,
+                case_id=case_id,
+                case_version=case_version,
+                permitted_role=permitted_role,
+                # A courtroom query carries an explicit case scope. It must be
+                # able to retrieve the fictional exhibits for that case while
+                # still labeling their synthetic status; the stricter
+                # verified-source-only mode is reserved for jurisdiction-only
+                # legal research queries with no case bundle in scope.
                 verified_pakistani_sources_only=bool(
-                    jurisdiction and jurisdiction.strip().casefold() == "pakistan"
+                    jurisdiction
+                    and jurisdiction.strip().casefold() == "pakistan"
+                    and not case_id
                 ),
                 query_text=query.strip(),
                 hybrid=self._settings.RAG_HYBRID_ENABLED,
@@ -209,14 +222,16 @@ class LegalRetrievalService:
                 chunk_extra = json.loads(row.get("chunk_extra") or "{}")
             except (json.JSONDecodeError, TypeError):
                 chunk_extra = {}
-            source_ref = _build_source_reference(
-                title=row.get("title", "Unknown"),
-                section=row.get("section"),
-                chunk_id=row["chunk_id"],
-                is_synthetic=bool(row.get("is_synthetic", 1)),
-            ) + f" (doc:{row['document_id']}" + (
-                f", p.{row['page_number']}" if row.get("page_number") else ""
-            ) + f", score:{row['similarity_score']:.4f})"
+            source_ref = extra.get("source_reference") or (
+                _build_source_reference(
+                    title=row.get("title", "Unknown"),
+                    section=row.get("section"),
+                    chunk_id=row["chunk_id"],
+                    is_synthetic=bool(row.get("is_synthetic", 1)),
+                ) + f" (doc:{row['document_id']}" + (
+                    f", p.{row['page_number']}" if row.get("page_number") else ""
+                ) + f", score:{row['similarity_score']:.4f})"
+            )
             results.append(
                 RetrievalResult(
                     chunk_id=row["chunk_id"],
@@ -258,6 +273,10 @@ class LegalRetrievalService:
                     ),
                     similarity_score=row["similarity_score"],
                     source_reference=source_ref,
+                    case_id=extra.get("case_id"),
+                    case_version=extra.get("case_version"),
+                    level_number=extra.get("level_number"),
+                    exhibit_id=extra.get("exhibit_id"),
                 )
             )
 

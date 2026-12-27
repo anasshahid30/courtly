@@ -1,15 +1,17 @@
 import json
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit_event
+from app.core.config import get_settings
 from app.core.levels import FINAL_LEVEL
 from app.core.roles import ROLE_ADMIN, ROLE_EDUCATOR, ROLE_GUEST, ROLE_LEARNER
-from app.core.scoring import REQUIRED_CRITERIA, calculate_provisional_score, is_session_passed
+from app.core.scoring import REQUIRED_CRITERIA, final_outcome
 from app.core.subscriptions import effective_subscription, serialize_subscription
 from app.db import get_db
 from app.deps import require_role
@@ -77,7 +79,9 @@ def _assessment_summaries(db: Session, session_ids: list[int]) -> dict[int, dict
         result[session_id] = {
             "assessment_coverage": coverage,
             "scored_criteria_count": scored,
-            "overall_score": calculate_provisional_score(scores) if rows else None,
+            # A final overall is resolved per-session at the call site through
+            # the shared gate, which also accounts for early completion. No
+            # provisional percentage is surfaced for incomplete hearings here.
             "complete_criteria": complete_criteria,
         }
     return result
@@ -279,13 +283,11 @@ def list_sessions(
         status_value = _evaluation_status(session, summary)
         if evaluation_status and status_value != evaluation_status:
             continue
-        score_map = {
-            row.criterion_code: row.score
+        score_rows = [
+            {"criterion_code": row.criterion_code, "score": row.score, "assessment_status": "assessed"}
             for row in db.query(SessionScore).filter(SessionScore.session_id == session.id).all()
-        }
-        passed = None
-        if summary.get("complete_criteria") and summary.get("scored_criteria_count") == len(REQUIRED_CRITERIA) and session.status != "EARLY_COMPLETED":
-            passed, _ = is_session_passed(score_map)
+        ]
+        overall, passed = final_outcome(score_rows, early=session.status == "EARLY_COMPLETED")
         items.append({
             "session_id": session.id,
             "student_id": user.id,
@@ -302,7 +304,7 @@ def list_sessions(
             "evaluation_status": status_value,
             "assessment_coverage": summary.get("assessment_coverage", 0),
             "scored_criteria_count": summary.get("scored_criteria_count", 0),
-            "overall_score": summary.get("overall_score"),
+            "overall_score": overall,
             "passed": passed,
             "transcript_included": False,
             "private_client_consultation_included": False,
@@ -382,3 +384,131 @@ def resolve_appeal(
     db.refresh(appeal)
     audit_event("admin_appeal_resolution", "success", resource_id=appeal.id, decision=decision)
     return appeal
+
+
+def _strip_v1(base_url: str) -> str:
+    """Return the service origin for health probes (drop a trailing OpenAI-style /v1)."""
+    cleaned = (base_url or "").rstrip("/")
+    if cleaned.endswith("/v1"):
+        cleaned = cleaned[: -len("/v1")]
+    return cleaned
+
+
+def _probe(method: str, url: str, timeout: float = 1.5):
+    """Lightweight, non-blocking health probe. Never raises; never loads a model."""
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.request(method, url)
+        if response.status_code == 200:
+            try:
+                return True, response.json()
+            except ValueError:
+                return True, None
+        return False, {"http_status": response.status_code}
+    except Exception:
+        return False, None
+
+
+@router.get("/system-health")
+def admin_system_health(
+    current_admin: User = Depends(require_role(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """
+    Admin-only operational health of the local Courtly stack and the two
+    fine-tuned models. Live operational state is reported separately from
+    historical benchmark metrics. Uses lightweight probes only — it never loads
+    a model to answer, so a healthy lazy-loaded evaluator with model_loaded=False
+    is reported as Ready / Idle, not Failed. No secrets, keys or filesystem
+    paths are exposed.
+    """
+    settings = get_settings()
+
+    # --- Backend + database -------------------------------------------------
+    try:
+        db.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:
+        database_ok = False
+
+    # --- Simulation model (3B via Ollama) -----------------------------------
+    ollama_origin = _strip_v1(settings.LLM_BASE_URL)
+    ollama_ok, tags = _probe("GET", f"{ollama_origin}/api/tags")
+    simulation_model = settings.LLM_MODEL
+    simulation_present = False
+    if ollama_ok and isinstance(tags, dict):
+        names = [m.get("name", "") for m in tags.get("models", []) if isinstance(m, dict)]
+        simulation_present = any(
+            name == simulation_model or name.startswith(simulation_model.split(":")[0])
+            for name in names
+        )
+
+    # --- Evaluation model (local 7B) ----------------------------------------
+    evaluator_base = settings.LLM_EVALUATOR_BASE_URL or settings.LLM_BASE_URL
+    evaluator_origin = _strip_v1(evaluator_base)
+    evaluator_ok, ev_health = _probe("GET", f"{evaluator_origin}/health")
+    model_loaded = bool(ev_health.get("model_loaded")) if isinstance(ev_health, dict) else False
+    model_loading = bool(ev_health.get("loading")) if isinstance(ev_health, dict) else False
+    if not evaluator_ok:
+        evaluator_residency = "unreachable"
+    elif model_loading:
+        evaluator_residency = "loading"
+    elif model_loaded:
+        evaluator_residency = "loaded"
+    else:
+        # Healthy but lazy-unloaded — this is the normal idle state, NOT a failure.
+        evaluator_residency = "ready_idle"
+
+    return {
+        "status": "ok",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "services": {
+            "backend": {"state": "up"},
+            "database": {"state": "up" if database_ok else "down"},
+            "ollama": {"state": "up" if ollama_ok else "down", "endpoint": ollama_origin},
+            "evaluator": {"state": "up" if evaluator_ok else "down", "endpoint": evaluator_origin},
+        },
+        "simulation_model": {
+            "name": "Fine-tuned Qwen2.5-3B",
+            "model_id": simulation_model,
+            "runtime": "Ollama (local)",
+            "quantization": "GGUF Q4_K_M",
+            "context_window": 16384,
+            "available": ollama_ok,
+            "model_present": simulation_present,
+            "serves": ["Judge", "Opposing Counsel", "Witness", "AI Client"],
+        },
+        "evaluation_model": {
+            "name": "Fine-tuned Qwen2.5-7B-Instruct",
+            "model_id": settings.LLM_EVALUATOR_MODEL or "courtly-evaluator-7b",
+            "base": "NF4-quantized base + FP16 LoRA adapter (local CUDA)",
+            "endpoint_reachable": evaluator_ok,
+            "residency": evaluator_residency,  # ready_idle | loading | loaded | unreachable
+            "residency_label": {
+                "ready_idle": "Ready / Idle (lazy-loads on first evaluation)",
+                "loading": "Loading…",
+                "loaded": "Loaded",
+                "unreachable": "Unreachable",
+            }[evaluator_residency],
+            "configured_evaluator_mode": settings.EVALUATOR_MODE,
+            "serves": ["Evaluator only (eight advocacy criteria)"],
+            "note": "Model residency is distinct from service health; idle is expected between evaluations.",
+        },
+        "historical_benchmarks": {
+            "label": "Historical results from prior project reports — NOT live operational metrics.",
+            "evaluator_7b": {
+                "classification_accuracy": "93.75%",
+                "macro_f1_approx": 0.9374,
+                "schema_compliance": "100%",
+                "held_out_records": 32,
+                "caveat": "Benchmark classification accuracy is not a measure of legal accuracy.",
+            },
+            "simulation_3b_rehearsal": {
+                "roles_exercised": 4,
+                "six_stage_hearing": True,
+                "successful_ai_calls": 17,
+                "avg_warm_response_latency_s_approx": 4.6,
+                "caveat": "Request success rate is not a measure of legal accuracy.",
+            },
+        },
+    }

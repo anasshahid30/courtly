@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useAppStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { httpAdminService, type AdminSessionRecord, type AdminUserRecord } from '@/services/http/admin';
+import { httpAdminService, type AdminSessionRecord, type AdminSystemHealthResponse, type AdminUserRecord } from '@/services/http/admin';
 import { httpSubscriptionService } from '@/services/http/subscription';
 
-type Tab = 'overview' | 'users' | 'sessions' | 'cases' | 'certificates' | 'appeals';
+type Tab = 'overview' | 'users' | 'sessions' | 'cases' | 'certificates' | 'appeals' | 'system';
 
 export default function AdminPage() {
   const { currentUser, isAuthInitialized, openAuthModal } = useAppStore();
@@ -18,6 +18,7 @@ export default function AdminPage() {
   const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [sessions, setSessions] = useState<AdminSessionRecord[]>([]);
+  const [systemHealth, setSystemHealth] = useState<AdminSystemHealthResponse | null>(null);
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
   const [tier, setTier] = useState('');
@@ -46,6 +47,8 @@ export default function AdminPage() {
         setItems(await httpAdminService.getCases());
       } else if (tab === 'certificates') {
         setItems((await httpAdminService.getCertificates(query)).items);
+      } else if (tab === 'system') {
+        setSystemHealth(await httpAdminService.getSystemHealth());
       } else {
         setItems(await httpAdminService.getAppeals(statusFilter || 'open'));
       }
@@ -118,7 +121,7 @@ export default function AdminPage() {
       </header>
 
       <nav aria-label="Administration sections" className="flex flex-wrap gap-2 border-b border-border pb-4">
-        {(['overview', 'users', 'sessions', 'cases', 'certificates', 'appeals'] as Tab[]).map((item) => (
+        {(['overview', 'users', 'sessions', 'cases', 'certificates', 'appeals', 'system'] as Tab[]).map((item) => (
           <Button key={item} size="sm" variant={tab === item ? 'default' : 'outline'} onClick={() => { setTab(item); setNotice(null); }}>
             {item[0].toUpperCase() + item.slice(1)}
           </Button>
@@ -176,6 +179,58 @@ export default function AdminPage() {
       {tab === 'certificates' && <section className="space-y-3"> <Input aria-label="Search certificates" placeholder="Search student, email or verification code" value={query} onChange={(event) => setQuery(event.target.value)} /><Button variant="outline" onClick={() => void load()}>Search</Button>{items.length ? <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full min-w-[750px] text-left text-sm"><thead className="bg-muted/50"><tr><th className="p-3">Student</th><th className="p-3">Score</th><th className="p-3">Issued</th><th className="p-3">Verification</th></tr></thead><tbody>{items.map((item) => <tr key={String(item.id)} className="border-t border-border"><td className="p-3">{String(item.student_name)}<br /><span className="text-xs text-muted-foreground">{String(item.student_email)}</span></td><td className="p-3">{String(item.score)}%</td><td className="p-3">{new Date(String(item.issued_at)).toLocaleString()}</td><td className="p-3"><code>{String(item.verification_code)}</code></td></tr>)}</tbody></table></div> : !loading && <p className="text-sm text-muted-foreground">No certificates match this search.</p>}</section>}
 
       {tab === 'appeals' && <section className="space-y-4"><div className="flex flex-wrap gap-2"><select aria-label="Appeal status" className="rounded-md border border-input bg-background px-3 text-sm" value={statusFilter || 'open'} onChange={(event) => setStatusFilter(event.target.value)}><option value="open">Open</option><option value="upheld">Upheld</option><option value="rejected">Rejected</option><option value="all">All decisions</option></select><Button variant="outline" onClick={() => void load()}>Load appeals</Button></div>{items.length ? items.map((appeal) => <article key={String(appeal.id)} className="rounded-xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Appeal #{String(appeal.id)} · Session {String(appeal.session_id)}</h2><span className="text-sm">{String(appeal.status)}</span></div><p className="mt-2 text-sm">{String(appeal.reason)}</p>{appeal.resolution_note ? <p className="mt-2 text-sm text-muted-foreground">Resolution: {String(appeal.resolution_note)}</p> : null}<p className="mt-2 text-xs text-muted-foreground">Submitted {new Date(String(appeal.created_at)).toLocaleString()}</p>{appeal.status === 'open' && <div className="mt-3 flex gap-2"><Button size="sm" disabled={savingId === Number(appeal.id)} onClick={() => void resolveAppeal(appeal, 'upheld')}>Uphold appeal</Button><Button size="sm" variant="outline" disabled={savingId === Number(appeal.id)} onClick={() => void resolveAppeal(appeal, 'rejected')}>Reject appeal</Button></div>}</article>) : !loading && <p className="text-sm text-muted-foreground">No appeals in this status.</p>}</section>}
+      {tab === 'system' && <section className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void load()}>Refresh</Button>
+          {systemHealth && <span className="text-xs text-muted-foreground">As of {new Date(systemHealth.generated_at).toLocaleString()}</span>}
+        </div>
+        {loading && !systemHealth && <p className="text-sm text-muted-foreground">Checking services…</p>}
+        {systemHealth && <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Object.entries(systemHealth.services).map(([name, svc]) => (
+              <div key={name} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium capitalize">{name}</span>
+                  <span className={`h-2.5 w-2.5 rounded-full ${svc.state === 'up' ? 'bg-emerald-500' : 'bg-red-500'}`} aria-label={svc.state} />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{svc.state === 'up' ? 'Reachable' : 'Unreachable'}{svc.endpoint ? ` · ${svc.endpoint}` : ''}</p>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <article className="rounded-xl border border-border bg-card p-4">
+              <h2 className="font-serif text-lg">Simulation model</h2>
+              <p className="text-sm">{systemHealth.simulation_model.name} · <code>{systemHealth.simulation_model.model_id}</code></p>
+              <dl className="mt-3 grid grid-cols-2 gap-1 text-sm">
+                <dt className="text-muted-foreground">Runtime</dt><dd>{systemHealth.simulation_model.runtime}</dd>
+                <dt className="text-muted-foreground">Quantization</dt><dd>{systemHealth.simulation_model.quantization}</dd>
+                <dt className="text-muted-foreground">Context window</dt><dd>{systemHealth.simulation_model.context_window.toLocaleString()} tokens</dd>
+                <dt className="text-muted-foreground">Available</dt><dd>{systemHealth.simulation_model.available && systemHealth.simulation_model.model_present ? 'Yes' : 'No'}</dd>
+              </dl>
+              <p className="mt-2 text-xs text-muted-foreground">Serves: {systemHealth.simulation_model.serves.join(', ')}</p>
+            </article>
+            <article className="rounded-xl border border-border bg-card p-4">
+              <h2 className="font-serif text-lg">Evaluation model</h2>
+              <p className="text-sm">{systemHealth.evaluation_model.name} · <code>{systemHealth.evaluation_model.model_id}</code></p>
+              <dl className="mt-3 grid grid-cols-2 gap-1 text-sm">
+                <dt className="text-muted-foreground">Base</dt><dd>{systemHealth.evaluation_model.base}</dd>
+                <dt className="text-muted-foreground">Endpoint</dt><dd>{systemHealth.evaluation_model.endpoint_reachable ? 'Reachable' : 'Unreachable'}</dd>
+                <dt className="text-muted-foreground">Residency</dt><dd>{systemHealth.evaluation_model.residency_label}</dd>
+                <dt className="text-muted-foreground">Evaluator mode</dt><dd><code>{systemHealth.evaluation_model.configured_evaluator_mode}</code></dd>
+              </dl>
+              <p className="mt-2 text-xs text-muted-foreground">{systemHealth.evaluation_model.note}</p>
+            </article>
+          </div>
+          <div className="rounded-xl border border-dashed border-border bg-muted/30 p-4">
+            <h2 className="font-semibold">Historical benchmarks</h2>
+            <p className="text-xs text-muted-foreground">{systemHealth.historical_benchmarks.label}</p>
+            <div className="mt-3 grid gap-3 md:grid-cols-2 text-sm">
+              <div><strong>7B evaluator:</strong> {String(systemHealth.historical_benchmarks.evaluator_7b.classification_accuracy)} accuracy · macro-F1 ≈ {String(systemHealth.historical_benchmarks.evaluator_7b.macro_f1_approx)} · {String(systemHealth.historical_benchmarks.evaluator_7b.schema_compliance)} schema · {String(systemHealth.historical_benchmarks.evaluator_7b.held_out_records)} records<br /><span className="text-xs text-muted-foreground">{String(systemHealth.historical_benchmarks.evaluator_7b.caveat)}</span></div>
+              <div><strong>3B rehearsal:</strong> {String(systemHealth.historical_benchmarks.simulation_3b_rehearsal.roles_exercised)} roles · six-stage hearing · {String(systemHealth.historical_benchmarks.simulation_3b_rehearsal.successful_ai_calls)} AI calls · ~{String(systemHealth.historical_benchmarks.simulation_3b_rehearsal.avg_warm_response_latency_s_approx)}s warm latency<br /><span className="text-xs text-muted-foreground">{String(systemHealth.historical_benchmarks.simulation_3b_rehearsal.caveat)}</span></div>
+            </div>
+          </div>
+        </>}
+      </section>}
     </main>
   );
 }

@@ -28,7 +28,7 @@ from app.core.criterion_evaluation import (
     validate_classification,
 )
 from app.core.llm.base import LLMResponse
-from app.core.llm.exceptions import LLMError
+from app.core.llm.exceptions import LLMAPIError, LLMError, LLMTimeoutError
 from app.core.scoring import CRITERION_WEIGHTS
 
 
@@ -236,6 +236,7 @@ def test_two_invalid_attempts_yield_not_assessed_without_zero():
     rows = asyncio.run(CriterionClassificationEvaluator(_ScriptClient(script)).evaluate(_context()))
     assert rows[0]["assessment_status"] == "not_assessed"
     assert rows[0]["score"] is None
+    assert rows[0]["behaviour_breakdown"]["failure_category"] == "invalid_model_output"
 
 
 def test_llm_error_is_handled_as_unavailable():
@@ -243,6 +244,42 @@ def test_llm_error_is_handled_as_unavailable():
     rows = asyncio.run(CriterionClassificationEvaluator(client).evaluate(_context()))
     assert rows[0]["assessment_status"] == "not_assessed"
     assert rows[0]["score"] is None
+
+
+@pytest.mark.parametrize(
+    ("error", "failure_category"),
+    [
+        (LLMTimeoutError("inference timed out"), "timeout"),
+        (LLMAPIError("LLM provider network connection failed."), "evaluator_unavailable"),
+        (LLMAPIError("evaluator GPU out of memory after retry", status_code=503), "cuda_memory_failure"),
+        (LLMAPIError("model generation failed", status_code=500), "model_inference_failure"),
+    ],
+)
+def test_technical_failures_keep_distinct_report_categories(error, failure_category):
+    rows = asyncio.run(CriterionClassificationEvaluator(_ScriptClient([error])).evaluate(_context()))
+    assert rows[0]["assessment_status"] == "not_assessed"
+    assert rows[0]["score"] is None
+    assert rows[0]["behaviour_breakdown"]["failure_category"] == failure_category
+
+
+def test_missing_student_submission_is_academic_insufficient_evidence_not_technical_failure():
+    context = _context()
+    context.transcript = [turn for turn in context.transcript if turn.speaker_type != "learner"]
+    payload = json.dumps(
+        {
+            "classification": "demonstrated_correctly",
+            "student_turn_refs": [],
+            "document_refs": [],
+            "case_fact_refs": [],
+            "rationale": "The case contains no student advocacy response.",
+        }
+    )
+    rows = asyncio.run(
+        CriterionClassificationEvaluator(_ScriptClient([payload]), assisted=True).evaluate(context)
+    )
+    assert rows[0]["assessment_status"] == "insufficient_evidence"
+    assert rows[0]["score"] is None
+    assert rows[0]["behaviour_breakdown"]["failure_category"] == "insufficient_student_evidence"
 
 
 def test_existing_assessment_is_preserved_without_recall():

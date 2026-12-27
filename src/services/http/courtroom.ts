@@ -28,6 +28,24 @@ import type {
   TranscriptEntry,
 } from '@/types';
 
+export interface EvaluationJobStatus {
+  session_id: number;
+  status: 'none' | 'queued' | 'running' | 'succeeded' | 'failed';
+  criteria_total: number;
+  criteria_completed: number;
+  current_criterion: string | null;
+  error: string | null;
+  report_ready: boolean;
+  session_status: string;
+  evaluation_async?: boolean;
+}
+
+export interface PendingEvaluations {
+  in_progress: Array<{ session_id: number; status: string; criteria_total: number; criteria_completed: number; current_criterion: string | null }>;
+  ready: Array<{ session_id: number; status: string; criteria_total: number; criteria_completed: number; current_criterion: string | null }>;
+  failed: Array<{ session_id: number; status: string; error: string | null }>;
+}
+
 interface BackendStageAdvanceResponse {
   current_stage: number;
   stage: number;
@@ -183,6 +201,42 @@ export class HttpCourtroomService implements CourtroomService {
   async getReportOrThrow(sessionId: string): Promise<PerformanceReport> {
     const data = await apiFetch<BackendSessionReportResponse>(`/api/v1/sessions/${sessionId}/report`);
     return adaptSessionReportToPerformanceReport(data, sessionId);
+  }
+
+  /**
+   * Start a deferred (asynchronous) evaluation. Returns immediately with a job
+   * status; the backend runs the SAME validated rubric in a durable background
+   * job, so the student can leave the page while it runs. Eligibility/validation
+   * errors (e.g. 409) are still raised here before anything is enqueued.
+   */
+  async startEvaluation(sessionId: string): Promise<EvaluationJobStatus> {
+    try {
+      return await apiFetch<EvaluationJobStatus>(
+        `/api/v1/sessions/${sessionId}/complete?defer=true`,
+        { method: 'POST' },
+      );
+    } catch (error) {
+      throw new CourtroomEvaluationRequestError('submit', sessionId, error);
+    }
+  }
+
+  /** Durable evaluation progress (criteria completed of eight), safe to poll. */
+  async getEvaluationStatus(sessionId: string): Promise<EvaluationJobStatus> {
+    return apiFetch<EvaluationJobStatus>(`/api/v1/sessions/${sessionId}/evaluation`);
+  }
+
+  /** Mark a finished evaluation as seen so its 'ready' notice stops recurring. */
+  async acknowledgeEvaluation(sessionId: string): Promise<void> {
+    try {
+      await apiFetch(`/api/v1/sessions/${sessionId}/evaluation/acknowledge`, { method: 'POST' });
+    } catch {
+      /* Acknowledgement is best-effort; the report remains viewable regardless. */
+    }
+  }
+
+  /** Running evaluations and finished-but-unseen reports for the current student. */
+  async getPendingEvaluations(): Promise<PendingEvaluations> {
+    return apiFetch<PendingEvaluations>(`/api/v1/me/evaluations/pending`);
   }
 
   async tenderEvidence(sessionId: string, evidenceId: string): Promise<boolean> {

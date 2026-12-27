@@ -1,0 +1,20 @@
+{
+  "case_slug": "contract_breach_demo",
+  "canonical_file": "c:\\Users\\Hajra Shahbaz\\Documents\\comsocks\\4th Semester\\AI\\courtly-main\\courtly-main-merged\\backend\\app\\data\\cases\\contract_breach_demo.json",
+  "dossier_file": "c:\\Users\\Hajra Shahbaz\\Documents\\comsocks\\4th Semester\\AI\\courtly-main\\courtly-main-merged\\backend\\app\\data\\cases\\bundles\\level1_nova_v_solis.dossier.v1.md",
+  "dossier_version": "v1",
+  "anchors_checked": 15,
+  "anchors_missing": [],
+  "limitations_checked": [
+    "not supplied",
+    "force-majeure",
+    "serial",
+    "presentation"
+  ],
+  "limitations_missing": [],
+  "canonical_names_missing": [],
+  "contradictions_found": [],
+  "activated_into_ai_rag": false,
+  "note": "Study material only; not wired into live AI/RAG. No new dispositive fact introduced.",
+  "reconciled": true
+}

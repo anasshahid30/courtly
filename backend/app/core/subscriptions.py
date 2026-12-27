@@ -9,7 +9,8 @@ from app.core.config import settings
 from app.models import User, UserSubscription
 
 FREE_LEVELS = (1, 2)
-PRO_LEVELS = (1, 2, 3, 4, 5)
+PRO_LEVELS = (3, 4, 5)
+ALL_LEVELS = (1, 2, 3, 4, 5)
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -58,7 +59,7 @@ def effective_subscription(
         elif starts_at is not None and _utc(starts_at) > now_utc:
             tier, plan_status = "free", "scheduled"
 
-    levels = PRO_LEVELS if tier == "pro" or demo_guest else FREE_LEVELS
+    levels = ALL_LEVELS if demo_guest else PRO_LEVELS if tier == "pro" else FREE_LEVELS
     return EffectiveSubscription(
         tier=tier,
         status=plan_status,
@@ -76,7 +77,7 @@ def has_case_entitlement(db: Session, user: User, level_number: int) -> bool:
 
 def guest_allowed_levels() -> tuple[int, ...]:
     if settings.COURTLY_ENV.strip().lower() != "production" and settings.DEMO_GUEST_ALL_LEVELS:
-        return PRO_LEVELS
+        return ALL_LEVELS
     return FREE_LEVELS
 
 

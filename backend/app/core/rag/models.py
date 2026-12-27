@@ -65,6 +65,15 @@ class DocumentMetadata(BaseModel):
         "It does not constitute legal advice and must not be cited as authority."
     )
     section: str | None = None
+    case_id: str | None = None
+    case_version: str | None = None
+    level_number: int | None = None
+    exhibit_id: str | None = None
+    visibility: str = "student"
+    permitted_roles: list[str] = Field(default_factory=list)
+    evidence_status: str | None = None
+    source_reference: str = ""
+    source_hash: str = ""
     page_number: int | None = None
     effective_date: str | None = None
     publication_date: str | None = None
@@ -131,6 +140,10 @@ class RetrievalResult(BaseModel):
     synthetic_disclaimer: str
     similarity_score: float
     source_reference: str  # Stable display reference, e.g. "Educational Note on Breach — §3"
+    case_id: str | None = None
+    case_version: str | None = None
+    level_number: int | None = None
+    exhibit_id: str | None = None
 
 
 class RetrievalResponse(BaseModel):

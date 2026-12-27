@@ -1,10 +1,15 @@
 import json
+from copy import deepcopy
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.core.case_pdf import render_case_pdf
+from app.core.case_versions import is_active_case_for_new_hearing
 from app.core.levels import initialize_user_progress
 from app.core.subscriptions import effective_subscription
 from app.db import get_db
@@ -45,7 +50,52 @@ def _case_dossier(case: Case) -> dict[str, Any]:
                         dossier[key] = value
         except (OSError, json.JSONDecodeError):
             pass
+    # Case bundles can store a long-form dossier as ordered sections. Flatten
+    # those sections at the API boundary so the study view and PDF renderer
+    # consume one consistent, student-visible narrative field.
+    if not isinstance(dossier.get("main_narrative"), str):
+        section_sources = (
+            (dossier.get("case_dossier") or {}).get("narrative", [])
+            if isinstance(dossier.get("case_dossier"), dict)
+            else []
+        )
+        if not section_sources and isinstance(dossier.get("main_dossier"), dict):
+            section_sources = dossier["main_dossier"].get("sections", [])
+        if isinstance(section_sources, list):
+            narrative_parts: list[str] = []
+            for section in section_sources:
+                if isinstance(section, str):
+                    text = section.strip()
+                elif isinstance(section, dict):
+                    heading = str(section.get("heading") or section.get("title") or "").strip()
+                    body = str(
+                        section.get("body")
+                        or section.get("content")
+                        or section.get("text")
+                        or ""
+                    ).strip()
+                    text = "\n".join(part for part in (heading, body) if part)
+                else:
+                    text = ""
+                if text:
+                    narrative_parts.append(text)
+            if narrative_parts:
+                dossier["main_narrative"] = "\n\n".join(narrative_parts)
     return dossier
+
+
+def _student_case_dossier(dossier: dict[str, Any]) -> dict[str, Any]:
+    """Return only student-visible case content, even if a bundle gains private keys later."""
+    private_keys = {"instructor_only", "instructor_reference", "evaluation_key", "private_materials"}
+    public = {key: deepcopy(value) for key, value in dossier.items() if key not in private_keys}
+    for list_key in ("documents", "student_case_materials"):
+        items = public.get(list_key)
+        if isinstance(items, list):
+            public[list_key] = [
+                item for item in items
+                if not isinstance(item, dict) or item.get("visibility", "student") in {"student", "public"}
+            ]
+    return public
 
 
 def _public_case_metadata(case: Case, dossier: dict[str, Any]) -> dict[str, Any]:
@@ -91,6 +141,8 @@ def list_simulations(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     cases = db.query(Case).order_by(Case.level_number.asc(), Case.id.asc()).all()
     results = []
     for c in cases:
+        if not is_active_case_for_new_hearing(c.slug, c.level_number):
+            continue
         dossier = _case_dossier(c)
         results.append({
             "id": c.id,
@@ -98,6 +150,8 @@ def list_simulations(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
             "title": c.title,
             "domain_slug": c.domain_slug,
             "level_number": c.level_number,
+            "case_version": dossier.get("case_version"),
+            "active_for_new_hearings": True,
             **_public_case_metadata(c, dossier),
         })
     return results
@@ -143,12 +197,70 @@ def get_simulation_case_file(
         active_session = get_verified_session(session_id, current_user, db)
         if active_session.status != "IN_PROGRESS" or active_session.case_slug != case.slug:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This case is not part of an active hearing.")
-    dossier = _case_dossier(case)
+    dossier = _student_case_dossier(_case_dossier(case))
     if not dossier:
-        return {"raw_content": case.case_json}
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case study materials are unavailable.")
     for key, value in _public_case_metadata(case, dossier).items():
         dossier[key] = value
     return dossier
+
+
+def _get_accessible_case_dossier(
+    case: Case,
+    *,
+    current_user: User,
+    db: Session,
+    session_id: int | None = None,
+) -> dict[str, Any]:
+    entitled_levels = effective_subscription(db, current_user).accessible_level_numbers
+    if case.level_number not in entitled_levels:
+        if session_id is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This case requires Courtly Pro.")
+        active_session = get_verified_session(session_id, current_user, db)
+        if active_session.status != "IN_PROGRESS" or active_session.case_slug != case.slug:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This case is not part of an active hearing.")
+    return _student_case_dossier(_case_dossier(case))
+
+
+def _case_pdf_response(case: Case, case_data: dict[str, Any], document_id: str | None = None) -> StreamingResponse:
+    try:
+        payload = render_case_pdf(case_data, document_id=document_id)
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found in this case file.")
+    slug = case.slug.replace("_", "-")
+    suffix = f"-{document_id}" if document_id else "-case-bundle"
+    return StreamingResponse(
+        BytesIO(payload),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="courtly-{slug}{suffix}.pdf"'},
+    )
+
+
+@router.get("/simulations/{slug}/documents/{document_id}/pdf")
+def download_case_document_pdf(
+    slug: str,
+    document_id: str,
+    session_id: int | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Render one canonical case document as a branded PDF download."""
+    case = _find_case_by_slug(db, slug)
+    dossier = _get_accessible_case_dossier(case, current_user=current_user, db=db, session_id=session_id)
+    return _case_pdf_response(case, dossier, document_id)
+
+
+@router.get("/simulations/{slug}/bundle.pdf")
+def download_case_bundle_pdf(
+    slug: str,
+    session_id: int | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Render a complete case bundle from the same JSON served to students."""
+    case = _find_case_by_slug(db, slug)
+    dossier = _get_accessible_case_dossier(case, current_user=current_user, db=db, session_id=session_id)
+    return _case_pdf_response(case, dossier)
 
 
 @router.get("/levels")

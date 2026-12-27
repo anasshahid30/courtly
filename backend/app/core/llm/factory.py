@@ -92,6 +92,7 @@ def get_llm_client(
             default_temperature=cfg.LLM_TEMPERATURE,
             default_max_tokens=cfg.LLM_MAX_TOKENS,
             default_timeout_seconds=cfg.LLM_TIMEOUT_SECONDS,
+            agent_label=agent or "default",
         )
 
     raise LLMConfigurationError(

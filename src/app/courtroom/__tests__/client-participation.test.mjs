@@ -6,7 +6,11 @@ const page = readFileSync(new URL('../page.tsx', import.meta.url), 'utf8');
 
 test('client controls stay inside the courtroom and the camera remains mounted independently', () => {
   assert.match(page, /Consult Client/);
-  assert.match(page, /Call Client Representative/);
+  // The call-the-client-representative control (renamed "Call representative" in
+  // the courtroom redesign) must still trigger an in-courtroom submission to
+  // call the client, not navigate away.
+  assert.match(page, /Call representative/);
+  assert.match(page, /triggerStudentSubmission\('Your Honour, I would like to call my client to testify\.'\)/);
   assert.match(page, /<PrivateClientConsultationPanel[\s\S]*?open=\{clientConsultationOpen\}/);
   assert.doesNotMatch(page, /router\.push\('\/client-consultation'\)/);
   assert.match(page, /<PresentationAnalysis[\s\S]*?cameraAllowed=\{isCourtroomActive && !isSessionCompleted\}/);

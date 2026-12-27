@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import account_reference, audit_event
+from app.core.case_versions import active_case_slug, is_active_case_for_new_hearing
 from app.core.auth_sessions import (
     SESSION_COOKIE_NAME,
     clear_session_cookie,
@@ -345,6 +346,15 @@ def create_guest_session(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Guest practice currently includes Levels 1 and 2. Sign in for your subscription access.",
+        )
+    if not is_active_case_for_new_hearing(case.slug, case.level_number):
+        replacement = active_case_slug(case.level_number)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"This case version is preserved for historical sessions. "
+                f"New Level {case.level_number} hearings use '{replacement}'."
+            ),
         )
 
     guest_email = f"guest_{uuid.uuid4().hex[:12]}@guest.courtly.internal"

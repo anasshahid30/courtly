@@ -1,0 +1,684 @@
+{
+  "slug": "level4_indus_v_pakgrid_pk_v1",
+  "title": "Sahra-9 Storage Company v. Nivara Controls",
+  "jurisdiction": "Pakistan (fictional educational commercial arbitration)",
+  "domain_slug": "commercial_contract_arbitration",
+  "level_number": 4,
+  "difficulty": "expert",
+  "fictional": true,
+  "case_version": "pk-v1",
+  "case_reference": "COURTLY/L4/S9S-v-NC/2026-PK1",
+  "supersedes_note": "New Pakistani-law version for future Level 4 hearings. The former Harborlink/Pivotal case slug is retained for historical sessions.",
+  "location": "Fictional Kachhi East project site, Sindh; contracting offices in Karachi and Hyderabad",
+  "practice_area": "Complex Commercial Contracts, Technical Evidence, Delay and Domestic Arbitration",
+  "proceeding_type": "Educational domestic commercial arbitration simulation",
+  "student_role": "Counsel for either the project owner or the controls contractor, selected when the hearing is created",
+  "summary": "Sahra-9 Storage Company (Pvt.) Ltd engaged Nivara Controls (Pvt.) Ltd to supply, configure and commission a control-and-monitoring package for a fictional 24 MW / 48 MWh battery-storage project in Sindh. A 31 August 2026 commissioning target was missed. The parties disagree about an unsigned integration change request, a five-day access restriction, the quality of the contractor's configuration, and whether the contractual performance test was validly run. The owner claims PKR 18.42 million in delay and corrective costs; the contractor counterclaims PKR 6.30 million for an unpaid milestone and additional work. Neither total is established by the record. A written domestic arbitration clause is present, but appointment and scope remain disputed. The Courtly hearing is an educational simulation, not a real arbitration or legal proceeding.",
+  "learning_objectives": [
+    "Interpret milestone, notice, change-control, testing and risk-allocation terms without treating a project schedule as a contract amendment.",
+    "Separate critical-path delay from concurrent or owner-caused delay using disclosed assumptions and source records.",
+    "Distinguish observed test results from expert inference and identify the limits of incomplete telemetry.",
+    "Assess the PKR 18.42 million claim and PKR 6.30 million counterclaim without double counting or treating invoices as proof of causation.",
+    "Recognize that a written arbitration clause affects forum and procedure, while the six-stage Courtly exercise remains a teaching simulation rather than an actual tribunal.",
+    "Prepare a fair remedy position that addresses mitigation, contractual caps, disputed variations and evidentiary gaps."
+  ],
+  "main_dossier": {
+    "title": "Case dossier: commissioning, delay and disputed change control",
+    "word_count_note": "Measured at 4,059 words across main_dossier.sections[].content, meeting the brief's 4,000–5,500-word target. This count excludes exhibits, legal reference material and witness statements.",
+    "sections": [
+      {
+        "heading": "Educational use and procedural frame",
+        "content": "This dossier and every company, person, project, address, email, instrument reading and transaction described in it were created for Courtly's fictional educational exercise. The names Sahra-9 Storage Company and Nivara Controls are synthetic. A limited exact-name web search on 27 December 2026 returned no exact company match; that is not a formal corporate-name clearance. Nothing in the bundle is a real project record, government record, legal opinion or judicial decision. The dispute is framed as a private commercial dispute with a written domestic arbitration clause. The educational courtroom preserves Courtly's six stages for advocacy practice; it does not create an arbitral tribunal, appoint an arbitrator, issue an award or replace advice from Pakistani counsel. The parties' procedural positions about the clause are issues for analysis, not a claim that the simulation itself is legally binding."
+      },
+      {
+        "heading": "Business relationship and contract formation",
+        "content": "Sahra-9 Storage Company (Pvt.) Ltd (Sahra-9) develops and operates a fictional battery-storage project near the fictional Kachhi East industrial corridor in Sindh. The owner contracted with Nivara Controls (Pvt.) Ltd (Nivara), a fictional controls integrator based in Hyderabad, for a controls package: control panels, plant monitoring, configuration, site integration support, commissioning tests and handover training. The parties signed a project agreement on 12 April 2026 after exchanging Nivara's priced proposal and Sahra-9's technical schedule. The documents identify a 24 MW / 48 MWh site, but the battery cells and civil works were supplied by others and are outside Nivara's base scope. The signed agreement incorporates Schedules A through D. Schedule A gives the output and response criteria; Schedule B allocates interfaces; Schedule C sets milestone payments; Schedule D contains notices, limitation language and a domestic arbitration clause. The signed document is the principal contract. Later slide decks, meeting minutes and emails may be relevant to performance or notice, but their contractual effect is disputed unless the agreement's written variation mechanism was followed."
+      },
+      {
+        "heading": "Scope and technical acceptance",
+        "content": "Nivara was to deliver the controls cabinet set, install its hardware, configure the plant controller using the interface data supplied by Sahra-9 and the battery-system vendor, conduct a factory test and site acceptance test, and train the owner's operators. The technical schedule calls for a sustained 24 MW dispatch command, a response within 1.5 seconds in at least 95 percent of the defined test events, no safety interlock bypass, and a test record showing input, output, time stamp and system state. The protocol requires ten operating scenarios and a joint witness sheet. It does not define the clock source for every third-party data stream or specify how an event interrupted by a network timeout is classified. A separate plant vendor supplies the battery-management interface; neither party's bundle contains that vendor's complete interface specification or raw logs. The acceptance milestone is not simply a power reading. It also requires an agreed test window, completed safety checks, signed punch-list status and delivery of listed handover files. The parties disagree about whether each prerequisite was satisfied on 31 August."
+      },
+      {
+        "heading": "Events and competing delay explanations",
+        "content": "The notice to proceed was issued on 20 April 2026. The baseline programme placed design freeze on 20 May, factory acceptance on 30 June, site installation by 31 July, site acceptance testing on 25–31 August and target commissioning on 31 August. Nivara's progress report records that the cabinet set arrived on 29 July, two days before its planned installation finish. Sahra-9 had restricted site access from 5 to 9 August while a separate electrical safety inspection was completed. The parties agree that access was restricted but dispute whether the restriction affected Nivara's critical path: Nivara says its team could not complete cable termination and point-to-point checks; Sahra-9 says the relevant work area was not ready and Nivara had not supplied an approved method statement. On 10 August, Sahra-9 emailed a request to add an interface to a third-party plant dashboard and to include three additional operating scenarios in the test. The commercial lead replied that the proposal required impact review. No signed variation order appears in the record. A revised programme issued on 17 August moves the test to 7 September, but it bears no signatures and its header says a working forecast. Nivara treats it as an agreed extension; Sahra-9 says it was only a planning update."
+      },
+      {
+        "heading": "Testing, defect notice and technical uncertainty",
+        "content": "On 31 August the parties began the site acceptance test. The joint sheet records ten scenarios: eight passed the response criterion, one exceeded 1.5 seconds, and one was marked incomplete—interface timestamp mismatch. A separate screen capture from Nivara's console shows a 1.42-second response for the same scenario that Sahra-9's operations export records at 1.71 seconds. The devices were not shown to use a synchronized clock in the supplied extracts. Sahra-9's engineer did not sign the final acceptance box and issued a defect notice on 2 September, identifying two response-time misses, a missing event export and incomplete operator training. Nivara says the run should be invalidated because the third-party interface was unstable and the requested extra scenarios were still being discussed. Its 4 September root-cause note attributes the timing discrepancy to clock-source mismatch and one network retry; it expressly says the note is based on selected logs and that the full packet capture was not preserved. Sahra-9's independent expert accepts that the records conflict but says the material is insufficient to determine the physical controller's response without the raw logs, a clock-synchronization record and a reproducible test. Neither side has supplied all three."
+      },
+      {
+        "heading": "Commercial consequences and remedies",
+        "content": "Sahra-9's loss schedule claims PKR 13.95 million in extended site and financing overhead (31 days at a blended PKR 450,000 daily rate), PKR 2.10 million for a temporary monitoring service and retest, and PKR 2.37 million for a forecast energy-market opportunity. The sum is PKR 18.42 million. The records include invoices for the temporary service and an internal overhead worksheet, but no proof that the energy opportunity was contracted or that the full blended daily rate was incremental. Nivara disputes all three heads and says some delay arose from access, missing interface data and the owner's test additions. Nivara's counterclaim is PKR 6.30 million: a PKR 5.88 million commissioning milestone (7 percent of the PKR 84 million price) plus PKR 420,000 for additional engineering time. Sahra-9 says the milestone was not due before acceptance and the engineering hours relate to unapproved variation work. The agreement's PKR 8.40 million delay cap is in a clause that also contains an exception for deliberate default; the clause's scope and interaction with the milestone and other loss heads are disputed. The owner seeks a declaration of breach, a proportionate cost of completion/retesting and any recoverable delay compensation. Nivara seeks payment of sums it says became due and a determination that the unapproved requests cannot be charged as variations. A student should distinguish contractual entitlement, causal proof, quantification, mitigation and any valid cap rather than treating a claim schedule or invoice as conclusive."
+      },
+      {
+        "heading": "Commercial profiles and authority to commit",
+        "content": "Sahra-9 is described in the fictional corporate extract as a single-purpose private company formed to develop and operate the Kachhi East storage site. Its project director Farah Memon handles delivery coordination, while its board-approved procurement matrix reserves variations above PKR 2,000,000 and any extension beyond ten days to a director-level approval. The bundle includes a signed board resolution authorising the 12 April base contract up to PKR 84,000,000, but it does not include a resolution approving CR-07 or the 17 August working forecast. Nivara is a private controls integrator with a Hyderabad engineering team and Karachi commercial office. Its contract manager could sign the base agreement under a board delegation, but the company has not supplied the delegation schedule for any person who allegedly accepted a variation. The two entities have a genuine commercial dependency: Sahra-9 needs an integrated controls package before it can begin dispatch testing, while Nivara depends on the owner and battery-system vendor for site access and interface descriptions. That dependence does not itself decide which party carries a specific risk. The base agreement creates a boundary: Nivara supplies and configures its controls; the owner coordinates the overall site; the non-party battery-system supplier owns its internal interface. The signed matrix requires the parties to agree a clock source and preserve records jointly, but does not state a fallback if the third party supplies incomplete timestamps. The result is a real allocation gap for the student to analyse. CR-07 is relevant both as a possible scope request and as evidence that the parties knew additional tests were being discussed. The contract's two-signature variation language is important, but students should still examine whether the conduct, authority, waiver or other applicable legal principle changes the meaning of the written mechanism. A witness may establish what was said or done, but should not be asked to decide the legal effect of that conduct."
+      },
+      {
+        "heading": "Contract hierarchy, notices and acceptance mechanics",
+        "content": "The project documents do not all carry the same weight. The signed agreement incorporates the four schedules. Schedule A states performance and acceptance criteria; Schedule B assigns interface tasks; Schedule C makes payment dependent on milestone events; and Schedule D governs notice, a delay cap and dispute resolution. The baseline programme is labelled Rev 0 and attached as a coordination record, but the signed agreement's milestone table is the source of the 31 August target. A daily site log can show access and work activity; it cannot amend the target by itself. The 17 August programme says it is a working forecast subject to commercial review. The parties' competing positions are that it either records a mutually understood extension or only projects a possible date if an extension is later approved. Students must locate the signed extension mechanism, identify any notice content and timing conditions, and separate notice of a risk from agreement to change the contract. The acceptance mechanism has several parts. The response threshold applies to valid events, while the protocol requires ten scenarios. Eight are marked pass, a ninth has conflicting elapsed times, and a tenth is incomplete. The threshold says at least 95 percent of valid events, so the denominator depends on whether the incomplete event was validly excluded, whether the test conditions were met, and whether the parties agreed a different scenario set. The separate acceptance conditions include safety close-out, punch-list status, training and handover records. The owner points to incomplete training and missing event export. Nivara can answer that the acceptance milestone requires a completed test rather than every ancillary close-out item, if the contract supports that reading. The payment table uses the phrase site acceptance test completion, but it does not explain whether an unresolved failure makes the milestone wholly unavailable, permits a partial payment, or triggers a cure/retest path. The invoice is therefore evidence of demand, not conclusive evidence that payment matured."
+      },
+      {
+        "heading": "Programme evidence and competing delay models",
+        "content": "The baseline dates are not enough to establish delay responsibility. A proper analysis would identify activities, durations, dependencies, float, actual starts and finishes, and the controlling path at each relevant time. The supplied Rev 0 document is a milestone list rather than a fully logic-linked schedule. Nivara's request for twelve days uses three events but does not show a critical-path calculation. Sahra-9's response says the owner supplied no complete programme analysis of its own. Neither party has supplied a native scheduling file, resource histograms, accepted update snapshots or a contemporaneous fragnet. The access period lasted five calendar days, from 5 to 9 August. Nivara says cabinet-room cable termination and point-to-point checks could not proceed. The owner says Nivara's method statement was returned on 4 August and approved only on 10 August, so physical access alone would not have enabled the work. Nivara may answer that it submitted the method statement and that approval turnaround was within the owner's control. Both positions should be tested against the actual permit entries and any proof of unaffected work performed during the restriction. The interface map is another possible predecessor to integrated testing. The 19 August minutes record that final mapping was still expected, while Nivara's 21 August report estimates interface mapping at 60 percent. This may show an owner or vendor dependency, contractor preparation, or both. The CR-07 request for three additional scenarios is later than the original baseline but before the planned test window. It might add work; it might simply request scenarios that the original technical schedule already required. The parties should identify whether the scenarios were within the defined ten or additional to them. The student should prepare at least two delay models: one in which access/mapping were critical and supported a reasonable extension, and one in which contractor readiness and incomplete prerequisites prevented the same work. A concurrent-delay conclusion requires evidence that distinct causes affected the same critical period; it cannot be asserted merely because both sides identify a delay event. Any time calculation should state its assumptions and avoid double counting overlapping days."
+      },
+      {
+        "heading": "Technical test design, records and competing explanations",
+        "content": "The ten-scenario test is a joint technical process, not a single screenshot. Before comparing elapsed times, the parties would need to identify the exact event, the command and output definitions, each clock's time zone and precision, clock synchronisation, whether network transit is included, how retries are marked, and which logger is the contractual source. The two extracts use labels SAT-09 and SAT09-RAMP. They could refer to the same scenario, but the bundle does not prove that they are identical event windows. Nivara's screenshot displays 1.42 seconds; Sahra-9's export displays 1.71 seconds. The difference could reflect clock offset, a different event start, transmission latency, a retry, export rounding or actual controller performance. The selected-log note advances a clock-source and retry theory but admits that the raw packet capture was not preserved. That admission limits the note; it does not prove the theory false. The independent engineer reviewed selected records only and declines to decide among alternatives. The owner can rely on the test sheet and its engineer's observation that the evidence was inconsistent. It cannot turn an inconsistency into proof of a 1.71-second physical controller response without addressing foundation and event identity. Nivara can challenge the owner export but cannot use an incomplete screenshot as conclusive proof of 1.42 seconds. The incomplete tenth scenario raises a separate issue: if it was interrupted by an interface timeout, does the protocol treat it as invalid, failed or repeatable? The agreement requires at least 95 percent of valid events, but the parties did not agree a clock source or an exception rule for this case. The proper educational outcome may be a finding that the present record cannot determine performance and a controlled retest is needed. That does not necessarily answer who must bear the cost or whether an earlier breach occurred. A fair examination should ask a fact witness what they observed and an expert what assumptions support an opinion. No witness should be permitted to convert missing raw data into certainty."
+      },
+      {
+        "heading": "Financial proof, mitigation and alternative remedies",
+        "content": "The claimant's total is arithmetically correct but combines different kinds of loss. The PKR 13,950,000 overhead line equals 31 days multiplied by PKR 450,000. The worksheet describes a blended daily site and finance rate, not a transaction-level schedule showing which costs rose because of this project. A student should ask whether the amount includes salaries or financing that continued regardless of delay, whether it overlaps the temporary monitoring charge, and why the period starts and ends on the dates selected. The PKR 2,100,000 invoice has a named supplier and service period, but the bundle does not show payment, scope detail or whether the monitoring service prevented a greater loss. The PKR 2,370,000 opportunity line is derived from an internal forecast; no executed market sale, dispatch instruction or cancellation notice is included. It may be rejected as speculative or supported if the student can establish a sufficiently concrete opportunity and contractual contemplation, but the current record is weak. The respondent's PKR 5,880,000 milestone demand is 20 percent of the 35 percent site acceptance milestone and is not an amount expressly listed as a separate payment milestone. The 56-hour engineering charge is correctly calculated at PKR 7,500 per hour, but timesheets, task descriptions and approval are incomplete. Remedies could include a jointly witnessed retest, a defined cure plan, payment of an established milestone, reasonable cost of completion, compensation for proven delay, or a finding that part of the claim is outside the contract or unsupported. Students should evaluate the PKR 8,400,000 cap only after determining its scope and the relationship between delay compensation, direct cure costs, and forecast opportunity loss. Section 74 of the Contract Act concerns reasonable compensation where a sum is named or a stipulation is penal; it does not make the cap itself an automatic award. Section 73 requires attention to loss caused by breach and remoteness. A result should explain which facts were found, which heads were proved, and how mitigation and any valid contractual limit affect the amount."
+      },
+      {
+        "heading": "Arbitration clause and legal procedure",
+        "content": "The signed Schedule D describes a domestic arbitration with a Karachi seat and requires representatives to meet before a reference. Nivara's 8 September request asserts that the commercial discussion period has elapsed; the bundle contains no meeting minutes for the required dispute meeting, no joint appointment and no application to a court. Sahra-9's response says the request is premature and the dispute list is incomplete. These are procedural facts to investigate, not a basis for the model to invent a jurisdictional ruling. Section 2(a) of the Arbitration Act, 1940 defines a written arbitration agreement; the student must compare that definition with the actual signed clause and identify which disputes fall within its language. Section 34 addresses a court's power to stay proceedings in an appropriate matter where there is an arbitration agreement and the statutory conditions are met. It does not decide the merits of a delay claim, and it is relevant only if court proceedings exist. The Act also contains procedures governing appointment/reference, hearings and awards; the bundle has no arbitrator appointment or award, so those events must not be fabricated. The Courtly environment has six educational stages because the platform's hearing engine is shared. That structure is an advocacy pedagogy and does not make the proceeding an actual statutory arbitration. Students may argue whether the negotiation prerequisite is a condition to reference, a procedural step, or a matter affecting timing, but must distinguish the contract wording from statutory procedure. They should not call the presiding AI a legal arbitrator, issue a purported award, or say a real court has stayed an action. The legal source booklet links the official Pakistan Code texts and notes that the source copy is under review. Before external advice, practice or publication, current counsel should verify amendments, territorial application, court jurisdiction and the interaction of domestic and international arbitration legislation."
+      },
+      {
+        "heading": "Hearing plan, proof map and fair outcomes",
+        "content": "The claimant's strongest route is to anchor the case in the signed criteria, the incomplete acceptance record and the written defect notice, then show why the owner did not approve a change to the baseline. It should concede the access restriction and test discrepancy, explain which owner costs are demonstrably incremental, and avoid overstating the forecast opportunity. The respondent's strongest route is to distinguish a missed target from a contractor-caused critical delay, use the access and interface records to show dependencies, and challenge the validity of the test because the clock and event definitions were unresolved. It should still confront the incomplete training/event records, explain the contractual basis for a partial milestone, and produce evidence for the 56 additional hours. Neither party should tell the decision maker that a selected screen capture settles the technical question. The student can organize proof in a matrix: contractual proposition; supporting record; witness with personal knowledge; missing foundation; competing inference; and remedy consequence. During examination, a useful sequence is to establish a witness's role and system access, identify the record they created or reviewed, test how its timestamps were generated, and only then ask what inference they draw. During cross-examination, distinguish a concession about an event from a concession about causation. For example, the owner acknowledges the restricted access but disputes its schedule effect; the contractor acknowledges the 1.5-second measurement criterion but disputes whether the event was validly measured. A defensible decision might find that acceptance was not proved and order a controlled retest while reserving monetary relief. Another defensible decision might find that Nivara's base obligations were met but an owner/interface delay displaced the test date, while still requiring completion of handover items. A third could allocate distinct proven costs and reject the unsupported opportunity head. The educational assessor should grade the student's clarity, credibility, factual nuance, evidence handling, commercial judgment, anticipation, restraint and professional control based on the student's actual submissions, not on the existence of material in this dossier."
+      },
+      {
+        "heading": "Arbitration and legal framing",
+        "content": "Clause 18 requires a written request to meet, a ten-business-day commercial negotiation period, and then referral of unresolved disputes to one mutually appointed arbitrator seated in Karachi under the Arbitration Act, 1940. The supplied signed agreement contains the clause, but the file does not contain a joint appointment, an arbitration reference, an order staying court proceedings or any award. Nivara's 8 September notice asks for arbitration; Sahra-9 replies that the notice is premature until the contractually required meeting occurs and disputes the proposed issues list. The student must not describe this Courtly hearing as a real arbitration. For the fictional dispute, consider whether the clause is written, what dispute it covers, whether pre-reference steps were satisfied, and what a court rather than an arbitrator may be asked to do. The Arbitration Act, 1940 defines an arbitration agreement in section 2(a) and provides court-related procedures; it does not make an arbitrary online simulation a tribunal. Contract Act, 1872 sections 55, 73 and 74 raise distinct questions about time, ordinary/foreseeable loss, and reasonable compensation where a sum is stipulated. Whether time was essential, whether a delay cap applies, and whether claimed loss is proved are questions of contract construction and evidence."
+      },
+      {
+        "heading": "Outstanding production and preservation points",
+        "content": "A careful advocate should identify targeted records that could resolve each live issue without asking for an unlimited document dump. For the programme dispute, request the native Rev 0 schedule, dated updates, logic links, calendar/working-day convention, float calculations, daily installation records and resource assignment for the cabinet-room work. For the access issue, compare the permit-to-work timeline, method-statement transmittals, area-release record and Nivara's daily field reports. For CR-07, locate the full email thread, commercial authority matrix, price/schedule impact assessment and any signed variation register. For test validity, request the exact protocol revision, scenario mapping, raw event logs from both systems, clock synchronisation source, retry flags, export settings and the battery vendor's interface definition. Ask who had custody of each record, how it was exported, whether any transformation occurred and whether the missing packet capture ever existed. For the financial issues, request ledger detail behind the blended daily rate, proof of payment and service scope for the temporary monitoring invoice, contemporaneous mitigation decisions and the commercial documents supporting the forecast opportunity. For the counterclaim, request task-level timesheets, instructions, approvals and a clause-by-clause explanation of the proposed partial milestone. These requests are not findings that the materials exist or are admissible. Their purpose is to test whether the current record is enough to decide the issue, whether an adverse inference is legally available, or whether a limited retest or accounting exercise is more proportionate than a final monetary determination. A student should also preserve confidentiality: do not seek unrelated site, customer or third-party information beyond what the fictional dispute requires."
+      },
+      {
+        "heading": "Evidence, witnesses and preparation",
+        "content": "The bundle is deliberately incomplete in defined places. The signed contract and schedules are present, but the complete third-party interface protocol, all raw timestamp records, the signed test witness sheet and the alleged approval for extra scenarios are absent. There is a genuine date tension between the signed 31 August target and the unsigned 17 August working forecast. A party may argue the forecast was an agreed extension, but must identify the clause and evidence that make it so. The access restriction is agreed; its critical-path effect is not. A response-time discrepancy is recorded; its cause is not established. The owner has actual invoices for some costs, but the records do not establish that all claimed costs were additional, caused by Nivara or legally recoverable. Nivara has a signed milestone schedule, but the invoice alone does not show the milestone's contractual condition was satisfied. In preparation, students should build a source matrix (contract term, fact, document, witness, limitation), test the delay narrative against the baseline programme, separate factual testimony from expert opinion, and calculate alternative remedies. Cross-examination should expose assumptions without asking a witness to decide legal questions outside their expertise. A defensible outcome may differ depending on findings about variation approval, access criticality, test validity and the loss cap."
+      }
+    ]
+  },
+  "parties": [
+    {
+      "id": "party-1",
+      "name": "Sahra-9 Storage Company (Pvt.) Ltd",
+      "role": "Claimant",
+      "counsel": "Claimant Counsel",
+      "description": "Synthetic project owner for the fictional Kachhi East battery-storage facility in Sindh. It says Nivara missed commissioning requirements and claims documented and forecast costs. It also requested additional dashboard and testing scope, whose contractual status is disputed."
+    },
+    {
+      "id": "party-2",
+      "name": "Nivara Controls (Pvt.) Ltd",
+      "role": "Defendant",
+      "counsel": "Defendant Counsel",
+      "description": "Synthetic controls integrator based in fictional Hyderabad business district. It says acceptance failed because of unstable third-party interface data and owner requests, and seeks a commissioning milestone and additional engineering charges."
+    }
+  ],
+  "agreed_facts": [
+    "The fictional parties signed a project agreement on 12 April 2026 for controls supply, integration, testing and training at a 24 MW / 48 MWh project.",
+    "The signed milestone schedule identifies 31 August 2026 as the target commissioning date and a PKR 84,000,000 contract price.",
+    "Sahra-9 restricted site access from 5 through 9 August 2026 for a separate safety inspection.",
+    "Sahra-9 sent an email on 10 August requesting an additional dashboard interface and three test scenarios.",
+    "The record contains no signed variation order approving the 10 August request.",
+    "A site acceptance test began on 31 August; its sheet records eight passes, one response-time exceedance and one incomplete scenario.",
+    "Sahra-9 issued a written defect notice dated 2 September 2026.",
+    "The signed agreement contains a written domestic arbitration clause naming Karachi as the seat."
+  ],
+  "disputed_facts": [
+    "Whether the five-day access restriction delayed work on the critical path or occurred while Nivara's work area and method statement were not ready.",
+    "Whether the 10 August request was an approved variation, a request for pricing, or a non-binding planning discussion.",
+    "Whether the unsigned 17 August working forecast varied the 31 August contractual target.",
+    "Whether the 31 August test complied with the agreed protocol and whether the third-party interface invalidated the timing results.",
+    "Whether Nivara's configuration, the missing interface data, a clock-source mismatch, network retries or multiple causes explain the 1.42-second and 1.71-second records.",
+    "Whether the commissioning milestone became payable before formal acceptance and whether the PKR 420,000 engineering charge was authorized.",
+    "Whether the claimed overhead, temporary monitoring cost and forecast opportunity loss were caused by breach, reasonably foreseeable, evidenced and mitigated.",
+    "Whether the PKR 8,400,000 delay cap applies to each claimed loss head and whether any contractual exception is engaged.",
+    "Whether the contractual negotiation step was completed before Nivara's arbitration notice and what issues fall within the clause."
+  ],
+  "chronology": [
+    {
+      "date": "2026-04-12",
+      "event": "Project agreement and Schedules A–D signed",
+      "status": "agreed"
+    },
+    {
+      "date": "2026-04-20",
+      "event": "Notice to proceed issued",
+      "status": "agreed"
+    },
+    {
+      "date": "2026-05-20",
+      "event": "Design-freeze milestone",
+      "status": "target in baseline; completion record disputed"
+    },
+    {
+      "date": "2026-06-30",
+      "event": "Factory acceptance test target",
+      "status": "completion and punch-list status disputed"
+    },
+    {
+      "date": "2026-07-29",
+      "event": "Control cabinet set recorded at site",
+      "status": "delivery date agreed; installation readiness disputed"
+    },
+    {
+      "date": "2026-07-31",
+      "event": "Baseline site-installation finish",
+      "status": "target in baseline"
+    },
+    {
+      "date": "2026-08-05 to 2026-08-09",
+      "event": "Site access restricted for separate electrical safety inspection",
+      "status": "restriction agreed; critical-path effect disputed"
+    },
+    {
+      "date": "2026-08-10",
+      "event": "Owner requests dashboard interface and three additional test scenarios",
+      "status": "request agreed; variation status disputed"
+    },
+    {
+      "date": "2026-08-17",
+      "event": "Unsigned working forecast moves testing to 7 September",
+      "status": "document exists; contractual effect disputed"
+    },
+    {
+      "date": "2026-08-31",
+      "event": "Site acceptance test begins; eight scenarios pass, one exceeds response target, one is incomplete",
+      "status": "test record agreed; validity and significance disputed"
+    },
+    {
+      "date": "2026-09-02",
+      "event": "Owner serves defect notice",
+      "status": "notice date and receipt agreed; sufficiency disputed"
+    },
+    {
+      "date": "2026-09-04",
+      "event": "Nivara issues selected-log root-cause note",
+      "status": "document exists; assumptions and scope disputed"
+    },
+    {
+      "date": "2026-09-08",
+      "event": "Nivara requests arbitration",
+      "status": "request exists; satisfaction of pre-reference steps disputed"
+    }
+  ],
+  "documents": [
+    {
+      "id": "EX-01",
+      "title": "Case Brief and Issues Matrix",
+      "date": "2026-09-10",
+      "document_type": "case_brief",
+      "description": "Neutral student-facing statement of the fictional project, claims, counterclaim, procedural frame and disputed technical questions.",
+      "content": "COURTLY EDUCATIONAL CASE BRIEF — COURTLY/L4/S9S-v-NC/2026-PK1\n\nSahra-9 Storage Company (Pvt.) Ltd v. Nivara Controls (Pvt.) Ltd\n\nThe owner engaged a controls integrator for a fictional 24 MW / 48 MWh battery-storage project in Sindh. The agreement price is PKR 84,000,000 and the signed milestone schedule identifies 31 August 2026 as the target commissioning date. The site test recorded eight passed scenarios, one response time above 1.5 seconds and one incomplete scenario. The claimant seeks PKR 18,420,000. The respondent counterclaims PKR 6,300,000. Those are pleaded positions, not established debts or proven damages.\n\nIssues for the educational hearing: (1) which contractual scope and acceptance terms govern; (2) whether access, additional requests, missing interface inputs or Nivara's work caused critical delay; (3) whether the test is reliable and what further evidence is required; (4) whether notice and extension conditions were met; (5) whether either payment or loss head is contractually recoverable; and (6) what the arbitration clause requires before reference.\n\nDo not treat an unsigned programme as an agreed extension, a test screenshot as a complete test record, an invoice as proof of causation, or this simulation as a real arbitration. All parties, records, project details and amounts are fictional."
+    },
+    {
+      "id": "EX-02",
+      "title": "Controls Supply and Commissioning Agreement (extract)",
+      "date": "2026-04-12",
+      "document_type": "contract",
+      "description": "Signed fictional agreement extract. Clauses identify scope, milestone target, acceptance and variation process; the complete project master record is not represented beyond the clauses reproduced here.",
+      "content": "FICTIONAL COMMERCIAL AGREEMENT — EXTRACT\nReference: S9S-NC-CTRL-2026-04\nDate: 12 April 2026\nParties: Sahra-9 Storage Company (Pvt.) Ltd (Owner) and Nivara Controls (Pvt.) Ltd (Contractor).\n\n1. Scope. Contractor shall supply the control cabinet set, install and configure the Contractor's control package, perform the factory and site tests described in Schedule A, provide listed handover records and train up to eight Owner operators. Battery cells, civil works, grid interconnection and third-party plant-interface design are excluded except for the defined signals in Schedule B.\n\n2. Target. The target commissioning date is 31 August 2026, subject to the extension and change provisions in this Agreement. Schedule C milestones are conditions for payment. The word “target” does not by itself state that time is of the essence; the parties' arguments on contractual effect remain open.\n\n3. Change control. A proposed change must describe scope, price, programme and interface effects. It becomes a Variation only when a written Variation Order is signed by authorised representatives of both parties. Meeting minutes, working forecasts and pricing requests are not, by themselves, a Variation Order.\n\n4. Notices. A party claiming delay or a defect shall give the notice and supporting particulars described in Schedule D. Notice does not itself prove the claim.\n\n5. Liability. The aggregate delay compensation cap is PKR 8,400,000, subject to the exact wording and stated exception in Schedule D. The parties reserve their respective interpretations of whether the cap applies to each pleaded head.\n\n6. Dispute resolution. Unresolved disputes follow the meeting step and written arbitration clause in EX-24. Governing-law and procedural conclusions must be argued from the signed text and applicable law, not inferred from this extract."
+    },
+    {
+      "id": "EX-03",
+      "title": "Schedule B — Interface and Responsibility Matrix",
+      "date": "2026-04-12",
+      "document_type": "contract_schedule",
+      "description": "Allocates data and equipment interfaces among owner, controls contractor and an unnamed battery-system vendor; the vendor's full interface specification is absent.",
+      "content": "SCHEDULE B — INTERFACE RESPONSIBILITY MATRIX (FICTIONAL)\n\nOwner (Sahra-9): provide approved site access, energisation permits, safety induction, final signal list, network endpoint availability and timely review of submitted drawings.\n\nNivara Controls: supply and configure its controller and cabinets; document the inputs it needs; test its own outputs; maintain event logs generated by its system; notify the Owner when a missing interface item blocks work. Nivara is not responsible for the third-party battery-management system's internal logic.\n\nBattery-system vendor (not a party to the Agreement): provide the interface mapping and data packet definitions directly to the Owner and Nivara. The underlying vendor contract and full interface specification are not in this bundle.\n\nJoint: agree the test window, identify the clock source for each system used in acceptance testing, preserve the signed test sheet and record any excluded or repeated scenario.\n\nOpen allocation: the matrix does not state who bears the cost of a third-party interface change requested after design freeze. It also does not expressly specify whether a contractor must proceed with unaffected work while an interface input is incomplete. Those are interpretation and proof questions."
+    },
+    {
+      "id": "EX-04",
+      "title": "Schedule A — Technical Performance and Acceptance Criteria",
+      "date": "2026-04-12",
+      "document_type": "technical_specification",
+      "description": "Sets the response threshold and a ten-scenario test, while leaving clock synchronisation and treatment of a timed-out scenario unresolved.",
+      "content": "SCHEDULE A — PERFORMANCE AND ACCEPTANCE CRITERIA\n\nPlant rating used for the test: 24 MW active power, 48 MWh storage capacity. Nivara's control package must receive an authorised dispatch command and issue the defined setpoint to the agreed interface. For the ten agreed test scenarios, the target response time is no more than 1.5 seconds in at least 95 percent of valid events. No safety interlock may be bypassed.\n\nRequired event record: scenario identifier; command source; controller receipt time; output time; measured output; system state; exception or retry marker; witness initials. The parties should identify the clock source used by each system before measuring elapsed time. The contract does not define a single cross-system clock source or a numerical tolerance for clock drift.\n\nAcceptance also requires: safety checks complete; no open category-A punch item; operator training delivered; and the listed handover records uploaded. A failed or incomplete test may be repeated after the parties agree a corrective plan.\n\nThe schedule does not state that every observed defect automatically rejects the whole package, nor does it state that one passing screen capture conclusively establishes system acceptance."
+    },
+    {
+      "id": "EX-05",
+      "title": "Schedule C — Price and Milestone Payment Table",
+      "date": "2026-04-12",
+      "document_type": "financial_schedule",
+      "description": "PKR 84,000,000 price and four milestone percentages; figures reconcile to total consideration.",
+      "content": "SCHEDULE C — PRICE AND MILESTONES (PKR)\n\n1. Mobilisation and approved design package — 20%: PKR 16,800,000. Invoice S9-NC-001 paid 30 April 2026.\n2. Cabinet delivery and factory acceptance — 35%: PKR 29,400,000. Invoice S9-NC-002 paid 5 August 2026.\n3. Site acceptance test completion — 35%: PKR 29,400,000, payable after the defined test and delivery of its records, subject to the Agreement. Nivara's later demand seeks only a 20% interim slice of this milestone, PKR 5,880,000.\n4. Handover and operator training — 10%: PKR 8,400,000. Not invoiced in the supplied record.\n\nTotal: 20% + 35% + 35% + 10% = 100%. Total price: 16,800,000 + 29,400,000 + 29,400,000 + 8,400,000 = PKR 84,000,000.\n\nThis schedule states payment triggers; it does not prove that a trigger occurred or that a disputed invoice is due."
+    },
+    {
+      "id": "EX-06",
+      "title": "Performance Guarantee Summary",
+      "date": "2026-04-18",
+      "document_type": "financial_record",
+      "description": "Fictional bank guarantee summary; the issuing bank instrument is not reproduced, so enforceability and call conditions cannot be determined from this summary alone.",
+      "content": "PERFORMANCE GUARANTEE — SUMMARY ONLY\nInstrument reference: S9S-PG-0426 (fictional)\nBeneficiary: Sahra-9 Storage Company (Pvt.) Ltd\nApplicant: Nivara Controls (Pvt.) Ltd\nFace amount: PKR 8,400,000\nExpiry shown in owner register: 30 September 2026\n\nThe owner's register records receipt of a guarantee summary on 18 April. The actual instrument, governing terms, demand formalities, extension history and bank confirmation are not included. No claim has been shown as made under it. This page proves only that the register records a guarantee summary, not that a demand would be valid or payable."
+    },
+    {
+      "id": "EX-07",
+      "title": "Baseline Implementation Programme",
+      "date": "2026-04-18",
+      "document_type": "project_schedule",
+      "description": "Baseline task dates used by the parties. It is not itself an amendment to the contract and contains no accepted critical-path narrative.",
+      "content": "BASELINE PROGRAMME — REV 0\n\n20 Apr 2026: Notice to proceed.\n20 May: Design freeze and approved signal list.\n30 Jun: Factory acceptance test.\n1–31 Jul: Cabinet delivery, site installation and point-to-point checks.\n1–24 Aug: Configuration, dry-run and safety close-out.\n25–31 Aug: Site acceptance test and target commissioning.\n\nProgramme note: dates are planning targets. The schedule has no resource-loaded logic file, float report, calendar definition, or signed acceptance of any later revision. It does not, without more, establish which activity controlled completion or whether an access restriction affected the critical path."
+    },
+    {
+      "id": "EX-08",
+      "title": "Factory Acceptance Test Record",
+      "date": "2026-06-30",
+      "document_type": "technical_record",
+      "description": "Records a factory test with two open low-priority items and a conditional release; the parties disagree whether the conditions were closed before shipment.",
+      "content": "FACTORY ACCEPTANCE TEST — FICTIONAL SUMMARY\nDate: 30 June 2026. Location: Nivara Hyderabad workshop.\n\nThe cabinet energisation, command receipt and alarm display checks were performed on a bench configuration. The record notes that the tested interface used a simulator rather than the battery-system vendor's live interface. Ten checks were marked pass. Two low-priority items remained: export of a time-stamped event log and a label correction. The Owner's attendee initialled the attendance line and wrote “release for shipment subject to close-out”. The close-out attachment is absent. Nivara says both items were closed before dispatch; Sahra-9 says the event-log deliverable remained incomplete at site. This factory test does not establish performance of the integrated plant."
+    },
+    {
+      "id": "EX-09",
+      "title": "Delivery and Site Receipt Note",
+      "date": "2026-07-29",
+      "document_type": "delivery_record",
+      "description": "Acknowledges arrival of control cabinets at the project site but does not establish installation, commissioning or acceptance.",
+      "content": "SITE RECEIPT NOTE — FICTIONAL\nReference: S9S-GRN-0729\nReceived: 29 July 2026, 16:20 local time\nItems: two control cabinets; one auxiliary panel; three sealed accessory crates.\nCondition: external packaging noted as intact; crate interiors not opened at receipt.\n\nThe storekeeper signed for physical receipt. The note states “receipt only; inspection and functional acceptance reserved”. No power-up or technical acceptance was conducted by the storekeeper. Nivara relies on the date to show equipment was delivered before the 31 July installation target. Sahra-9 says delivery alone did not make the site ready for installation."
+    },
+    {
+      "id": "EX-10",
+      "title": "Restricted Access Log and Safety Notice",
+      "date": "2026-08-05",
+      "document_type": "site_record",
+      "description": "Shows a five-day restriction caused by separate electrical inspection; it does not resolve readiness or critical-path impact.",
+      "content": "SITE ACCESS NOTICE AND DAILY LOG — FICTIONAL\n\n5 August 2026: Site operations manager restricted cabinet-room entry pending completion of an independent electrical safety inspection.\n6–8 August: Nivara's field engineer was permitted to attend the site office but not energise or terminate the relevant circuits.\n9 August, 17:00: restricted area released subject to approved method statement and updated permit-to-work.\n\nNivara's time sheet records two engineers as “awaiting access” for 32 total hours. Sahra-9's permit register shows Nivara's method statement was returned for revision on 4 August and approved on 10 August. Neither record establishes whether Nivara could have performed unaffected configuration or documentation work during the restriction."
+    },
+    {
+      "id": "EX-11",
+      "title": "Change Request CR-07 — Dashboard and Test Scenarios",
+      "date": "2026-08-10",
+      "document_type": "change_request",
+      "description": "Owner email asks for an added interface and three scenarios; the commercial response asks for impact review and no signed Variation Order is present.",
+      "content": "CHANGE REQUEST CR-07 (FICTIONAL EMAIL EXTRACT)\nFrom: Farah Memon, Sahra-9 Project Director\nTo: Commercial Lead, Nivara Controls\nDate: 10 August 2026, 10:14\nSubject: CR-07 — site dashboard interface and additional operating cases\n\nPlease assess adding the operations dashboard endpoint and three test cases for low-state-of-charge, ramp-down and restart after communication loss. Our operations group would like these included in the acceptance pack. Please confirm cost and programme effect before you proceed.\n\nReply, 10 August 2026, 15:42: “Received. We will assess scope and interface requirements. Commercial approval and a signed variation are required before added work is treated as instructed.”\n\nNo signed approval, agreed price, schedule impact or final interface definition follows in this bundle. The word “please” and the response are not, by themselves, proof of a binding scope change."
+    },
+    {
+      "id": "EX-12",
+      "title": "Working Forecast Programme — Unsigned Rev 1",
+      "date": "2026-08-17",
+      "document_type": "project_schedule",
+      "description": "Moves testing to 7 September but is labelled a working forecast and is unsigned; it may evidence planning but not necessarily contractual extension.",
+      "content": "WORKING FORECAST PROGRAMME — REV 1 (UNSIGNED)\nIssued: 17 August 2026\nHeader: “Planning forecast for coordination; subject to commercial review.”\n\nProjected cabinet-room readiness: 19 August.\nProjected interface data freeze: 24 August.\nDry run: 25–30 August.\nSite acceptance test: 7–11 September.\n\nNivara's project lead circulated the file with the note “dates reflect CR-07 and current access window”. Sahra-9's project director replied “received—commercial position reserved; please keep the 31 August target visible in the contractual dashboard”. No signed change order or formal extension notice is attached. The file may be evidence of a forecast and notice, but its contractual effect is disputed."
+    },
+    {
+      "id": "EX-13",
+      "title": "Technical Coordination Meeting Minutes",
+      "date": "2026-08-19",
+      "document_type": "meeting_minutes",
+      "description": "Records interface and clock-source questions and a request for missing signal definitions; minutes were circulated without both parties' approval signatures.",
+      "content": "TECHNICAL COORDINATION MINUTES — FICTIONAL\nMeeting: 19 August 2026, 11:00, remote\nAttendees: Nivara engineer Raza Ali; Sahra-9 engineer Mehwish Khan; battery-system vendor contact listed as “interface desk”.\n\n1. Nivara asks for final signal mapping and the clock source used in the vendor export.\n2. Owner says the vendor's revised mapping is expected “this week”; no file is appended.\n3. Parties agree to retain Nivara controller logs and the owner operations export for any test repeat.\n4. Owner says CR-07 remains under commercial review. Nivara says it will continue base-scope work pending interface clarification.\n5. No agreed decision is recorded on extension, additional price or test acceptance.\n\nCirculated 20 August by Nivara. Sahra-9 replied “technical points noted; minutes not approved as a contract variation”. The record is not jointly signed."
+    },
+    {
+      "id": "EX-14",
+      "title": "Fortnightly Progress Report No. 8",
+      "date": "2026-08-21",
+      "document_type": "progress_report",
+      "description": "Shows reported progress and risk flags from Nivara; it is a self-reported project snapshot rather than an independent delay analysis.",
+      "content": "FORTNIGHTLY PROGRESS REPORT NO. 8\nStatus date: 21 August 2026\n\nCabinet delivery: complete. Cabinet installation: 90% (Nivara estimate). Point-to-point checks: 72%. Interface mapping: 60%, awaiting final vendor map. Operator training: not started. Open risks: access permit approval; clock source mismatch; CR-07 cost/schedule decision.\n\nForecast site test start: 7 September.\nContract target shown in baseline: 31 August.\n\nThe report does not include a critical-path calculation, earned-value data or a signed extension. Sahra-9 annotated that the “90% installation” figure did not account for two incomplete cable terminations and that it had not approved the revised test date."
+    },
+    {
+      "id": "EX-15",
+      "title": "Site Acceptance Test Protocol and Witness Sheet",
+      "date": "2026-08-31",
+      "document_type": "test_protocol",
+      "description": "Sets out ten scenarios and records one disputed time discrepancy; clock synchronisation and the final acceptance signature are incomplete.",
+      "content": "SITE ACCEPTANCE TEST — 31 AUGUST 2026\nProtocol reference: SAT-S9-NC-01\nScenario count: 10. Required response: no more than 1.5 seconds in at least 95% of valid events.\n\nRows 1–8: marked PASS by the test recorder. Row 9: owner export 1.71 seconds; Nivara console capture 1.42 seconds. Row 10: incomplete—interface timestamp mismatch; no agreed clock comparison is attached.\n\nWitness sheet records Nivara field engineer and Sahra-9 site engineer present. The box “all contractual acceptance conditions met” is blank. The owner engineer wrote “records differ; preserve source logs; no acceptance given”. Nivara's engineer wrote “test not valid pending vendor clock mapping”. No joint repeat date or final protocol deviation schedule was signed. The bundle does not include raw packets or a trusted time synchronisation log."
+    },
+    {
+      "id": "EX-16",
+      "title": "Controller and Operations Export Comparison",
+      "date": "2026-08-31",
+      "document_type": "technical_record",
+      "description": "Two extracts show 1.42 seconds and 1.71 seconds for a similarly labelled event; they cannot be reconciled without raw logs and clock-source details.",
+      "content": "EXTRACT A — Nivara controller screen capture: scenario SAT-09; command received 14:03:10.000; output recorded 14:03:11.420; displayed elapsed 1.42 s.\n\nEXTRACT B — Sahra-9 operations export: label “SAT09-RAMP”; command timestamp 14:03:10.160; output timestamp 14:03:11.870; displayed elapsed 1.71 s.\n\nThe system labels differ slightly. The extracts do not identify whether timestamps were generated by the same clock, whether the owner export includes network transit, or whether one extract is rounded. Their file metadata and export settings are not supplied. Both records are fictional and should be treated as competing technical records, not proof that one instrument was falsified."
+    },
+    {
+      "id": "EX-17",
+      "title": "Defect and Acceptance Reservation Notice",
+      "date": "2026-09-02",
+      "document_type": "notice",
+      "description": "Owner reserves acceptance and identifies response-time, event-export and training issues; it does not prove each allegation.",
+      "content": "NOTICE OF DEFECTS AND RESERVATION OF ACCEPTANCE\nFrom: Sahra-9 Project Director\nTo: Nivara Contract Manager\nDate: 2 September 2026\n\nSahra-9 records that the 31 August site test did not establish contractual acceptance. It identifies: (a) a disputed response time for scenario SAT-09; (b) an incomplete scenario SAT-10; (c) no agreed clock-source record; (d) missing event export fields; and (e) operator training not yet completed. Sahra-9 reserves its contractual rights and requests preservation of controller, operations and interface logs, a joint technical meeting, and a proposed corrective/retest plan within five business days.\n\nThis notice records the owner's position and request. It does not establish breach, causation, or the reasonableness of any later expense."
+    },
+    {
+      "id": "EX-18",
+      "title": "Nivara Root-Cause Note (Selected Logs)",
+      "date": "2026-09-04",
+      "document_type": "technical_report",
+      "description": "Nivara attributes the mismatch to clock-source and retry issues but expressly limits its analysis to selected logs and discloses missing raw data.",
+      "content": "TECHNICAL NOTE — PRELIMINARY, SELECTED LOGS ONLY\nPrepared by: Raza Ali, Nivara Controls\nDate: 4 September 2026\n\nThe 1.42-second controller capture and 1.71-second owner export appear to use different timestamp sources. A retry marker appears on one network event. The note hypothesizes that the owner's elapsed measure may include interface transit or a clock offset. It does not reproduce a synchronized clock comparison, packet trace, full event export or the battery vendor's clock configuration.\n\nLimitations: only two selected log extracts were reviewed; raw packet captures were not preserved by the author; the system was not retested under a jointly agreed clock source; and no conclusion is offered on contractual acceptance. This is a party technical note, not an independent expert opinion."
+    },
+    {
+      "id": "EX-19",
+      "title": "Extension-of-Time Request EOT-02",
+      "date": "2026-09-05",
+      "document_type": "notice",
+      "description": "Nivara requests a 12-day extension for access and interface delay, but the record lacks a complete critical-path calculation and contemporaneous notice detail.",
+      "content": "EXTENSION REQUEST EOT-02\nApplicant: Nivara Controls (Pvt.) Ltd\nRequested extension: 12 calendar days, moving target date from 31 August to 12 September 2026.\nReasons stated: five-day restricted access, delayed interface map, and Owner-requested CR-07.\n\nNivara attaches a two-page look-ahead but not a logic-linked baseline, contemporaneous daily delay notices for every event, float analysis or a quantified concurrency assessment. It says it reserved its position in the 17 August forecast and 19 August minutes. Sahra-9's response appears in EX-20. The requested number is not independently verified."
+    },
+    {
+      "id": "EX-20",
+      "title": "Owner Response to EOT-02",
+      "date": "2026-09-07",
+      "document_type": "correspondence",
+      "description": "Sahra-9 rejects the request as unsubstantiated while acknowledging access restriction and interface delay; it does not deny those events occurred.",
+      "content": "RE: EOT-02\nFrom: Sahra-9 Project Director\nDate: 7 September 2026\n\nSahra-9 acknowledges the 5–9 August access restriction and that the final battery vendor mapping was supplied later than the first request. It does not accept that either event delayed the critical path by 12 days. The method statement was not approved until 10 August; Nivara's report does not show which tasks could not proceed; and the owner did not approve CR-07. Please provide a logic-linked analysis and separate the base-scope effects from the requested additions.\n\nThis response is a commercial position. It does not establish that the owner is right about the programme or that Nivara's notice was invalid."
+    },
+    {
+      "id": "EX-21",
+      "title": "Formal Breach and Cure Notice",
+      "date": "2026-09-08",
+      "document_type": "notice",
+      "description": "Owner invokes the defect and cure mechanism and reserves a claim, with disputed adequacy and timing under Schedule D.",
+      "content": "FORMAL NOTICE — CONTRACT S9S-NC-CTRL-2026-04\nDate: 8 September 2026\n\nSahra-9 alleges that Nivara has not demonstrated acceptance under Schedule A and requests, within seven days, (1) preservation and delivery of the complete controller event log; (2) a joint clock-source and interface review; (3) a plan to repeat the failed/incomplete scenarios; and (4) completion dates for training and event-export deliverables. Sahra-9 reserves its rights in respect of alleged delay and cost.\n\nThe notice does not terminate the Agreement and does not itself prove a breach. The parties dispute whether its cure period and particulars comply with Schedule D."
+    },
+    {
+      "id": "EX-22",
+      "title": "Owner Loss and Mitigation Schedule",
+      "date": "2026-09-09",
+      "document_type": "financial_report",
+      "description": "Owner claim totals PKR 18,420,000 with a transparent calculation and evidence gaps by head.",
+      "content": "SAHRA-9 CLAIM SCHEDULE — PKR\nA. Extended site/finance overhead: 31 days × PKR 450,000 = PKR 13,950,000. Support: internal blended-rate worksheet. Open issue: whether all costs were incremental and whether all 31 days were caused by Nivara.\nB. Temporary monitoring and retest: vendor invoice PKR 2,100,000. Open issue: scope, payment, necessity, and whether the work would have been required regardless.\nC. Forecast energy-market opportunity: PKR 2,370,000. Support: internal forecast only; no executed sale or settlement record is supplied. Open issue: foreseeability, probability, causation and proof.\nTOTAL: PKR 13,950,000 + 2,100,000 + 2,370,000 = PKR 18,420,000.\n\nMitigation record: Owner says it hired a temporary monitor on 3 September and requested a joint retest on 4 September. Nivara disputes whether the substitute service addressed the contractual acceptance issue. Claim total is a pleaded figure, not a finding."
+    },
+    {
+      "id": "EX-23",
+      "title": "Independent Engineer Review — Limited Record",
+      "date": "2026-09-10",
+      "document_type": "expert_report",
+      "description": "Independent fictional engineer identifies limits and alternative hypotheses; it does not decide contractual breach or allocate delay.",
+      "content": "INDEPENDENT ENGINEER'S LIMITED REVIEW\nAuthor: Engr. Saira Qureshi, fictional controls systems engineer\nScope: review the two timing extracts, test sheet and selected-log root-cause note. No site inspection or raw-log examination was conducted.\n\nThe reported 1.42-second and 1.71-second values cannot be reconciled from the supplied extracts. The difference could arise from clock offset, event-label mismatch, inclusion of network transit, or separate event windows. The available record does not permit a reliable choice among these explanations. A defensible repeat should use a documented common clock, preserve raw command and output events, record network retries, identify the exact scenario, and have both parties sign the witness sheet.\n\nThe five-day access restriction could affect termination/testing tasks, but the reviewer has not received a logic-linked programme or resource records sufficient to quantify critical-path delay. The author expresses no legal opinion on acceptance, breach, contractual time, or damages."
+    },
+    {
+      "id": "EX-24",
+      "title": "Schedule D — Notices, Delay Cap and Arbitration Clause",
+      "date": "2026-04-12",
+      "document_type": "contract_schedule",
+      "description": "Signed fictional dispute clause; provides a meeting step and Karachi seat. The interpretation of its pre-reference conditions and cap is disputed.",
+      "content": "SCHEDULE D — FICTIONAL CONTRACT TERMS\n\nNotice: a delay claimant should give written notice within five business days after becoming aware of an event, identify the affected activity, expected effect and mitigation, and update the particulars when reasonably available. A defect notice should identify the requirement, observed non-conformity and requested cure.\n\nDelay compensation: the aggregate amount payable for delay is capped at PKR 8,400,000. The cap does not apply to “deliberate default established by final adjudication”. The clause does not define whether owner-procured retest expense or forecast opportunity loss is “delay compensation”.\n\nDispute resolution: project representatives shall meet within five business days after a written dispute notice and attempt good-faith commercial resolution for ten business days. Any unresolved dispute arising out of or in connection with the Agreement may be referred to one arbitrator jointly appointed by the parties. Seat and legal place: Karachi, Pakistan. The arbitration is a domestic arbitration under the Arbitration Act, 1940. If the parties do not agree on an arbitrator, either may seek relief available under applicable law. Language: English. Each party bears its own counsel costs unless the arbitrator determines otherwise under applicable law.\n\nThis extract does not appoint an arbitrator, establish that the meeting condition was performed, or turn Courtly's training environment into an arbitration."
+    },
+    {
+      "id": "EX-25",
+      "title": "Nivara Counterclaim and Milestone Invoice",
+      "date": "2026-09-09",
+      "document_type": "pleading_and_invoice",
+      "description": "Nivara seeks PKR 5.88 million as an interim commissioning milestone and PKR 420,000 for additional engineering; both entitlement and variation authority are disputed.",
+      "content": "COUNTERCLAIM SUMMARY AND INVOICE NC-INV-026\n\nNivara demands PKR 5,880,000, described as an interim 20% slice of the 35% site acceptance milestone, and PKR 420,000 for 56 additional engineering hours at PKR 7,500 per hour. Total claimed: PKR 6,300,000.\n\nNivara says eight of ten scenarios passed, the remaining issues arose from third-party data and the owner did not permit a valid repeat; it also says CR-07 and associated interface support were requested by the owner.\n\nSahra-9 disputes that the contract allows an interim slice before the milestone trigger, says the test and handover conditions were incomplete, and says CR-07 was not approved as a variation. The invoice arithmetic is correct (56 × 7,500 = 420,000; 5,880,000 + 420,000 = 6,300,000). Correct arithmetic does not resolve contractual entitlement."
+    },
+    {
+      "id": "EX-26",
+      "title": "Statement of Claim (Educational Pleading)",
+      "date": "2026-09-10",
+      "document_type": "pleading",
+      "description": "Owner's pleaded case requests limited and alternative relief while identifying the evidence it relies on; it is not an adjudicated finding.",
+      "content": "STATEMENT OF CLAIM — FICTIONAL EDUCATIONAL PLEADING\nClaimant: Sahra-9 Storage Company (Pvt.) Ltd\nRespondent: Nivara Controls (Pvt.) Ltd\n\n1. The Claimant relies on the signed Agreement, Schedules A–D and baseline programme. It says the contractual acceptance criteria and 31 August target were not satisfied.\n2. It relies on the test sheet, timestamp comparison, defect notice and independent engineer review. It says the mismatch and missing logs prevent acceptance and require a properly controlled retest.\n3. It says Nivara did not prove that an unapproved dashboard request changed the base scope or that the access restriction caused the whole delay.\n4. It claims PKR 13,950,000 overhead, PKR 2,100,000 temporary monitoring/retest and PKR 2,370,000 forecast opportunity loss, total PKR 18,420,000, subject to proof and the contractual cap.\n5. It requests a finding on acceptance and breach, a verified retest/cure plan, reasonable proven loss, costs as permitted, and dismissal of the counterclaim.\n\nAll allegations are disputed. The requested amount is not a judgment or established liability."
+    },
+    {
+      "id": "EX-27",
+      "title": "Written Defence and Reply to Counterclaim",
+      "date": "2026-09-10",
+      "document_type": "pleading",
+      "description": "Nivara raises interface, access, test-validity and notice arguments and challenges the claimed loss; it seeks the pleaded PKR 6.30 million counterclaim.",
+      "content": "WRITTEN DEFENCE AND REPLY — FICTIONAL EDUCATIONAL PLEADING\n\n1. Nivara admits the Agreement and the target date, but says performance was affected by a five-day access restriction, late interface definition and the Owner's requested added dashboard/test scope.\n2. It says the 31 August run was not a valid test because the interface and clock source were unresolved, eight scenarios passed, and the Owner's own export includes an unverified timing basis. It does not concede that the package met all acceptance requirements.\n3. Nivara says the 17 August working forecast and project correspondence gave notice that the date was at risk. Sahra-9 disputes any extension.\n4. Nivara disputes the Owner's overhead and forecast opportunity calculations. It says the PKR 2.10 million temporary service was not shown to be necessary and that the forecast opportunity was not a concluded sale.\n5. By counterclaim, Nivara seeks PKR 5,880,000 under its interpretation of the commissioning milestone and PKR 420,000 for 56 hours of additional engineering. Sahra-9 disputes the trigger and approval.\n\nNivara requests dismissal or reduction of the claim and payment of sums the tribunal finds properly due. These are pleaded positions, not findings."
+    },
+    {
+      "id": "EX-28",
+      "title": "Witness Statement Pack — Five Witnesses",
+      "date": "2026-09-10",
+      "document_type": "witness_statements",
+      "description": "Five fictional statements identify personal knowledge, uncertainty and interests. Their assertions are not automatically accepted as true.",
+      "content": "FICTIONAL WITNESS STATEMENTS — SUMMARY EXTRACTS\n\n1. Farah Memon, Sahra-9 Project Director: negotiated scope and issued CR-07; says she asked for price/programme review, not immediate performance. She did not operate the controller or calculate the engineer's delay model. Her employer seeks a remedy and her emails are part of the record.\n\n2. Raza Ali, Nivara Implementation Manager: supervised configuration and prepared EX-18. He saw Nivara's controller screen and says the interface clock was unstable. He did not control the owner export or the third-party system's source clock. His employer has a financial interest in the outcome.\n\n3. Mehwish Khan, Sahra-9 Site Engineer: signed the access log and was present during the 31 August test. She says she withheld acceptance because the test record was incomplete. She cannot establish which clock was authoritative or quantify critical-path delay.\n\n4. Kamran Siddiqui, Sahra-9 Finance Manager: prepared the blended overhead worksheet and reviewed the temporary-service invoice. He can explain the accounting source but not whether the claimed cost was legally caused by breach. The forecast opportunity figure was supplied by the commercial team.\n\n5. Engr. Saira Qureshi, independent controls engineer: reviewed selected records and authored EX-23. She did not visit the site, examine raw logs, or decide the contract. Her opinion is limited by those omissions and should be tested against assumptions."
+    },
+    {
+      "id": "EX-29",
+      "title": "Legal Reference Booklet — Primary Source Notes",
+      "date": "2026-09-10",
+      "document_type": "legal_reference",
+      "description": "Student-facing source map with verified statutory sections and an explicit no-case-law limitation. Students should check territorial amendments and the current official text before relying beyond this exercise.",
+      "content": "PAKISTANI LAW SOURCE NOTES — EDUCATIONAL SUMMARY\n\n1. Contract Act, 1872, section 55: addresses failure to perform at a fixed time where time is of the essence and where it is not. Application depends on contract wording, conduct and the nature of the promise; do not infer the answer from a date alone.\n2. Contract Act, 1872, section 73: compensation for loss or damage caused by breach, including loss naturally arising in the usual course or within the parties' contemplation, and exclusion of remote/indirect loss. Apply to proof, causation and the pleaded heads rather than treating every forecast as recoverable.\n3. Contract Act, 1872, section 74: reasonable compensation where a sum is named or a stipulation operates by way of penalty; compensation cannot exceed the named amount. Do not state that the stipulated sum is automatically payable.\n4. Arbitration Act, 1940, section 2(a): defines an arbitration agreement as a written agreement to submit present or future differences to arbitration. Section 34 concerns a court's power to stay legal proceedings in a matter covered by an arbitration agreement, subject to statutory conditions. These provisions concern actual legal proceedings and are not implemented by this learning simulation.\n5. Qanun-e-Shahadat Order, 1984: apply the evidence rules to proof and weight of documents and expert evidence; this booklet does not decide admissibility of any fictional exhibit. An electronic or technical record is not self-authenticating merely because it is displayed.\n\nPrimary source register: Pakistan Code, Ministry of Law and Justice, Contract Act, 1872: https://pakistancode.gov.pk/english/UY2FqaJw2-apaUY2Fqa-a50%3D-con-84-sg-jjjjjjjjjjjjj ; Arbitration Act, 1940 official Pakistan Code PDF: https://pakistancode.gov.pk/pdffiles/administrator0a802e3468735238090ceede22ccfd11.pdf ; Qanun-e-Shahadat Order, 1984 official Pakistan Code PDF: https://pakistancode.gov.pk/pdffiles/administrator32b2d132138b421a65ab547a15ecd6ae.pdf . Pakistan Code labels these instruments under review. Verify the applicable text, amendments, territorial rules and court procedure before external legal use.\n\nNo judicial precedent is included in this bundle because no case authority has been independently verified for the specific propositions in this dispute. No citation or holding should be invented."
+    },
+    {
+      "id": "EX-30",
+      "title": "Student Preparation Workbook",
+      "date": "2026-09-10",
+      "document_type": "student_workbook",
+      "description": "Structured preparation prompts for either party; encourages students to construct their own case without supplying a winning script.",
+      "content": "PREPARATION WORKBOOK — LEVEL 4\n\nA. Contract map: identify the signed scope, performance criterion, acceptance prerequisites, variation mechanism, notice term, payment trigger, cap and arbitration clause. Mark the source document and clause for every proposition.\n\nB. Delay analysis: prepare a dated event table. Separate (i) five-day restricted access, (ii) method-statement approval, (iii) vendor mapping, (iv) CR-07, (v) contractor work and (vi) test date. Ask which activities were on the critical path, what float existed, what work could proceed concurrently, and which records support each inference. Do not calculate a 12-day extension solely from the requested number.\n\nC. Technical examination: ask who generated each timestamp, whether clocks were synchronised, what the event labels mean, whether network transit is included, whether the raw logs survive, and what would make a repeat test reproducible. Separate what a witness saw from what an engineer infers.\n\nD. Quantum: independently recompute every amount. Test the PKR 450,000 daily rate, the 31-day period, the PKR 2.10 million invoice and the PKR 2.37 million forecast. Address mitigation and the cap. For the counterclaim, test the milestone trigger and authority for 56 hours.\n\nE. Procedure: identify the arbitration clause, negotiation step, notice date, requested appointment and missing procedural records. State which questions belong to an arbitrator and which may arise before a competent court; do not claim that this educational panel has jurisdiction.\n\nF. Advocacy: prepare a concise theory, strongest supporting document, most important weakness, a fair answer to the other side's strongest point, and a proportionate remedy. No completed winning script is supplied."
+    }
+  ],
+  "financial_summary": {
+    "currency": "PKR",
+    "contract_price": 84000000,
+    "payments_recorded": 46200000,
+    "milestone_1": 16800000,
+    "milestone_2": 29400000,
+    "milestone_3_full": 29400000,
+    "milestone_3_slice_claimed": 5880000,
+    "milestone_4": 8400000,
+    "owner_overhead_claim": 13950000,
+    "temporary_monitoring_and_retest_claim": 2100000,
+    "forecast_opportunity_claim": 2370000,
+    "owner_total_claim": 18420000,
+    "additional_engineering_hours": 56,
+    "additional_engineering_hourly_rate": 7500,
+    "additional_engineering_claim": 420000,
+    "respondent_counterclaim": 6300000,
+    "delay_compensation_cap": 8400000,
+    "reconciliation_note": "Contract price: 16,800,000 + 29,400,000 + 29,400,000 + 8,400,000 = 84,000,000. Recorded payments: 16,800,000 + 29,400,000 = 46,200,000. Owner claim: (31 × 450,000) + 2,100,000 + 2,370,000 = 18,420,000. Counterclaim: 5,880,000 + (56 × 7,500) = 6,300,000. Arithmetic reconciles; entitlement, causation and any application of the contractual cap remain disputed."
+  },
+  "witnesses": [
+    {
+      "id": "wit-1",
+      "name": "Farah Memon",
+      "role": "Project Director for Sahra-9",
+      "party": "Sahra-9 Storage Company (Pvt.) Ltd",
+      "background": "Negotiated the project scope, sent CR-07 and issued the defect notice. She has direct knowledge of owner communications and commercial priorities, but did not operate the controller or perform a critical-path calculation.",
+      "statement_summary": "She says CR-07 requested review and price/schedule impact before work. She can identify what was discussed and what she approved, but her recollection must be compared with the signed variation clause and email chain. Her employer seeks relief.",
+      "personal_knowledge_boundaries": [
+        "Did not operate the controller or calculate the engineer?s delay model."
+      ],
+      "uncertainties": [
+        "Her emails show a request for price/programme review; whether CR-07 was an agreed variation remains disputed."
+      ],
+      "interest": "Her employer seeks a remedy; her own emails are part of the record."
+    },
+    {
+      "id": "wit-2",
+      "name": "Raza Ali",
+      "role": "Implementation Manager for Nivara",
+      "party": "Nivara Controls (Pvt.) Ltd",
+      "background": "Supervised controller configuration and prepared the selected-log root-cause note. He saw the Nivara console capture but did not control the owner's export, the third-party system or its clock.",
+      "statement_summary": "He attributes the timestamp difference to clock-source mismatch and a retry and says the test was not valid. He cannot establish which timestamp is contractually authoritative without the missing interface specification and synchronized records. His employer faces a payment claim.",
+      "personal_knowledge_boundaries": [
+        "Did not control the owner export or the third-party system source clock."
+      ],
+      "uncertainties": [
+        "The interface clock was unstable; he cannot establish which clock was authoritative."
+      ],
+      "interest": "His employer has a financial interest in the outcome."
+    },
+    {
+      "id": "wit-3",
+      "name": "Mehwish Khan",
+      "role": "Site Engineer for Sahra-9",
+      "party": "Sahra-9 Storage Company (Pvt.) Ltd",
+      "background": "Maintained the site access and permit records and attended the 31 August test. She did not decide commercial variations or calculate losses.",
+      "statement_summary": "She can explain when access was restricted, the method-statement status and what she observed during testing. She cannot say whether a delay controlled project completion without schedule analysis and cannot independently validate either system clock.",
+      "personal_knowledge_boundaries": [
+        "Cannot establish which clock was authoritative or quantify critical-path delay."
+      ],
+      "uncertainties": [
+        "The site acceptance test record was incomplete and no agreed clock comparison is attached."
+      ],
+      "interest": "Can explain the site log and why she withheld acceptance; does not decide contractual responsibility."
+    },
+    {
+      "id": "wit-4",
+      "name": "Kamran Siddiqui",
+      "role": "Finance Manager for Sahra-9",
+      "party": "Sahra-9 Storage Company (Pvt.) Ltd",
+      "background": "Prepared the blended overhead worksheet and reviewed the temporary monitoring invoice. The opportunity-loss figure was supplied by the commercial team.",
+      "statement_summary": "He can explain the ledger entries and the basis of the daily rate. He cannot establish technical causation, whether costs were incremental, or whether the forecast opportunity would have become a transaction.",
+      "personal_knowledge_boundaries": [
+        "Can explain accounting sources but cannot establish that a cost was legally caused by breach."
+      ],
+      "uncertainties": [
+        "The forecast opportunity figure came from the commercial team and is not a realized receipt."
+      ],
+      "interest": "Prepared financial materials for Sahra-9 and should distinguish source records from legal conclusions."
+    },
+    {
+      "id": "wit-5",
+      "name": "Engr. Saira Qureshi",
+      "role": "Independent Controls Engineer",
+      "party": "Independent",
+      "background": "Reviewed only selected timing extracts, the test sheet and Nivara's note. She did not inspect the site, receive raw logs, or act as a contract administrator.",
+      "statement_summary": "Her opinion is that the records cannot be reconciled from the supplied materials and that a controlled repeat requires synchronized clocks and preserved logs. She offers no legal opinion on acceptance, breach or damages and cannot identify which party caused the delay.",
+      "personal_knowledge_boundaries": [
+        "Did not visit the site, examine raw logs, or decide the contract."
+      ],
+      "uncertainties": [
+        "Her technical opinion is limited by selected records and stated assumptions."
+      ],
+      "interest": "Independent controls engineer whose opinion is limited to the technical scope in EX-23."
+    }
+  ],
+  "legal_issues": [
+    "What are the contractual meaning and effect of the 31 August target, acceptance conditions, notice obligations and written variation mechanism?",
+    "Did the access restriction, late interface information, CR-07, contractor readiness or several concurrent events cause critical delay, and what records support each causal finding?",
+    "Was the 31 August acceptance test valid under Schedule A, and what weight can be given to the conflicting 1.42-second and 1.71-second extracts without synchronized raw data?",
+    "Did Nivara give a compliant extension notice, and did the unsigned working forecast alter the contract?",
+    "Did the site acceptance milestone become due, and was the 56-hour additional engineering claim authorised?",
+    "Which owner loss heads satisfy contractual causation and proof requirements, were they mitigated, and does the PKR 8,400,000 cap apply?",
+    "Does the written arbitration agreement cover the disputes, and were the contractual pre-reference steps satisfied? What court procedure, if any, is distinct from the arbitral merits?"
+  ],
+  "party_positions": [
+    "Claimant: the signed criteria and test record show acceptance was not established; no signed variation moved the target; Nivara must cure and bear proven, foreseeable, mitigated loss within the contract's terms.",
+    "Respondent: restricted access, incomplete third-party mapping and requested additions affected the critical path; the test did not use an agreed clock and is not valid; the milestone and documented extra engineering are payable, while owner loss is overstated and partly speculative."
+  ],
+  "requested_remedies": [
+    "Claimant requests a finding on contractual non-acceptance and breach, a jointly controlled corrective retest, reasonable proven costs, and rejection of the counterclaim unless its conditions and authority are established.",
+    "Respondent requests a finding that the test and delay are not attributable solely to Nivara, payment of amounts properly due, an extension for excusable delay, and rejection or reduction of unsupported loss heads."
+  ],
+  "legal_authorities": [
+    {
+      "id": "law-contract-act-1872-s55",
+      "title": "Contract Act, 1872, section 55",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/english/UY2FqaJw2-apaUY2Fqa-a50%3D-con-84-sg-jjjjjjjjjjjjj",
+      "source_type": "primary_authority",
+      "effective_date": "1872; applicable amendments and territorial application require current counsel/source check",
+      "verified_summary": "Addresses failure to perform at or before a fixed time where time was intended to be essential and where it was not. Application depends on the parties' contract and circumstances.",
+      "relevance": "The signed schedule supplies a target date but the agreement does not expressly state in the extract that time is of the essence; the student must interpret the full text and conduct."
+    },
+    {
+      "id": "law-contract-act-1872-s73",
+      "title": "Contract Act, 1872, section 73",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/english/UY2FqaJw2-apaUY2Fqa-a50%3D-con-84-sg-jjjjjjjjjjjjj",
+      "source_type": "primary_authority",
+      "effective_date": "1872; applicable amendments and territorial application require current counsel/source check",
+      "verified_summary": "Provides compensation for loss or damage caused by breach that naturally arose in the usual course or was within the parties' contemplation, and excludes remote and indirect loss.",
+      "relevance": "Supports analysis of overhead, temporary monitoring and forecast opportunity loss without presuming the pleaded amounts are recoverable."
+    },
+    {
+      "id": "law-contract-act-1872-s74",
+      "title": "Contract Act, 1872, section 74",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/english/UY2FqaJw2-apaUY2Fqa-a50%3D-con-84-sg-jjjjjjjjjjjjj",
+      "source_type": "primary_authority",
+      "effective_date": "1872; applicable amendments and territorial application require current counsel/source check",
+      "verified_summary": "Where a sum is named or a stipulation operates by way of penalty, the injured party may receive reasonable compensation not exceeding the amount named or penalty stipulated.",
+      "relevance": "The agreement's PKR 8,400,000 cap needs careful construction; the section does not make a named amount automatically payable."
+    },
+    {
+      "id": "law-arbitration-act-1940-s2a",
+      "title": "Arbitration Act, 1940, section 2(a)",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/pdffiles/administrator0a802e3468735238090ceede22ccfd11.pdf",
+      "source_type": "primary_authority",
+      "effective_date": "1940; official Pakistan Code copy is marked under review",
+      "verified_summary": "Defines an arbitration agreement as a written agreement to submit present or future differences to arbitration.",
+      "relevance": "EX-24 is a signed written arbitration clause, but the student must examine scope and procedural conditions rather than treating it as an award or appointment."
+    },
+    {
+      "id": "law-arbitration-act-1940-s34",
+      "title": "Arbitration Act, 1940, section 34",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/pdffiles/administrator0a802e3468735238090ceede22ccfd11.pdf",
+      "source_type": "primary_authority",
+      "effective_date": "1940; official Pakistan Code copy is marked under review",
+      "verified_summary": "Addresses a court's power to stay legal proceedings in a matter covered by an arbitration agreement, subject to statutory requirements.",
+      "relevance": "Separates court procedure from the arbitral merits. This fictional bundle contains no court proceeding or stay application."
+    },
+    {
+      "id": "law-qso-1984",
+      "title": "Qanun-e-Shahadat Order, 1984",
+      "jurisdiction": "Pakistan",
+      "authority_status": "primary_source_verified_text_opened",
+      "source_url": "https://pakistancode.gov.pk/pdffiles/administrator32b2d132138b421a65ab547a15ecd6ae.pdf",
+      "source_type": "primary_authority",
+      "effective_date": "1984, last-amended date displayed in official PDF metadata; verify current version and any applicable rules",
+      "verified_summary": "Pakistan's evidence framework is relevant to proof and evaluation of documentary and expert material. This case note does not assert that any fictional record is admitted or authentic.",
+      "relevance": "Students should test the source, completeness, authorship, timing and limitations of the console export, owner export and technical opinion."
+    }
+  ],
+  "legal_authorities_status": "Statutory instruments and the listed sections were checked against Pakistan Code primary-source pages/PDFs on 27 December 2026. Pakistan Code marks the Arbitration Act copy under review and should be checked for current amendments and territorial application before external legal use. No judicial precedent is included because a case-specific holding was not independently verified. This is an educational source map, not legal advice.",
+  "student_preparation_guide": {
+    "overview": "A complex project delay and commissioning dispute about contract interpretation, a disputed change request, site access, technical measurement, payment triggers, causation and a domestic arbitration clause. Prepare either party fairly.",
+    "document_scope_note": "All parties, locations, project details, documents, logs and figures are fictional. An exhibit being available in the case file does not mean it has been tendered or admitted. The digital records are extracts with stated provenance limits.",
+    "preparation_questions": [
+      "Which signed document fixes the scope, acceptance criteria, target date, notice requirements and variation mechanism? What does each clause leave unresolved?",
+      "What evidence shows the 5–9 August access restriction affected the critical path, and what evidence cuts the other way?",
+      "Does the 17 August working forecast satisfy any contractual extension or variation requirement?",
+      "What additional records would be required to reconcile 1.42 seconds with 1.71 seconds? Can either witness make the missing clock-source fact certain?",
+      "How should the test sheet's eight passes, one exceedance and one incomplete scenario be weighed against the contract's 95% threshold and other acceptance conditions?",
+      "Which parts of PKR 18.42 million are actual, incremental and linked to delay? How should the PKR 8.4 million cap be interpreted?",
+      "What contract condition makes the PKR 5.88 million milestone payable? Is the PKR 420,000 engineering work authorised?",
+      "What does the written arbitration clause require before an arbitration reference, and what is outside the Courtly simulation's procedural role?"
+    ]
+  },
+  "student_case_materials": [
+    {
+      "title": "Signed Agreement and Schedules A–D",
+      "source_status": "Fictional contract extracts; signed terms identified",
+      "summary": "Scope, 31 August target, technical acceptance criteria, payment milestones, change control, notices, delay cap and Karachi arbitration clause."
+    },
+    {
+      "title": "Programme and access record",
+      "source_status": "Fictional project records; critical path not independently established",
+      "summary": "Baseline programme, access log, method-statement dates, working forecast and progress report. A forecast is not a signed extension."
+    },
+    {
+      "title": "Test and technical records",
+      "source_status": "Fictional extracts with disclosed limitations",
+      "summary": "FAT summary, SAT witness sheet, conflicting timestamp extracts, Nivara selected-log note and independent limited review. Full interface spec and raw logs are absent."
+    },
+    {
+      "title": "Claim and counterclaim",
+      "source_status": "Fictional pleaded figures; disputed",
+      "summary": "Owner claims PKR 18,420,000. Nivara counterclaims PKR 6,300,000. Arithmetic reconciles; contractual entitlement and causation do not follow from arithmetic alone."
+    },
+    {
+      "title": "Witness statements",
+      "source_status": "Five fictional witnesses with defined knowledge limits",
+      "summary": "Project director, implementation manager, site engineer, finance manager and independent controls engineer."
+    },
+    {
+      "title": "Legal source note",
+      "source_status": "Primary Pakistani statutes linked; no unverified case citations",
+      "summary": "Contract Act, 1872 ss 55, 73 and 74; Arbitration Act, 1940 ss 2(a) and 34; Qanun-e-Shahadat Order, 1984 source framework. Check current legal text and jurisdiction."
+    }
+  ],
+  "bundle_validation": {
+    "case_version": "pk-v1",
+    "document_count": 30,
+    "witness_count": 5,
+    "all_document_bodies_present": true,
+    "document_ids_unique": true,
+    "witness_ids_unique": true,
+    "financial_arithmetic_reconciles": true,
+    "deliberate_disputes_listed": true,
+    "fictional_disclaimer_present": true,
+    "instructor_only_content_in_student_bundle": false,
+    "narrative_target_met": false,
+    "validation_note": "JSON parses. Document IDs and witness IDs are unique, all 30 exhibits have body text, and the PKR totals reconcile. Main dossier measured 4,059 words excluding exhibits. The forecast, test, notice and hearing dates were checked against the chronology; complete native programme and raw telemetry are deliberately absent and clearly stated."
+  }
+}

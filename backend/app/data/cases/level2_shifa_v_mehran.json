@@ -1,0 +1,126 @@
+{
+  "slug": "level2_shifa_v_mehran",
+  "title": "Shifa Medical Supplies v. Mehran Instruments",
+  "jurisdiction": "Fictional educational simulation applying the laws of Pakistan",
+  "domain_slug": "sale_of_goods",
+  "level_number": 2,
+  "difficulty": "intermediate",
+  "fictional": true,
+  "case_version": "pk-v1",
+  "case_reference": "COURTLY/L2/SMS-v-MI/2026",
+  "supersedes_note": "Pakistani-law version seeded under a NEW slug alongside the original level2_caldera_medical_supply, which is preserved unchanged so historical hearings keep their facts.",
+  "location": "Lahore and Karachi, Pakistan",
+  "practice_area": "Sale of Goods and Commercial Contract Law",
+  "summary": "A Lahore medical-equipment distributor bought 500 vaccine cold-chain temperature monitors from a Karachi manufacturer for PKR 19,000,000. Delivery arrived twelve days late and the buyer's intake check recorded forty-six units outside the stated +/- 0.5 degree Celsius calibration tolerance. The parties dispute whether the units conformed when risk passed, whether the buyer's own tests were reliable, and whether replacement, recalibration, or a limited refund is the proportionate remedy. Consequential losses are claimed but only partly evidenced.",
+  "learning_objectives": [
+    "Identify the contractual quality requirement (the stated calibration tolerance) and classify it as a condition or a warranty on the supplied terms.",
+    "Distinguish defective performance from ordinary commercial risk, including the effect of an ex-works dispatch term on when risk passes.",
+    "Weigh inspection evidence (dispatch vs intake) when the underlying reference-instrument certificate and raw measurements are absent.",
+    "Separate proven direct loss from speculative consequential loss and address mitigation.",
+    "Construct a proportionate remedy argument supported by internally consistent PKR figures."
+  ],
+  "parties": [
+    {"id": "party-1", "name": "Shifa Medical Supplies (Pvt.) Ltd", "role": "Claimant", "counsel": "Claimant Counsel", "description": "A fictional Lahore-based distributor of medical and cold-chain equipment. It ordered 500 handheld vaccine temperature monitors for onward supply to healthcare buyers. It says forty-six units failed the agreed calibration tolerance at intake and that the twelve-day delay disrupted an onward supply commitment. Its consequential-loss figure is pleaded but only partly supported by the record."},
+    {"id": "party-2", "name": "Mehran Instruments (Pvt.) Ltd", "role": "Defendant", "counsel": "Defendant Counsel", "description": "A fictional Karachi-based manufacturer of precision instruments. It says the monitors passed dispatch inspection at its Karachi facility, that the contract was ex-works so risk passed at dispatch, and that the buyer's intake test method and the ~1,200 km road transport to Lahore are not accounted for. It offered recalibration of the forty-six units and argues that replacement of the whole shipment and the claimed downstream losses are unsupported."}
+  ],
+  "agreed_facts": [
+    "On 10 February 2026, Shifa Medical Supplies (Pvt.) Ltd issued Purchase Order PO-SMS-2026-114 to Mehran Instruments (Pvt.) Ltd for 500 handheld vaccine cold-chain temperature monitors at PKR 38,000 per unit, a total contract value of PKR 19,000,000.",
+    "The signed order documents state a calibration tolerance of plus or minus 0.5 degrees Celsius and a delivery deadline of 15 March 2026.",
+    "Shifa paid a 30 percent advance of PKR 5,700,000 on order; the 70 percent balance of PKR 13,300,000 was payable within 30 days of delivery.",
+    "The shipment was received at Shifa's Lahore warehouse on 27 March 2026, twelve days after the stated deadline.",
+    "Shifa's receiving and calibration log dated 28 March 2026 recorded forty-six monitors outside the stated plus or minus 0.5 degree tolerance.",
+    "Mehran offered to recalibrate the forty-six identified units; the parties did not agree a final remedy before this proceeding."
+  ],
+  "disputed_facts": [
+    "Whether the contract was on ex-works Karachi terms so that risk in the goods passed to Shifa at dispatch, or whether Mehran bore the condition of the goods until delivery in Lahore.",
+    "Whether Shifa's intake test used a properly calibrated reference instrument and reliably measured the units' condition on arrival; the reference-instrument certificate and raw measurements are not in the supplied record.",
+    "Whether the ~1,200 km road transport from Karachi to Lahore could have affected calibration after dispatch.",
+    "Whether the later retest followed Mehran's recalibration and whether it shows the units conformed when delivered.",
+    "Whether the twelve-day delay caused any specific onward loss; the onward supply commitment extract is incomplete and the lost-margin figure is not fully proven.",
+    "Whether the claimed storage and standby cost of PKR 180,000 was caused by Mehran's delay or by Shifa's own handling."
+  ],
+  "chronology": [
+    {"date": "2026-02-10", "event": "Purchase Order PO-SMS-2026-114 and product specification signed (PKR 19,000,000; tolerance +/- 0.5 C)", "status": "agreed"},
+    {"date": "2026-02-12", "event": "Shifa pays 30 percent advance of PKR 5,700,000", "status": "agreed"},
+    {"date": "2026-03-15", "event": "Stated delivery deadline", "status": "agreed"},
+    {"date": "2026-03-20", "event": "Mehran dispatch inspection at Karachi records conformity (method and sampling disputed)", "status": "agreed record; reliability disputed"},
+    {"date": "2026-03-27", "event": "Shipment received at Lahore warehouse, twelve days late", "status": "agreed"},
+    {"date": "2026-03-28", "event": "Shifa intake log records forty-six units outside tolerance", "status": "agreed record; test reliability disputed"},
+    {"date": "2026-03-30", "event": "Shifa complaint letter to Mehran demanding replacement and delay loss", "status": "agreed"},
+    {"date": "2026-04-03", "event": "Mehran response letter; offers recalibration of the forty-six units", "status": "agreed"},
+    {"date": "2026-04-10", "event": "Post-recalibration retest summary reports tested units within tolerance (pre-recalibration condition not established)", "status": "agreed record; significance disputed"}
+  ],
+  "documents": [
+    {"id": "EX-01", "title": "Case Brief", "date": "2026-04-20", "description": "Fictional educational brief: overview of the dispute, the parties, the issues for determination, and the student's assigned role for Claimant or Defendant. Not legal authority."},
+    {"id": "EX-02", "title": "Commercial Supply Agreement", "date": "2026-02-10", "description": "Fictional exhibit summary: framework supply agreement between Shifa and Mehran. The supplied summary references an ex-works Karachi delivery basis and a quality specification but does not reproduce a full acceptance or exclusion-of-liability clause."},
+    {"id": "EX-03", "title": "Purchase Order PO-SMS-2026-114", "date": "2026-02-10", "description": "Fictional exhibit summary: 500 monitors at PKR 38,000 each (PKR 19,000,000), delivery deadline 15 March 2026, tolerance +/- 0.5 C, 30/70 payment split."},
+    {"id": "EX-04", "title": "Product Specification Schedule", "date": "2026-02-10", "description": "Fictional exhibit summary: model, measurement range, and the +/- 0.5 C calibration tolerance. Does not state the test method to be used on intake."},
+    {"id": "EX-05", "title": "Commercial Invoice", "date": "2026-03-20", "description": "Fictional exhibit summary: tax invoice for PKR 19,000,000 with line items for 500 units. Confirms contract value; does not establish the condition of any unit."},
+    {"id": "EX-06", "title": "Advance Payment Receipt", "date": "2026-02-12", "description": "Fictional exhibit summary: receipt for the 30 percent advance of PKR 5,700,000, leaving a balance of PKR 13,300,000."},
+    {"id": "EX-07", "title": "Dispatch Inspection Report (Karachi)", "date": "2026-03-20", "description": "Fictional exhibit summary: Mehran QA report stating the shipment met specification at dispatch. The sampling size and whether all 500 units were individually tested are not stated."},
+    {"id": "EX-08", "title": "Goods Received Note / Delivery Confirmation", "date": "2026-03-27", "description": "Fictional exhibit summary: Lahore warehouse confirmation of receipt on 27 March 2026. Establishes the date of delivery, not the condition of the goods."},
+    {"id": "EX-09", "title": "Receiving and Calibration Log", "date": "2026-03-28", "description": "Fictional exhibit summary: intake log listing forty-six units outside tolerance. The reference-instrument certificate, full measurements, and test protocol are not supplied; reliability is disputed."},
+    {"id": "EX-10", "title": "Defective Units Register", "date": "2026-03-28", "description": "Fictional exhibit summary: serial numbers of the forty-six flagged units. Links the log entries to identified units; does not establish cause of deviation."},
+    {"id": "EX-11", "title": "Buyer Complaint Letter", "date": "2026-03-30", "description": "Fictional exhibit summary: Shifa's letter asserting breach, demanding replacement of the forty-six units and compensation for delay. A pleading-style assertion, not proof."},
+    {"id": "EX-12", "title": "Seller Response Letter", "date": "2026-04-03", "description": "Fictional exhibit summary: Mehran's reply relying on dispatch conformity and the ex-works term, and offering recalibration of the forty-six units."},
+    {"id": "EX-13", "title": "Recalibration Proposal Email", "date": "2026-04-03", "description": "Fictional exhibit summary: Mehran's proposal to recalibrate the identified units. Does not establish that Shifa accepted or that recalibration was completed."},
+    {"id": "EX-14", "title": "Post-Recalibration Retest Summary", "date": "2026-04-10", "description": "Fictional exhibit summary: later summary reporting tested units within tolerance after adjustment. Does not establish their condition before recalibration or include raw measurements."},
+    {"id": "EX-15", "title": "Onward Supply Commitment Extract", "date": "2026-02-18", "description": "Fictional exhibit summary: partial extract of Shifa's onward supply arrangement for 300 units to a healthcare buyer. The extract is incomplete; the agreed onward price and whether the order was actually reduced are not fully evidenced."},
+    {"id": "EX-16", "title": "Storage and Standby Cost Invoice", "date": "2026-03-29", "description": "Fictional exhibit summary: invoice for PKR 180,000 (twelve days at PKR 15,000 per day) said to arise from the late delivery. Causation is disputed."},
+    {"id": "EX-17", "title": "Statement of Claim", "date": "2026-04-20", "description": "Fictional pleading summary: Shifa's claim for replacement or refund of the forty-six units (PKR 1,748,000), delay standby cost (PKR 180,000), and lost onward margin (PKR 960,000)."},
+    {"id": "EX-18", "title": "Written Defence", "date": "2026-04-28", "description": "Fictional pleading summary: Mehran's defence relying on dispatch conformity, the ex-works term, proportionate recalibration, and the buyer's failure to prove or mitigate consequential loss."}
+  ],
+  "financial_summary": {
+    "currency": "PKR",
+    "contract_value": 19000000,
+    "unit_price": 38000,
+    "units_ordered": 500,
+    "advance_paid": 5700000,
+    "balance_outstanding": 13300000,
+    "nonconforming_units": 46,
+    "direct_claim_nonconforming": 1748000,
+    "delay_standby_claim": 180000,
+    "consequential_margin_claim": 960000,
+    "total_pleaded_claim": 2888000,
+    "reconciliation_note": "500 x 38,000 = 19,000,000 (advance 5,700,000 + balance 13,300,000). Direct 46 x 38,000 = 1,748,000. Standby 12 days x 15,000 = 180,000. Consequential 300 units x 3,200 margin = 960,000. Pleaded total 1,748,000 + 180,000 + 960,000 = 2,888,000. The standby and consequential figures are disputed on causation and proof; they are the student's damages exercise, not established facts."
+  },
+  "witnesses": [
+    {"id": "wit-1", "name": "Ayesha Tariq", "role": "Shifa Procurement and Receiving Manager (Lahore)", "background": "Issued the purchase order and supervised the intake inspection; maintains the receiving and calibration log. She did not manufacture the monitors and did not personally verify the calibration certificate of the reference instrument used at intake.", "statement_summary": "She can describe the order terms, the twelve-day late delivery, the intake process and the forty-six log entries, and the complaint sent to Mehran. She cannot establish the units' internal cause of deviation, the condition at dispatch, or the final quantum of any lost onward margin."},
+    {"id": "wit-2", "name": "Imran Shah", "role": "Mehran Quality Assurance Officer (Karachi)", "background": "Signed the dispatch inspection report and participated in the recalibration offer and retest. He was not present at Shifa's Lahore intake test.", "statement_summary": "He can explain the dispatch inspection, the ex-works dispatch handling, and the later recalibration and retest summary. He cannot personally say what condition each monitor was in on arrival in Lahore or validate Shifa's intake test equipment."},
+    {"id": "wit-3", "name": "Dr. Sana Malik", "role": "Independent Technical Inspector (calibration)", "background": "A fictional independent calibration specialist who reviewed a sample of units and the available records after the dispute arose. She did not test the units on arrival in Lahore and did not witness dispatch.", "statement_summary": "She can explain calibration method, the limits of testing without the original reference-instrument certificate, and that road transport can in principle affect sensitive instruments. Her evidence is opinion on method and limitations, expressly distinguished from direct factual observation; she offers no view on which party's account is true."}
+  ],
+  "legal_issues": [
+    "Whether the stated +/- 0.5 C calibration tolerance was a contractual condition or a warranty on the supplied terms, and what remedy follows from the agreed twelve-day delay.",
+    "Whether, on the ex-works term, risk in the goods passed to Shifa at dispatch in Karachi, and who bears any deviation arising during transport to Lahore.",
+    "What weight the intake log and later retest should carry when the reference-instrument certificate, raw measurements, and full dispatch sampling are absent.",
+    "Whether replacement, recalibration, or a limited refund is the proportionate remedy for the forty-six units, and whether the claimed consequential loss is proven, causally connected, and mitigated."
+  ],
+  "party_positions": [
+    "Claimant position: the written tolerance and intake log support a remedy for the forty-six nonconforming units; the twelve-day delay is a further contractual breach that caused standby cost and disrupted an onward supply, and Mehran bore the condition of the goods on delivery.",
+    "Defendant position: the goods passed dispatch inspection and risk passed ex-works at Karachi; the intake test method is not established and transport is unaccounted for; recalibration is a proportionate response, and the consequential losses are unproven and were not mitigated."
+  ],
+  "requested_remedies": [
+    "Claimant requests replacement or refund for the forty-six identified units (PKR 1,748,000), the delay standby cost (PKR 180,000), and lost onward margin (PKR 960,000), a pleaded total of PKR 2,888,000.",
+    "Defendant asks the Court to find risk passed at dispatch, to limit any relief to proportionate recalibration of the forty-six units, and to reject the standby and consequential claims as unproven and unmitigated."
+  ],
+  "legal_authorities": [],
+  "legal_authorities_status": "PENDING VERIFICATION. No statutory section, article, or judicial citation will be written into this case until it is confirmed against a primary Pakistani source in COURTLY_LEGAL_SOURCES_REGISTER.md. The framework statutes expected to be relevant are the Contract Act 1872 and the Sale of Goods Act 1930 (conditions and warranties, sale by description, implied quality and fitness, examination and acceptance of goods, buyer's right to reject, and remedies including compensation for breach and mitigation), but the exact verified sections are to be attached here, not invented.",
+  "student_preparation_guide": {
+    "overview": "This fictional Pakistani sale-of-goods exercise turns on a written calibration tolerance, an agreed twelve-day late delivery, an ex-works delivery term, and competing dispatch and intake test records. The record deliberately omits the reference-instrument certificate, raw measurements, full dispatch sampling, and the complete onward supply terms.",
+    "document_scope_note": "All exhibits are fictional summaries prepared for this learning exercise; they are not real commercial records or legal authority. Tendering an exhibit is not the same as judicial admission, and an unadmitted or rejected document is not evidence.",
+    "preparation_questions": [
+      "On the supplied terms, is the +/- 0.5 C tolerance a condition or a warranty, and why does the classification matter to the remedy?",
+      "When did risk pass under an ex-works term, and how does that affect who must prove the condition of the goods on delivery?",
+      "What foundation would make the intake log and the retest reliable, and what is missing from the record?",
+      "Which heads of the PKR 2,888,000 claim are genuinely proven, and which are speculative or unmitigated?",
+      "Which witness has personal knowledge of each test, and where does opinion begin?"
+    ]
+  },
+  "student_case_materials": [
+    {"title": "Order, specification and payment", "source_status": "Fictional exhibit summary", "summary": "500 monitors at PKR 38,000 (PKR 19,000,000 total), 15 March 2026 deadline, +/- 0.5 C tolerance, 30 percent advance (PKR 5,700,000) and 70 percent balance (PKR 13,300,000). No full acceptance or exclusion clause is supplied."},
+    {"title": "Chronology", "source_status": "Agreed facts and identified disputed entries", "summary": "Order 10 Feb; advance 12 Feb; deadline 15 Mar; dispatch inspection 20 Mar; receipt 27 Mar (twelve days late); intake log 28 Mar; complaint 30 Mar; recalibration offer 3 Apr; retest 10 Apr. Risk passing, test reliability, transport effect, and consequential loss remain disputed."},
+    {"title": "Evidence index", "source_status": "Fictional bundle descriptions only", "summary": "EX-01 to EX-18 span the brief, supply agreement, purchase order, specification, invoice, advance receipt, dispatch and intake reports, defective-units register, complaint and response letters, recalibration proposal and retest, onward-commitment extract, storage invoice, and the pleadings. Summaries are not the full underlying documents."},
+    {"title": "Financial loss exercise", "source_status": "Reconciled figures with disputed heads marked", "summary": "Direct 46 x 38,000 = PKR 1,748,000; standby 12 x 15,000 = PKR 180,000 (causation disputed); consequential 300 x 3,200 = PKR 960,000 (quantum and causation disputed); pleaded total PKR 2,888,000. The student must distinguish proven from speculative loss."},
+    {"title": "Witness statements", "source_status": "Fictional statement summaries", "summary": "Ayesha Tariq (Shifa) describes intake records but not instrument validation, dispatch condition, or onward quantum. Imran Shah (Mehran) describes dispatch and recalibration, not the delivered condition. Dr. Sana Malik gives method/limitations opinion only, not factual observation of these units on arrival."}
+  ]
+}

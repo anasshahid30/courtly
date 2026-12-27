@@ -354,33 +354,14 @@ def test_guest_jwt_session_binding_rejects_other_session():
 
 def test_guest_cannot_start_pro_level_session():
     """Guests have default Free access to Levels 1–2, not Pro-only Level 3."""
-    from app.db import SessionLocal
-    from app.models import Case
     from app.seed import seed
 
     seed()
-    db = SessionLocal()
-    try:
-        if not db.query(Case).filter(Case.slug == "level_3_demo").first():
-            db.add(
-                Case(
-                    slug="level_3_demo",
-                    title="Level 3 Test Case",
-                    jurisdiction="Demo",
-                    domain_slug="contract",
-                    level_number=3,
-                    case_json="{}",
-                )
-            )
-            db.commit()
-    finally:
-        db.close()
-
     guest = client.post("/api/v1/auth/guest").json()
     res = client.post(
         "/api/v1/sessions",
         headers={"Authorization": f"Bearer {guest['access_token']}"},
-        json={"case_slug": "level_3_demo"},
+        json={"case_slug": "level3_elmwood_partnership_pk_v1"},
     )
     assert res.status_code == 403
 

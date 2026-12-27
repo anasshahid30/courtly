@@ -1,0 +1,15 @@
+{
+  "id": "hajrashahbaz/accept-7b-merged",
+  "title": "accept-7b-merged",
+  "code_file": "accept_7b_merged.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [
+    "hajrashahbaz/convert-7b-to-gguf"
+  ]
+}

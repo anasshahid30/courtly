@@ -306,6 +306,8 @@ class JudgeService:
             rag_query,
             stage=session.current_stage,
             jurisdiction=context.case.jurisdiction,
+            case_id=context.case.slug,
+            case_version=context.case.case_version,
             timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
         )
 
@@ -582,7 +584,35 @@ class JudgeService:
                     or "repeats a saved participant sentence" in issue
                     for issue in response_violations
                 )
-                if session.current_stage != 5 and repeated_response:
+                # A safe, server-authored neutral floor-control direction can
+                # recover not only exact/near repeats but also the stage-0/1
+                # floor-control lapses that a retry failed to correct: the Judge
+                # re-inviting opening submissions after the hearing has begun, or
+                # directing the next submission to the wrong party after an
+                # exchange has occurred. For these the deterministic recovery
+                # branches below produce a correct, speaker-appropriate in-stage
+                # direction, so recovering keeps the hearing playable instead of
+                # bricking it with a 502 on every retry.
+                #
+                # Deliberately NOT recovered here (they keep their strict
+                # 502/retry contract so the validators are never masked):
+                # future-stage narration, witness-examination announcements, and
+                # the first-turn "parties already submitted" hallucination.
+                # Recovery is also only safe when no objection is pending (an
+                # objection needs a real ruling, not a floor-control direction)
+                # and never for the Stage 5 final judgment.
+                stage_awareness_violation = any(
+                    "reopens opening submissions" in issue
+                    or "directs the next submission" in issue
+                    or "recommends Opposing Counsel instead of the learner" in issue
+                    for issue in response_violations
+                )
+                if (
+                    session.current_stage != 5
+                    and pending_obj is None
+                    and not invalid_final_judgment
+                    and (repeated_response or stage_awareness_violation)
+                ):
                     if session.current_stage in (0, 1) and latest_non_judge_turn and latest_non_judge_turn.speaker_type == SPEAKER_OPPOSING_COUNSEL:
                         recovery_text = (
                             "The Court has heard the opposing submission. Student Advocate may address that response "
@@ -744,6 +774,8 @@ class JudgeService:
             rag_query,
             stage=session.current_stage,
             jurisdiction=context.case.jurisdiction,
+            case_id=context.case.slug,
+            case_version=context.case.case_version,
             timeout_seconds=rag_settings.RAG_RETRIEVAL_TIMEOUT_SECONDS,
         )
 

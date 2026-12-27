@@ -3576,9 +3576,9 @@ def test_non_foundation_unpresented_document_violation_does_not_crash_repair(mon
     from app.routes.trial import get_opposing_counsel_service
 
     token, _user_id, _user = register_learner("level2_unpresented_repair")
-    session_id = create_session_for_user(token, case_slug="level2_caldera_medical_supply")
+    session_id = create_session_for_user(token, case_slug="level2_shifa_v_mehran_pk_v2")
     headers = {"Authorization": f"Bearer {token}"}
-    submission = "Please address the agreed seven-day delivery delay and disputed calibration test."
+    submission = "Please address the agreed twelve-day delivery delay and the Independent Calibration Review — Dr Sana Malik."
     saved = client.post(
         f"/api/v1/sessions/{session_id}/turns",
         headers=headers,
@@ -3587,7 +3587,7 @@ def test_non_foundation_unpresented_document_violation_does_not_crash_repair(mon
     assert saved.status_code == 201
     invalid = json.dumps(
         {
-            "spoken_text": "The Recalibration Offer Email proves that Meridian accepted responsibility for all losses.",
+            "spoken_text": "The Independent Calibration Review — Dr Sana Malik proves that Mehran accepted responsibility for all losses.",
             "advocate_strategy": "rely_on_offer",
             "objection_raised": None,
             "next_recommended_speaker": "judge",
@@ -3604,7 +3604,7 @@ def test_non_foundation_unpresented_document_violation_does_not_crash_repair(mon
         )
         assert response.status_code == 200, response.text
         assert response.json()["generation_source"] == "deterministic_recovery"
-        assert "Recalibration Offer Email proves" not in response.json()["text"]
+        assert "proves that Mehran accepted responsibility" not in response.json()["text"]
         assert sequence.call_count == 3
     finally:
         app.dependency_overrides.pop(get_opposing_counsel_service, None)

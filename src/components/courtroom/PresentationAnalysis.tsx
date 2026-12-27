@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { Camera, CameraOff, ChevronDown, ChevronUp, Loader2, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { withTFLiteInfoFiltered, withTFLiteInfoFilteredAsync } from './mediapipe-logging.mjs';
 import { createCameraStartGate, getCoverTransform, isInferenceFresh, isLandmarkVisible, isVideoFrameEligible, mapLandmarkToCover, selectAlignedFaceLandmarks } from './presentation-camera.mjs';
 import {
@@ -333,7 +332,6 @@ export function PresentationAnalysis({ sessionId, stage = null, studentSpeaking 
       startGateRef.current.release();
       return;
     }
-    setIsExpanded(true);
     setCameraError(null);
     setLive(null);
     setLandmarkState('waiting');
@@ -351,7 +349,7 @@ export function PresentationAnalysis({ sessionId, stage = null, studentSpeaking 
         }
         return navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 20 } },
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
         });
       });
       const stream = acquired.stream;
@@ -624,30 +622,36 @@ export function PresentationAnalysis({ sessionId, stage = null, studentSpeaking 
                   : landmarkState === 'face' ? 'Face observed; upper body unavailable' : 'Upper body observed; face unavailable';
 
   return (
-    <section className="w-full min-w-0 rounded-xl border border-border bg-card/70 p-3" aria-label="Optional presentation analysis" data-testid="presentation-analysis">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xs font-semibold text-foreground">Optional Presentation Analysis</h2>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">Face, upper-body and hand landmarks run locally in this browser. Only session aggregates are kept in local browser storage; no webcam frames or full landmark history are uploaded or saved.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={cameraState === 'active' && landmarkState !== 'error' ? 'default' : 'outline'} className="text-[9px]" aria-live="polite">{trackingLabel}</Badge>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} aria-controls={`presentation-analysis-content-${sessionId}`} className="h-8 text-[11px]">
+    <section className="court-camera-live-panel" aria-label="Live camera and presentation analysis" data-testid="presentation-analysis">
+      <div className={`court-camera-viewport relative overflow-hidden ${cameraState === 'active' ? 'is-live' : 'is-off'}`}>
+        <video ref={videoRef} muted playsInline autoPlay className={`absolute inset-0 h-full w-full scale-x-[-1] object-cover ${cameraState === 'active' ? '' : 'invisible'}`} aria-label="Your live camera preview" />
+        <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full scale-x-[-1] ${cameraState === 'active' && showOverlay ? '' : 'hidden'}`} aria-hidden="true" />
+        {cameraState !== 'active' && (
+          <div className="court-camera-off-state">
+            <span className="court-camera-off-icon"><Camera className="h-5 w-5" /></span>
+            <Button type="button" size="sm" onClick={() => void startCamera()} disabled={isBusy} className="court-camera-enable">
+              {isBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Camera className="mr-1.5 h-3.5 w-3.5" />}
+              {cameraState === 'error' ? 'Try camera again' : isBusy ? 'Starting…' : 'Enable camera'}
+            </Button>
+          </div>
+        )}
+        <span className="court-camera-you">You · Advocate</span>
+        {cameraState === 'active' && <span className="court-camera-state-badge" aria-live="polite">{trackingLabel}</span>}
+      </div>
+
+      <div className="court-camera-controls">
+        <span className="court-camera-caption"><Video className="h-3.5 w-3.5" />Live camera</span>
+        <div className="court-camera-control-actions">
+          {cameraState === 'active' && <Button type="button" size="sm" variant="outline" onClick={() => stopCamera()} className="court-camera-toggle-button h-9 text-[11px]"><CameraOff className="mr-1.5 h-3.5 w-3.5" />Turn off</Button>}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} aria-controls={`presentation-analysis-content-${sessionId}`} className="court-camera-toggle-button h-9 text-[11px]">
             {isExpanded ? <ChevronUp className="mr-1.5 h-3.5 w-3.5" /> : <ChevronDown className="mr-1.5 h-3.5 w-3.5" />}
-            {isExpanded ? 'Hide camera panel' : 'Camera & delivery'}
-          </Button>
-          <Button type="button" size="sm" variant={cameraState === 'active' ? 'destructive' : 'outline'} onClick={cameraState === 'active' ? () => stopCamera() : () => void startCamera()} disabled={isBusy} className="h-8 text-[11px]">
-            {isBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : cameraState === 'active' ? <CameraOff className="mr-1.5 h-3.5 w-3.5" /> : <Camera className="mr-1.5 h-3.5 w-3.5" />}
-            {cameraState === 'active' ? 'Disable camera' : cameraState === 'error' ? 'Try camera again' : 'Enable camera'}
+            {isExpanded ? 'Hide details' : 'Delivery & settings'}
           </Button>
         </div>
       </div>
 
-      <div id={`presentation-analysis-content-${sessionId}`} hidden={!isExpanded} className={`${cameraState === 'off' || cameraState === 'error' ? 'hidden ' : ''}mt-3 grid min-w-0 gap-3`}>
-        <div className="relative aspect-video overflow-hidden rounded-lg bg-slate-950">
-          <video ref={videoRef} muted playsInline autoPlay className="absolute inset-0 h-full w-full scale-x-[-1] object-cover" aria-label="Your live camera preview" />
-          <canvas ref={canvasRef} className={`pointer-events-none absolute inset-0 h-full w-full scale-x-[-1] ${showOverlay ? '' : 'hidden'}`} aria-hidden="true" />
-        </div>
+      <div id={`presentation-analysis-content-${sessionId}`} hidden={!isExpanded} className="court-camera-details grid min-w-0 gap-3">
+        <p className="text-[10px] text-muted-foreground">Face, upper-body and hand landmarks run locally in this browser. Only session aggregates are kept in local browser storage; no webcam frames or full landmark history are uploaded or saved. Overlays are optional so you can keep a clean preview.</p>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
           <legend className="sr-only">Independent landmark overlay and tracking controls</legend>
           <label className="flex items-center gap-2"><input type="checkbox" checked={showOverlay} onChange={(event) => setShowOverlay(event.target.checked)} />Show overlays</label>
@@ -681,10 +685,7 @@ export function PresentationAnalysis({ sessionId, stage = null, studentSpeaking 
         <p className="text-[10px] text-muted-foreground">Orientation is a geometric head-direction proxy, not eye contact. Shoulder and torso measurements are camera-relative observations, not medical posture assessments. Hands outside the frame are recorded as unavailable, never as poor presentation.</p>
         {landmarkState === 'none' && <p role="status" className="text-[10px] text-amber-700 dark:text-amber-300">No face or upper-body landmarks are visible in this frame. Improve lighting or framing; detection continues automatically.</p>}
         {trackHands && handModelError && <p role="status" className="text-[10px] text-amber-700 dark:text-amber-300">{handModelError}</p>}
-      </div>
-
-      {cameraError && <p role="status" className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">{cameraError}</p>}
-      {summary?.available ? (
+        {summary?.available ? (
         <section className="mt-3 rounded-lg border border-border/70 bg-background/50 p-3" aria-label="Session presentation observations" data-testid="presentation-session-summary">
           <h3 className="text-xs font-semibold">Session-wide observation summary</h3>
           <p className="mt-1 text-[10px] text-muted-foreground">{summary.trackingDurationSeconds}s observed across {summary.sampleCount} valid inference frames · {percentage(summary.trackingCoveragePercent)} frames had visible landmarks.</p>
@@ -707,6 +708,9 @@ export function PresentationAnalysis({ sessionId, stage = null, studentSpeaking 
       ) : cameraState === 'off' && (summary?.sampleCount ?? 0) > 0 ? (
         <p className="mt-2 text-[10px] text-muted-foreground" data-testid="presentation-capture-summary">{EMPTY_SUMMARY_TEXT}</p>
       ) : null}
+      </div>
+
+      {cameraError && <p role="status" className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">{cameraError}</p>}
     </section>
   );
 }

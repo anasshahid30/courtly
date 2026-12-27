@@ -11,6 +11,13 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///" + _test_database.replace("\\"
 # The local backend may opt into Ollama for demonstrations. TestClient tests
 # must stay deterministic and offline unless a test explicitly injects a client.
 os.environ["LLM_PROVIDER"] = "mock"
+# The deployed backend may run the dedicated 7B criterion evaluator
+# (EVALUATOR_MODE=criterion_7b in backend/.env). The general TestClient suite
+# uses the deterministic mock LLM, whose responses follow the legacy scoring
+# contract, so pin legacy mode here (overriding any value loaded from .env) to
+# keep the suite isolated from the live evaluator deployment. Tests that need
+# another mode build Settings(...) directly.
+os.environ["EVALUATOR_MODE"] = "legacy"
 # Test events must not enter the real security audit log.
 os.environ["SECURITY_AUDIT_LOG_PATH"] = os.path.join(tempfile.gettempdir(), f"courtly-pytest-audit-{uuid.uuid4().hex}.log")
 

@@ -422,6 +422,9 @@ class SQLiteVectorStore:
         document_id: str | None = None,
         document_type: str | None = None,
         verification_status: str | None = None,
+        case_id: str | None = None,
+        case_version: str | None = None,
+        permitted_role: str | None = None,
         verified_pakistani_sources_only: bool = False,
         query_text: str | None = None,
         hybrid: bool = False,
@@ -443,8 +446,15 @@ class SQLiteVectorStore:
             where_clauses.append("d.domain = ?")
             params.append(domain)
         if jurisdiction:
-            where_clauses.append("d.jurisdiction = ?")
-            params.append(jurisdiction)
+            if case_id:
+                where_clauses.append(
+                    "(d.jurisdiction = ? OR json_extract(d.extra_meta, '$.case_id') = ? "
+                    "OR json_extract(d.extra_meta, '$.case_id') IS NULL)"
+                )
+                params.extend([jurisdiction, case_id])
+            else:
+                where_clauses.append("d.jurisdiction = ?")
+                params.append(jurisdiction)
         if source_type:
             where_clauses.append("d.source_type = ?")
             params.append(source_type)
@@ -460,6 +470,33 @@ class SQLiteVectorStore:
         if verification_status:
             where_clauses.append("json_extract(d.extra_meta, '$.verification_status') = ?")
             params.append(verification_status)
+        if case_id:
+            where_clauses.append(
+                "(json_extract(d.extra_meta, '$.case_id') IS NULL OR "
+                "json_extract(d.extra_meta, '$.case_id') = ?)"
+            )
+            params.append(case_id)
+        if case_version:
+            if case_id:
+                where_clauses.append(
+                    "(json_extract(d.extra_meta, '$.case_id') IS NULL OR "
+                    "(json_extract(d.extra_meta, '$.case_id') = ? AND "
+                    "json_extract(d.extra_meta, '$.case_version') = ?))"
+                )
+                params.extend([case_id, case_version])
+            else:
+                where_clauses.append("json_extract(d.extra_meta, '$.case_version') = ?")
+                params.append(case_version)
+        if permitted_role:
+            where_clauses.extend([
+                "lower(coalesce(json_extract(d.extra_meta, '$.visibility'), 'student')) "
+                "IN ('student', 'public')",
+                "(json_type(d.extra_meta, '$.permitted_roles') IS NULL OR "
+                "json_array_length(d.extra_meta, '$.permitted_roles') = 0 OR EXISTS ("
+                "SELECT 1 FROM json_each(d.extra_meta, '$.permitted_roles') "
+                "WHERE lower(value) = lower(?)))",
+            ])
+            params.append(permitted_role)
         if verified_pakistani_sources_only:
             where_clauses.extend([
                 "lower(d.jurisdiction) = 'pakistan'",

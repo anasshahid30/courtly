@@ -142,7 +142,7 @@ test('HTTP service barrel exports a callable report method that requests the per
 
 test('performance page catches synchronous service-export errors as report failures', async () => {
   const source = read('../../../app/performance/page.tsx');
-  assert.match(source, /Promise\.resolve\(\)\.then\(\(\) => httpCourtroomService\.getReportOrThrow\(String\(sessionId\)\)\)/);
+  assert.match(source, /Promise\.resolve\(\)\s*\.then\(\(\) => httpCourtroomService\.getReportOrThrow\(String\(sessionId\)\)\)/);
 
   const unavailableService = {};
   await assert.rejects(
@@ -166,7 +166,7 @@ test('real courtroom supports confirmed early evaluation and navigates with the 
   assert.match(handler, /window\.confirm\(/);
   assert.match(handler, /activeBackendSessionId \|\| !getAuthToken\(\)/);
   assert.match(handler, /setIsEarlyEvaluationPending/);
-  assert.ok(handler.indexOf('await httpCourtroomService.completeSession(activeBackendSessionId)') < handler.indexOf('router.push(`/performance?sessionId='));
+  assert.ok(handler.indexOf('await httpCourtroomService.startEvaluation(activeBackendSessionId)') < handler.indexOf('router.push(`/performance?sessionId='));
   assert.match(source, /End session & evaluate/i);
   assert.match(source, /Retry Evaluation/);
   assert.match(source, /isFinishingProceeding/);
@@ -197,9 +197,32 @@ test('conclusion shows neutral loading and an explicitly non-score fallback on A
   assert.doesNotMatch(source, /EVALUATION_LOADING_MESSAGES|EVALUATION_MIN_LOADING_MS|waitForEvaluationPresentation/);
   assert.match(source, /Evaluation report unavailable/);
   assert.match(source, /No score is shown until a real report is available/);
-  assert.match(handler, /await httpCourtroomService\.completeSession\(activeBackendSessionId\)/);
+  assert.match(handler, /await httpCourtroomService\.startEvaluation\(activeBackendSessionId\)/);
   assert.doesNotMatch(source, /presentationOnlyIndicator|createPresentationOnlyIndicator/);
   assert.doesNotMatch(source, /Math\.random\(\)\s*\*\s*15/);
   assert.doesNotMatch(handler, /toast\.error\(message\)/);
   assert.doesNotMatch(handler, /completeSession\([^)]*presentationOnlyIndicator/);
+});
+
+test('finalization distinguishes connectivity, timeout and server failures with specific messages', () => {
+  const source = read('../../../app/courtroom/page.tsx');
+  const start = source.indexOf('const handleFinishProceeding = async () => {');
+  const end = source.indexOf('\n  const formatTimer', start);
+  const handler = source.slice(start, end);
+  // A transient network/restart failure must not read as a model failure.
+  assert.match(handler, /unable to connect\|failed to fetch\|network/i);
+  assert.match(handler, /Couldn’t reach the evaluation service/);
+  // Timeout and server (5xx) errors get their own actionable wording.
+  assert.match(handler, /looksTimedOut/);
+  assert.match(handler, /taking longer than usual to respond/);
+  assert.match(handler, /requestError\?\.status === 'number' && requestError\.status >= 500/);
+  assert.match(handler, /reported a temporary error \(HTTP/);
+  // Every branch preserves the saved hearing and stays retryable.
+  assert.match(handler, /setIsEarlyEvaluationPending\(true\)/);
+});
+
+test('evaluation readiness label marks an incomplete hearing as early and provisional', () => {
+  const source = read('../../../app/courtroom/page.tsx');
+  assert.match(source, /Ready — early \(provisional feedback only\)/);
+  assert.match(source, /courtroomStage >= 5 \? 'Ready for final evaluation'/);
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -33,10 +33,18 @@ import { httpAuthService } from '@/services/http/auth';
 import { toast } from 'sonner';
 import { IS_MOCK_MODE } from '@/lib/runtime-mode';
 
+const SECTION_LINKS = [
+  { id: 'home', label: 'Home', href: '/' },
+  { id: 'about', label: 'About Us', href: '/#about' },
+  { id: 'contact', label: 'Contact Us', href: '/#contact' },
+] as const;
+
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>('home');
+  const onHome = pathname === '/';
   const {
     currentUser,
     isAuthenticated,
@@ -44,6 +52,28 @@ export function Navbar() {
     loginAsGuest,
     clearAuthSession,
   } = useAppStore();
+
+  // Scroll-spy: highlight the public section currently under the sticky header.
+  useEffect(() => {
+    if (!onHome) return;
+    const ids = ['home', 'about', 'contact'];
+    const sections = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]) setActiveSection(visible[0].target.id);
+      },
+      { rootMargin: '-45% 0px -50% 0px', threshold: [0, 0.25, 0.5, 1] },
+    );
+    sections.forEach((s) => observer.observe(s));
+    return () => observer.disconnect();
+  }, [onHome]);
 
   const handleTryCourtly = () => {
     if (IS_MOCK_MODE) loginAsGuest();
@@ -72,79 +102,104 @@ export function Navbar() {
     });
   };
 
+  // Smooth in-page scroll for section anchors while on the home route.
+  const handleSectionNav = useCallback(
+    (event: React.MouseEvent, link: (typeof SECTION_LINKS)[number]) => {
+      setMobileMenuOpen(false);
+      if (!onHome) return; // let the <Link> navigate to /#id
+      event.preventDefault();
+      const target =
+        link.id === 'home' ? document.body : document.getElementById(link.id);
+      if (link.id === 'home') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      setActiveSection(link.id);
+    },
+    [onHome],
+  );
+
+  const isSectionActive = (id: string) =>
+    onHome && activeSection === id;
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/90 backdrop-blur-md transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className={`sticky top-0 z-40 w-full border-b border-[#F1F2F3] bg-white/90 backdrop-blur-md font-ui ${onHome ? 'marketing-nav' : ''}`}>
+      <div className="marketing-nav-inner mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-5 sm:px-8">
 
         {/* ── Left: Logo & Wordmark ── */}
-        <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            {/* Geometric Architectural Logo Mark */}
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-xs group-hover:bg-primary/90 transition-colors">
-              <div className="w-4 h-4 border-2 border-primary-foreground/90 rounded-xs flex items-center justify-center">
-                <div className="w-1.5 h-1.5 bg-primary-foreground/90 rounded-xs" />
-              </div>
-            </div>
-            <div className="flex items-baseline">
-              <span className="font-serif text-2xl font-bold tracking-tight text-foreground">
-                courtly<span className="text-primary font-sans font-black">.</span>
+        <div className="marketing-nav-brand flex items-center gap-10">
+          <Link href="/" className="group flex items-center gap-2.5 lg:relative lg:left-3" aria-label="Courtly home">
+            <span className="marketing-nav-mark flex h-8 w-8 items-center justify-center rounded-[7px] bg-[#142A33] text-white transition-colors group-hover:bg-[#203D47]">
+              <span className="flex h-4 w-4 items-center justify-center rounded-[4px] border-[1.5px] border-white/90">
+                <span className="h-1.5 w-1.5 rounded-[1.5px] border-[1.5px] border-white/90" />
               </span>
-            </div>
+            </span>
+            <span className="marketing-nav-wordmark font-editorial text-[24px] font-semibold leading-none tracking-tight text-[#141719]">
+              courtly<span className="text-[#47765E]">.</span>
+            </span>
           </Link>
 
-          {/* ── Minimal Public Navigation ── */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-            <Link
-              href="/"
-              className={`transition-colors hover:text-foreground ${
-                pathname === '/' ? 'text-foreground font-semibold' : 'text-muted-foreground'
-              }`}
-            >
-              Home
-            </Link>
-            <Link
-              href="/#about"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              About Us
-            </Link>
-            <Link
-              href="/#contact"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Contact Us
-            </Link>
+          {/* ── Centre navigation ── */}
+          <nav className="marketing-nav-links hidden items-center gap-7 md:flex">
+            {SECTION_LINKS.map((link) => (
+              <Link
+                key={link.id}
+                href={link.href}
+                onClick={(e) => handleSectionNav(e, link)}
+                aria-current={isSectionActive(link.id) ? 'true' : undefined}
+                className="marketing-nav-link py-1 text-[15px] transition-colors"
+              >
+                <span
+                  className={
+                    isSectionActive(link.id)
+                      ? 'font-medium text-[#141719]'
+                      : 'text-[#59636A] hover:text-[#141719]'
+                  }
+                >
+                  {link.label}
+                </span>
+              </Link>
+            ))}
             <Link
               href="/subscription"
-              className={`transition-colors hover:text-foreground ${pathname === '/subscription' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+              onClick={() => setMobileMenuOpen(false)}
+              className="marketing-nav-link py-1 text-[15px] transition-colors"
             >
-              Subscription
+              <span
+                className={
+                  pathname === '/subscription'
+                    ? 'font-medium text-[#141719]'
+                    : 'text-[#59636A] hover:text-[#141719]'
+                }
+              >
+                Subscription
+              </span>
             </Link>
           </nav>
         </div>
 
         {/* ── Right Side Controls ── */}
         <div className="flex items-center gap-3">
-
-          {/* Primary Action: Try Courtly */}
-          <Button
-            size="sm"
+          <button
+            type="button"
             onClick={handleTryCourtly}
-            className="hidden sm:inline-flex shadow-xs bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold px-4"
+            className="marketing-nav-cta hidden items-center justify-center rounded-[7px] bg-[#142A33] px-4 py-2 text-center text-[14px] font-medium text-white transition-colors duration-200 hover:bg-[#203D47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142A33]/30 focus-visible:ring-offset-2 sm:inline-flex"
           >
             Try Courtly
-          </Button>
+          </button>
 
-          {/* Account Menu Dropdown */}
+          {/* Account Menu Dropdown (preserved behaviour) */}
+          <div className="marketing-nav-account">
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex items-center justify-center rounded-lg border border-border/70 p-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20"
-              aria-label="Account Menu"
+              className="inline-flex items-center justify-center rounded-[7px] border border-[#E5E7E9] p-2 text-[#59636A] transition-colors hover:bg-[#FAFAF9] hover:text-[#141719] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#142A33]/20"
+              aria-label="Account menu"
             >
               {isAuthenticated && currentUser ? (
                 <div className="flex items-center gap-2">
-                  <Avatar className="w-6 h-6 border border-primary/20">
-                    <AvatarFallback className="text-[10px] bg-primary/10 text-primary font-semibold">
+                  <Avatar className="h-6 w-6 border border-[#E5E7E9]">
+                    <AvatarFallback className="bg-[#FAFAF9] text-[10px] font-semibold text-[#142A33]">
                       {currentUser.fullName
                         .split(' ')
                         .map((n) => n[0])
@@ -152,188 +207,156 @@ export function Navbar() {
                         .toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-xs font-medium text-foreground hidden lg:inline-block max-w-[100px] truncate">
+                  <span className="hidden max-w-[100px] truncate text-xs font-medium text-[#141719] lg:inline-block">
                     {currentUser.fullName.split(' ')[0]}
                   </span>
                 </div>
               ) : (
-                <UserRound className="w-4 h-4 text-foreground/80" />
+                <UserRound className="h-4 w-4" />
               )}
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="w-56 p-1.5 shadow-lg border border-border/80 bg-popover">
+            <DropdownMenuContent align="end" className="w-56 border border-[#E5E7E9] bg-white p-1.5 shadow-lg">
               {isAuthenticated && currentUser ? (
                 <>
                   <DropdownMenuLabel className="px-2.5 py-2">
                     <div className="flex flex-col space-y-0.5">
-                      <p className="text-xs font-semibold text-foreground truncate">{currentUser.fullName}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{currentUser.email}</p>
-                      <span className="inline-block mt-1 text-[10px] font-medium text-primary uppercase tracking-wider">
+                      <p className="truncate text-xs font-semibold text-[#141719]">{currentUser.fullName}</p>
+                      <p className="truncate text-[11px] text-[#59636A]">{currentUser.email}</p>
+                      <span className="mt-1 inline-block text-[10px] font-medium uppercase tracking-wider text-[#47765E]">
                         {currentUser.role === 'administrator' ? 'Administrator' : currentUser.levelTitle || 'Not available yet'}
                       </span>
                     </div>
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="my-1 bg-border/50" />
-                  <DropdownMenuItem onClick={() => router.push('/dashboard')} className="cursor-pointer text-xs py-2">
-                    <LayoutDashboard className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuSeparator className="my-1 bg-[#E5E7E9]" />
+                  <DropdownMenuItem onClick={() => router.push('/dashboard')} className="cursor-pointer py-2 text-xs">
+                    <LayoutDashboard className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Dashboard
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/courtroom')} className="cursor-pointer text-xs py-2">
-                    <Mic className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/courtroom')} className="cursor-pointer py-2 text-xs">
+                    <Mic className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Virtual Courtroom
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/workspace')} className="cursor-pointer text-xs py-2">
-                    <BookOpen className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/workspace')} className="cursor-pointer py-2 text-xs">
+                    <BookOpen className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Legal Workspace
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/performance')} className="cursor-pointer text-xs py-2">
-                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/performance')} className="cursor-pointer py-2 text-xs">
+                    <BarChart3 className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     My Performance
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/history')} className="cursor-pointer text-xs py-2">
-                    <Layers className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/history')} className="cursor-pointer py-2 text-xs">
+                    <Layers className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Hearing History
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/progress')} className="cursor-pointer text-xs py-2">
-                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/progress')} className="cursor-pointer py-2 text-xs">
+                    <BarChart3 className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Learning Progress
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/certificates')} className="cursor-pointer text-xs py-2">
-                    <ShieldCheck className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/certificates')} className="cursor-pointer py-2 text-xs">
+                    <ShieldCheck className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Certificates
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer text-xs py-2">
-                    <UserRound className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer py-2 text-xs">
+                    <UserRound className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Profile &amp; Settings
                   </DropdownMenuItem>
-                  {currentUser.role === 'administrator' && <DropdownMenuItem onClick={() => router.push('/admin')} className="cursor-pointer text-xs py-2 text-primary"><ShieldCheck className="w-3.5 h-3.5 mr-2" />Admin Dashboard</DropdownMenuItem>}
-                  <DropdownMenuSeparator className="my-1 bg-border/50" />
-                  <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-xs py-2 text-destructive focus:text-destructive">
-                    <LogOut className="w-3.5 h-3.5 mr-2" />
+                  {currentUser.role === 'administrator' && <DropdownMenuItem onClick={() => router.push('/admin')} className="cursor-pointer py-2 text-xs text-[#47765E]"><ShieldCheck className="mr-2 h-3.5 w-3.5" />Admin Dashboard</DropdownMenuItem>}
+                  <DropdownMenuSeparator className="my-1 bg-[#E5E7E9]" />
+                  <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer py-2 text-xs text-destructive focus:text-destructive">
+                    <LogOut className="mr-2 h-3.5 w-3.5" />
                     Log Out
                   </DropdownMenuItem>
                 </>
               ) : (
                 <>
-                  <DropdownMenuLabel className="px-2.5 py-1.5 text-xs text-muted-foreground font-normal">
+                  <DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-normal text-[#59636A]">
                     Account Access
                   </DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => handleOpenAuth('register')} className="cursor-pointer text-xs py-2 font-medium">
-                    <UserPlus className="w-3.5 h-3.5 mr-2 text-primary" />
+                  <DropdownMenuItem onClick={() => handleOpenAuth('register')} className="cursor-pointer py-2 text-xs font-medium">
+                    <UserPlus className="mr-2 h-3.5 w-3.5 text-[#47765E]" />
                     Create Account
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenAuth('login')} className="cursor-pointer text-xs py-2">
-                    <LogIn className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuItem onClick={() => handleOpenAuth('login')} className="cursor-pointer py-2 text-xs">
+                    <LogIn className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Student Login
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="my-1 bg-border/50" />
-                  <DropdownMenuItem onClick={() => handleOpenAuth('admin')} className="cursor-pointer text-xs py-2 text-muted-foreground hover:text-foreground">
-                    <ShieldCheck className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                  <DropdownMenuSeparator className="my-1 bg-[#E5E7E9]" />
+                  <DropdownMenuItem onClick={() => handleOpenAuth('admin')} className="cursor-pointer py-2 text-xs text-[#59636A] hover:text-[#141719]">
+                    <ShieldCheck className="mr-2 h-3.5 w-3.5 text-[#59636A]" />
                     Admin Login
                   </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
 
           {/* Mobile Menu Toggle */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="md:hidden p-2 text-muted-foreground hover:text-foreground"
+          <button
+            type="button"
+            className="marketing-nav-toggle inline-flex items-center justify-center rounded-[7px] p-2 text-[#59636A] transition-colors hover:bg-[#FAFAF9] hover:text-[#141719] md:hidden"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle Menu"
+            aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </Button>
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
 
       {/* ── Mobile Navigation Drawer ── */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border/40 bg-background px-4 py-5 space-y-4 shadow-lg animate-in slide-in-from-top-2">
-          <nav className="flex flex-col space-y-2 text-sm font-medium">
-            <Link
-              href="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`px-3 py-2 rounded-md ${
-                pathname === '/' ? 'bg-primary/10 text-primary font-semibold' : 'text-muted-foreground hover:bg-muted/50'
-              }`}
-            >
-              Home
-            </Link>
-            <Link
-              href="/#about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-md text-muted-foreground hover:bg-muted/50"
-            >
-              About Us
-            </Link>
-            <Link
-              href="/#contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-md text-muted-foreground hover:bg-muted/50"
-            >
-              Contact Us
-            </Link>
+        <div className="border-t border-[#E5E7E9] bg-white px-5 py-5 shadow-sm md:hidden">
+          <nav className="flex flex-col space-y-1 text-sm font-medium">
+            {SECTION_LINKS.map((link) => (
+              <Link
+                key={link.id}
+                href={link.href}
+                onClick={(e) => handleSectionNav(e, link)}
+                className={`rounded-md px-3 py-2 ${
+                  isSectionActive(link.id)
+                    ? 'bg-[#FAFAF9] text-[#141719]'
+                    : 'text-[#59636A] hover:bg-[#FAFAF9]'
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
             <Link
               href="/subscription"
               onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-md text-muted-foreground hover:bg-muted/50"
+              className="rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"
             >
               Subscription
             </Link>
 
-            {isAuthenticated && (
-              <div className="pt-2 border-t border-border/50 space-y-1">
-                <p className="px-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Practice Portal</p>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 flex items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50"
-                >
-                  <LayoutDashboard className="w-4 h-4" />
-                  Dashboard
-                </Link>
-                <Link
-                  href="/courtroom"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 flex items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50"
-                >
-                  <Mic className="w-4 h-4" />
-                  Virtual Courtroom
-                </Link>
-                <Link
-                  href="/workspace"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 flex items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  Legal Workspace
-                </Link>
-                <Link
-                  href="/performance"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 flex items-center gap-2 rounded-md text-muted-foreground hover:bg-muted/50"
-                >
-                  <BarChart3 className="w-4 h-4" />
-                  My Performance
-                </Link>
-                  <Link href="/history" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><Layers className="h-4 w-4" />Hearing History</Link>
-                  <Link href="/progress" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><BarChart3 className="h-4 w-4" />Progress</Link>
-                  <Link href="/certificates" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><ShieldCheck className="h-4 w-4" />Certificates</Link>
-                  <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"><UserRound className="h-4 w-4" />Profile &amp; Settings</Link>
-                  {currentUser.role === 'administrator' && <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-primary hover:bg-muted/50"><ShieldCheck className="h-4 w-4" />Admin Dashboard</Link>}
+            {isAuthenticated && currentUser && (
+              <div className="space-y-1 border-t border-[#E5E7E9] pt-2">
+                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#59636A]">Practice Portal</p>
+                <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><LayoutDashboard className="h-4 w-4" />Dashboard</Link>
+                <Link href="/courtroom" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><Mic className="h-4 w-4" />Virtual Courtroom</Link>
+                <Link href="/workspace" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><BookOpen className="h-4 w-4" />Legal Workspace</Link>
+                <Link href="/performance" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><BarChart3 className="h-4 w-4" />My Performance</Link>
+                <Link href="/history" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><Layers className="h-4 w-4" />Hearing History</Link>
+                <Link href="/progress" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><BarChart3 className="h-4 w-4" />Progress</Link>
+                <Link href="/certificates" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><ShieldCheck className="h-4 w-4" />Certificates</Link>
+                <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#59636A] hover:bg-[#FAFAF9]"><UserRound className="h-4 w-4" />Profile &amp; Settings</Link>
+                {currentUser.role === 'administrator' && <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-md px-3 py-2 text-[#47765E] hover:bg-[#FAFAF9]"><ShieldCheck className="h-4 w-4" />Admin Dashboard</Link>}
               </div>
             )}
           </nav>
 
-          <div className="pt-3 border-t border-border/40 flex flex-col gap-2">
-            <Button onClick={handleTryCourtly} className="w-full justify-center text-xs font-semibold">
+          <div className="flex flex-col gap-2 border-t border-[#E5E7E9] pt-4">
+            <button
+              type="button"
+              onClick={handleTryCourtly}
+              className="w-full rounded-[7px] bg-[#142A33] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#203D47]"
+            >
               Try Courtly
-            </Button>
+            </button>
             {!isAuthenticated ? (
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="sm" onClick={() => handleOpenAuth('login')} className="text-xs">
                   Student Login
                 </Button>

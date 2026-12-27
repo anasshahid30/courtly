@@ -702,8 +702,14 @@ class CourtroomEvaluationService:
         db: Any,
         *,
         existing_assessments: list[dict[str, Any]] | None = None,
+        progress_cb: Any = None,
     ) -> list[dict[str, Any]]:
-        """Assess saved student evidence in focused groups, preserving validated results."""
+        """Assess saved student evidence in focused groups, preserving validated results.
+
+        ``progress_cb`` is an optional ``callable(completed:int, current_code:str|None)``
+        invoked as each criterion is resolved, so an asynchronous job can report
+        genuine per-criterion progress. It only fires for the per-criterion modes.
+        """
         context = self.context_service.build_context(
             session_id=session_id,
             current_user=user,
@@ -729,15 +735,20 @@ class CourtroomEvaluationService:
                 evidence_catalog,
                 existing_assessments=existing_assessments,
             )
-        if self.evaluation_mode == "criterion_7b":
+        if self.evaluation_mode in ("criterion_7b", "criterion_7b_assisted"):
             # Dedicated fine-tuned 7B evaluator under its trained per-criterion
             # classification contract (Phase 9). Inert unless EVALUATOR_MODE selects it.
+            # The 'assisted' variant preserves the genuine 7B classification but
+            # validates/rule-selects evidence and generates rule-based explanations
+            # instead of relying on the model's repetitive free-form rationale.
             from app.core.criterion_evaluation import CriterionClassificationEvaluator
 
-            return await CriterionClassificationEvaluator(self.llm_client).evaluate(
+            assisted = self.evaluation_mode == "criterion_7b_assisted"
+            return await CriterionClassificationEvaluator(self.llm_client, assisted=assisted).evaluate(
                 context,
                 evidence_catalog,
                 existing_assessments=existing_assessments,
+                progress_cb=progress_cb,
             )
         evidence_catalog_text = "\n".join(
             f"{evidence_id}: {sentence}" for evidence_id, sentence in evidence_catalog.items()
@@ -751,6 +762,8 @@ class CourtroomEvaluationService:
                 self._build_rag_query(context, student_turns),
                 stage=getattr(session_context, "current_stage", 0),
                 jurisdiction=getattr(case_context, "jurisdiction", None),
+                case_id=getattr(case_context, "slug", None),
+                case_version=getattr(case_context, "case_version", None),
                 top_k=3,
             )
         except Exception as exc:  # noqa: BLE001 - RAG is optional; a failure must not block transcript assessment.

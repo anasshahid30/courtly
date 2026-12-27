@@ -67,8 +67,8 @@ def get_plans():
             {
                 "tier": "pro",
                 "name": "Courtly Pro",
-                "levels": [1, 2, 3, 4, 5],
-                "features": ["All five practice levels", "Direct access to any entitled case", "Saved practice history"],
+                "levels": [3, 4, 5],
+                "features": ["Access to Levels 3, 4, and 5", "Direct access to any entitled case", "Saved practice history"],
                 "price": {"amount": amount, "currency": currency} if price_configured else None,
             },
         ],

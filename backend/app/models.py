@@ -251,6 +251,24 @@ class Certificate(Base):
     )
 
 
+class ContactMessage(Base):
+    """Public contact-form submission, readable only by administrators."""
+
+    __tablename__ = "contact_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    subject: Mapped[str] = mapped_column(String(60), default="general_enquiry")
+    message: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new, handled
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        index=True,
+    )
+
+
 class Appeal(Base):
     __tablename__ = "appeals"
 
@@ -265,6 +283,60 @@ class Appeal(Base):
         default=lambda: datetime.now(UTC),
     )
     resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+    )
+
+
+class EvaluationJob(Base):
+    """Durable record of one asynchronous evaluation of a hearing transcript.
+
+    One row per session (unique) lets the server resume an interrupted
+    evaluation after a restart and report genuine per-criterion progress
+    without ever starting a duplicate run or inventing a score. The row holds
+    progress only; the validated results live in SessionCriterionAssessment /
+    SessionScore exactly as the synchronous path wrote them.
+    """
+
+    __tablename__ = "evaluation_jobs"
+    __table_args__ = (
+        UniqueConstraint("session_id", name="uq_evaluation_job_session"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # queued -> running -> succeeded | failed
+    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    evaluation_mode: Mapped[str] = mapped_column(String(40), default="legacy")
+    early_evaluation: Mapped[bool] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    criteria_total: Mapped[int] = mapped_column(
+        Integer, default=8, server_default=text("8"), nullable=False
+    )
+    criteria_completed: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    current_criterion: Mapped[str | None] = mapped_column(String(100), nullable=True, default=None)
+    error_detail: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    acknowledged: Mapped[bool] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
         default=None,

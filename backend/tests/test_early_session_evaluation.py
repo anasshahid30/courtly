@@ -164,12 +164,22 @@ def test_early_evaluation_accepts_partial_stage_zero_transcript_and_is_retryable
         assert len(report.json()["criterion_scores"]) == 8
         assert report.json()["provisional"] is True
         assert report.json()["passed"] is None
+        # An incomplete hearing never shows a final percentage, even when all
+        # eight criteria happened to be assessable from the partial transcript.
+        assert report.json()["overall_score"] is None
+        assert report.json()["assessment_message"] == (
+            "Assessment incomplete. Complete the required hearing stages and provide "
+            "sufficient advocacy evidence to receive a final score."
+        )
+        # Per-criterion formative feedback is still preserved for the student.
+        assert all(item["score"] == 78 for item in report.json()["criterion_scores"])
 
         history = client.get("/api/v1/me/sessions", headers=headers)
         record = next(item for item in history.json() if item["session_id"] == session_id)
         assert record["status"] == "COMPLETED"
         assert record["completed_early"] is True
-        assert record["overall_score"] == 78.0
+        assert record["overall_score"] is None
+        assert record["passed"] is None
 
         replay = client.post(endpoint, headers=headers)
         assert replay.status_code == 200
@@ -193,7 +203,6 @@ def test_early_evaluation_accepts_partial_stage_zero_transcript_and_is_retryable
 
 
 def test_early_report_persists_unobserved_criteria_without_zero_scores():
-    from app.core.scoring import CRITERION_WEIGHTS
     from tests.scoring_helpers import GroupedEvaluationMockClient
 
     user_id, session_id, headers = _register_and_create_session()
@@ -241,12 +250,14 @@ def test_early_report_persists_unobserved_criteria_without_zero_scores():
             for code, item in items.items()
             if code not in {"commercial_acumen", "empathy_self_control"}
         )
-        observed = {code: item["score"] for code, item in items.items() if item["score"] is not None}
-        observed_weight = sum(CRITERION_WEIGHTS[code] for code in observed)
-        expected = round(sum(CRITERION_WEIGHTS[code] * score for code, score in observed.items()) / observed_weight, 4)
-        assert report.json()["overall_score"] == expected
+        # An incomplete hearing with unobserved/insufficient criteria never
+        # produces a final aggregate percentage; the partial per-criterion
+        # results remain visible.
+        assert report.json()["overall_score"] is None
         assert report.json()["provisional"] is True
         assert report.json()["passed"] is None
+        assert report.json()["assessment_coverage"] == 8
+        assert report.json()["scored_criteria_count"] == 6
 
         with SessionLocal() as db:
             assert db.query(SessionCriterionAssessment).filter(SessionCriterionAssessment.session_id == session_id).count() == 8
@@ -455,7 +466,11 @@ def test_pre_stage_five_completed_session_can_be_evaluated_early():
         assert completed.status_code == 200
         assert completed.json()["completed_early"] is True
         assert completed.json()["completed_stage"] == 0
-        assert completed.json()["overall_score"] == 78.0
+        # A COMPLETED session that never reached stage five is an incomplete
+        # hearing: it is scored provisionally with no final percentage.
+        assert completed.json()["overall_score"] is None
+        assert completed.json()["passed"] is None
+        assert completed.json()["provisional"] is True
         assert len(evaluator.call_history) == 2
 
         with SessionLocal() as db:

@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   MessageCircle,
+  FileText,
   AlertCircle,
   Loader2,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ export default function DashboardPage() {
     activeSession,
     guestPerformance,
     openAuthModal,
+    openCaseFileModal,
     startCourtroomSession,
     setActiveSimulation,
     setActiveCaseFile,
@@ -58,6 +60,7 @@ export default function DashboardPage() {
 
   const [isLaunchingGuest, setIsLaunchingGuest] = useState(false);
   const [isStartingConsultation, setIsStartingConsultation] = useState(false);
+  const [studyingCaseId, setStudyingCaseId] = useState<string | null>(null);
 
   const [selectedPracticeLevel, setSelectedPracticeLevel] = useState<number>(
     isGuestMode ? 1 : currentLevel
@@ -403,6 +406,42 @@ export default function DashboardPage() {
     }
   };
 
+  const handleStudyCase = async (simId: string) => {
+    if (!realMode || studyingCaseId) return;
+    setStudyingCaseId(simId);
+    try {
+      const scenario = await simulationService.getSimulationById(simId);
+      if (!scenario) throw new Error('The selected case is not available from the backend.');
+
+      let sessionId = activeSession?.simulationId === scenario.id ? activeSession.id : undefined;
+      if (!getAuthToken()) {
+        const created = await httpAuthService.loginAsGuest(scenario.id);
+        setCurrentUser(created.user);
+        setGuestMode(true);
+        setGuestSession(created.session);
+        setActiveSession(created.session);
+        sessionId = created.session.id;
+      } else if (isGuestMode && guestSession?.simulationId !== scenario.id) {
+        const created = await httpAuthService.loginAsGuest(scenario.id);
+        setCurrentUser(created.user);
+        setGuestMode(true);
+        setGuestSession(created.session);
+        setActiveSession(created.session);
+        sessionId = created.session.id;
+      }
+
+      const caseFile = await simulationService.getCaseFile(scenario.id, sessionId);
+      if (!caseFile) throw new Error('The selected case materials are not available under the current plan.');
+      setActiveSimulation(scenario);
+      setActiveCaseFile(caseFile);
+      openCaseFileModal();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to open the case study file.');
+    } finally {
+      setStudyingCaseId(null);
+    }
+  };
+
   const handleClaimCertificate = async () => {
     if (certificateLoading || !progressData?.overall.certificate_eligible) return;
     setCertificateLoading(true);
@@ -561,9 +600,14 @@ export default function DashboardPage() {
                       )}
                     </div>
                     {selectedLevelAccess.unlocked ? (
-                      <Button size="sm" disabled={isLaunching || isLaunchingGuest || isLoadingSubscription && isAuthenticated} onClick={() => void handleLaunchSimulation(scenario.id)}>
-                        <Play className="mr-2 h-4 w-4" /> {isGuestMode || !isAuthenticated ? 'Start Free Practice' : 'Start Practice'}
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        {realMode && <Button size="sm" variant="outline" disabled={studyingCaseId !== null} onClick={() => void handleStudyCase(scenario.id)}>
+                          {studyingCaseId === scenario.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />} Study case
+                        </Button>}
+                        <Button size="sm" disabled={isLaunching || isLaunchingGuest || isLoadingSubscription && isAuthenticated} onClick={() => void handleLaunchSimulation(scenario.id)}>
+                          <Play className="mr-2 h-4 w-4" /> {isGuestMode || !isAuthenticated ? 'Start Free Practice' : 'Start Practice'}
+                        </Button>
+                      </div>
                     ) : subscriptionError ? (
                       <Button size="sm" variant="outline" disabled>Plan access could not be verified</Button>
                     ) : (

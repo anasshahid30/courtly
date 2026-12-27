@@ -290,3 +290,23 @@ export async function apiFetch<T>(
 
   return (await response.json()) as T;
 }
+
+/** Fetch a protected file response using Courtly's same-site cookie session. */
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  const baseUrl = getApiBaseUrl();
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${baseUrl}${cleanPath}`;
+  const response = await fetch(url, { method: 'GET', credentials: 'include' });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    let message = response.statusText || 'Download failed.';
+    try {
+      const parsed = JSON.parse(body) as { detail?: string };
+      if (parsed.detail) message = parsed.detail;
+    } catch {
+      if (body) message = body;
+    }
+    throw new ApiRequestError(`HTTP ${response.status}: ${message}`, 'GET', url, response.status, body);
+  }
+  return response.blob();
+}

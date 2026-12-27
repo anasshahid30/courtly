@@ -91,7 +91,7 @@ def build_metadata(
         title=title,
         description=description,
         domain=domain,
-        jurisdiction="educational_synthetic",
+        jurisdiction=extra.get("jurisdiction", "educational_synthetic"),
         source_type=SourceType.SYNTHETIC_EDUCATIONAL,
         authority_level=AuthorityLevel.NON_AUTHORITATIVE,
         is_synthetic=True,
@@ -104,7 +104,12 @@ def build_metadata(
         document_hash=doc_hash,
         ingestion_timestamp=datetime.now(UTC).isoformat(),
         embedding_model=embedding_model,
-        **{k: v for k, v in extra.items() if k in DocumentMetadata.model_fields},
+        source_hash=doc_hash,
+        **{
+            k: v
+            for k, v in extra.items()
+            if k in DocumentMetadata.model_fields and k != "jurisdiction"
+        },
     )
 
 
@@ -146,6 +151,31 @@ class DocumentIngestor:
         self._embedding_provider = embedding_provider or get_embedding_provider()
         self._chunk_size = chunk_size
         self._chunk_overlap = chunk_overlap
+
+    async def ingest_text_document(
+        self,
+        *,
+        document_id: str,
+        title: str,
+        text: str,
+        description: str,
+        domain: str = "contract_law",
+        extra: dict[str, Any] | None = None,
+        force_reingest: bool = False,
+    ) -> IngestionReport:
+        """Incrementally index one canonical text document with explicit metadata."""
+        report = IngestionReport(documents_discovered=1)
+        await self._ingest_string(
+            document_id=document_id,
+            title=title,
+            text=text,
+            description=description,
+            domain=domain,
+            report=report,
+            extra=extra,
+            force_reingest=force_reingest,
+        )
+        return report
 
     async def ingest_directory(
         self,
@@ -463,7 +493,8 @@ class DocumentIngestor:
             report.documents.append({"id": document_id, "title": title, "status": "skipped_duplicate"})
             return
         duplicate = self._store.find_document_by_hash(content_hash)
-        if duplicate and duplicate["document_id"] != document_id and not force_reingest:
+        case_scoped = bool((extra or {}).get("case_id"))
+        if duplicate and duplicate["document_id"] != document_id and not force_reingest and not case_scoped:
             report.documents_skipped += 1
             report.duplicates_detected += 1
             report.documents.append({

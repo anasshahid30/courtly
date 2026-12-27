@@ -125,6 +125,8 @@ class CourtroomContextService:
             case_data = json.loads(case.case_json) if isinstance(case.case_json, str) else (case.case_json or {})
         except (json.JSONDecodeError, TypeError):
             case_data = {}
+        for private_key in ("instructor_only", "instructor_reference", "evaluation_key", "private_materials"):
+            case_data.pop(private_key, None)
         # Existing databases intentionally keep their original case rows. Fill
         # only absent dossier fields from the matching source file in memory;
         # never overwrite stored case facts or write this enrichment to SQLite.
@@ -184,6 +186,13 @@ class CourtroomContextService:
         ]
         agreed_facts = [str(f) for f in case_data.get("agreed_facts", [])]
         legal_issues = [str(i) for i in case_data.get("legal_issues", [])]
+        def witness_notes(value: object) -> list[str]:
+            if isinstance(value, str):
+                return [value.strip()] if value.strip() else []
+            if isinstance(value, list):
+                return [str(item).strip() for item in value if str(item).strip()]
+            return []
+
         witnesses = [
             WitnessContext(
                 id=w.get("id", ""),
@@ -192,6 +201,9 @@ class CourtroomContextService:
                 background=w.get("background", ""),
                 statement_summary=w.get("statement_summary", ""),
                 party=w.get("party") or w.get("party_name"),
+                personal_knowledge_boundaries=witness_notes(w.get("personal_knowledge_boundaries")),
+                uncertainties=witness_notes(w.get("uncertainties")),
+                interest=str(w.get("interest") or ""),
             )
             for w in case_data.get("witnesses", [])
             if isinstance(w, dict)
@@ -210,7 +222,7 @@ class CourtroomContextService:
         raw_documents = case_data.get("documents", [])
         if isinstance(raw_documents, list):
             for doc in raw_documents:
-                if isinstance(doc, dict):
+                if isinstance(doc, dict) and doc.get("visibility", "student") in {"student", "public"}:
                     doc_id = doc.get("id", "")
                     pres = presented_map.get(doc_id)
                     evidence_bundle.append(
@@ -219,6 +231,7 @@ class CourtroomContextService:
                             title=doc.get("title", ""),
                             date=doc.get("date"),
                             description=doc.get("description", ""),
+                            content=doc.get("content") if isinstance(doc.get("content"), str) else None,
                             is_presented=pres is not None,
                             presented_at=pres.presented_at if pres else None,
                         )
@@ -303,6 +316,7 @@ class CourtroomContextService:
 
         case_ctx = CaseContext(
             slug=case.slug,
+            case_version=case_data.get("case_version"),
             title=case.title,
             jurisdiction=case.jurisdiction,
             domain_slug=case.domain_slug,

@@ -50,13 +50,13 @@ class GroupedEvaluationMockClient(MockLLMClient):
         )
 
 
-def complete_with_server_evaluation(client, token: str, session_id: int, score: float = 88.0):
-    """Prepare a completed-hearing transcript and evaluate it server-side.
+def prepare_completed_hearing(session_id: int, score: float = 88.0) -> "GroupedEvaluationMockClient":
+    """Persist a representative six-stage transcript and return a mock evaluator.
 
-    Tests using this helper exercise the normal completion path. Keep the
-    persisted turns representative of a six-stage hearing, including the
-    Judge's opening/final judgment, the minimum student participation, and a
-    genuine opposing-counsel response required by the evaluator.
+    Shared setup for the synchronous and asynchronous completion paths; it does
+    not POST. The persisted turns include the Judge's opening/final judgment,
+    the minimum student participation, and a genuine opposing-counsel response
+    required by the evaluator.
     """
     with SessionLocal() as db:
         session = db.get(SessionModel, session_id)
@@ -159,6 +159,12 @@ def complete_with_server_evaluation(client, token: str, session_id: int, score: 
             }
         )
     )
+    return evaluator
+
+
+def complete_with_server_evaluation(client, token: str, session_id: int, score: float = 88.0):
+    """Prepare a completed-hearing transcript and evaluate it server-side (synchronously)."""
+    evaluator = prepare_completed_hearing(session_id, score=score)
     previous_override = app.dependency_overrides.get(get_evaluator_llm_service)
     app.dependency_overrides[get_evaluator_llm_service] = lambda: evaluator
     try:

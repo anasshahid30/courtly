@@ -69,7 +69,7 @@ def test_admin_statistics_user_search_cases_and_session_oversight_are_database_b
 
     cases = client.get("/api/v1/admin/cases", headers=auth(admin_token))
     assert cases.status_code == 200
-    assert len(cases.json()) == 5
+    assert len(cases.json()) == 10  # Five historical rows plus five active Pakistani versions.
     assert {case["level_number"] for case in cases.json()} == {1, 2, 3, 4, 5}
     assert {case["access_tier"] for case in cases.json()} == {"free", "pro"}
     foundation_case = next(case for case in cases.json() if case["level_number"] == 1)

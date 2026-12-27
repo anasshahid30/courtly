@@ -56,11 +56,30 @@ class Settings(BaseSettings):
     # 'criterion_7b' selects the dedicated fine-tuned 7B criterion-classification
     # evaluator (Phase 9). Both non-legacy modes stay opt-in; the 7B mode must not
     # be enabled in production until its acceptance tests pass against a real endpoint.
-    EVALUATOR_MODE: Literal["legacy", "hybrid", "criterion_7b"] = "legacy"
+    EVALUATOR_MODE: Literal["legacy", "hybrid", "criterion_7b", "criterion_7b_assisted"] = "legacy"
 
-    # Subscription pricing remains unset until commercial terms are approved.
-    PRO_PRICE_AMOUNT: float | None = Field(default=None, ge=0)
-    PRO_PRICE_CURRENCY: str | None = Field(default=None, min_length=3, max_length=3)
+    # Phase 11 sequential model residency (low-memory single-host deployments).
+    # When True, the simulation model (Ollama) is unloaded from memory immediately
+    # before a dedicated-endpoint 7B evaluation runs, so the 3B and 7B never sit
+    # resident together and exhaust RAM. Ollama reloads the simulation model
+    # lazily on the next courtroom turn and the 7B evaluator idle-unloads on its
+    # own, so the behaviour is fully reversible and inert by default. Only acts
+    # when the evaluator uses a SEPARATE endpoint from the simulation model;
+    # unloading is best-effort and never fails an evaluation.
+    EVALUATOR_SEQUENTIAL_MEMORY: bool = False
+    # Seconds to wait for the simulation model to actually leave memory after the
+    # unload request, before proceeding with the 7B evaluation. 0 disables waiting.
+    EVALUATOR_SEQUENTIAL_UNLOAD_TIMEOUT: float = Field(default=20.0, ge=0.0, le=120.0)
+    # Per-request timeout (seconds) for a single criterion call to the dedicated
+    # evaluator endpoint. The FIRST call to a lazily-loaded local 7B includes the
+    # model-load cost, which on a CPU/low-VRAM host can exceed the old hardcoded
+    # 120s and time out the opening criterion. Generous by default so a cold start
+    # succeeds; a genuinely hung call still abstains after this bound.
+    EVALUATOR_REQUEST_TIMEOUT_SECONDS: float = Field(default=300.0, ge=10.0, le=1800.0)
+
+    # Published Courtly Pro price; payment processing remains separately disabled.
+    PRO_PRICE_AMOUNT: float | None = Field(default=27999, ge=0)
+    PRO_PRICE_CURRENCY: str | None = Field(default="PKR", min_length=3, max_length=3)
 
     # Local demonstration controls. Demo upgrades are unavailable unless explicitly enabled.
     DEMO_SUBSCRIPTIONS_ENABLED: bool = False

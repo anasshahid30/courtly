@@ -16,10 +16,10 @@ client = TestClient(app)
 
 CASES = [
     ("contract_breach_demo", 1),
-    ("level2_caldera_medical_supply", 2),
-    ("level3_elmwood_partnership", 3),
-    ("level4_harborlink_grid_systems", 4),
-    ("level5_northquay_port_consortium", 5),
+    ("level2_shifa_v_mehran_pk_v2", 2),
+    ("level3_elmwood_partnership_pk_v1", 3),
+    ("level4_indus_v_pakgrid_pk_v1", 4),
+    ("level5_karachi_gateway_v_crescent_pk_v1", 5),
 ]
 
 
@@ -64,18 +64,19 @@ def test_case_dossier_is_complete_and_loads_for_its_level(slug, level, monkeypat
 def test_level_five_agreed_facts_use_the_named_claimant(monkeypatch):
     monkeypatch.setattr(settings, "DEMO_GUEST_ALL_LEVELS", True)
     monkeypatch.setattr(settings, "COURTLY_ENV", "development")
-    guest = client.post("/api/v1/auth/guest", json={"case_slug": "level5_northquay_port_consortium"}).json()
+    slug = "level5_karachi_gateway_v_crescent_pk_v1"
+    guest = client.post("/api/v1/auth/guest", json={"case_slug": slug}).json()
     response = client.get(
-        f"/api/v1/simulations/level5_northquay_port_consortium/case-file?session_id={guest['session_id']}",
+        f"/api/v1/simulations/{slug}/case-file?session_id={guest['session_id']}",
         headers={"Authorization": f"Bearer {guest['access_token']}"},
     )
     assert response.status_code == 200
     dossier = response.json()
     claimant = next(party for party in dossier["parties"] if party["role"] == "Claimant")
 
-    assert claimant["name"] == "North Quay Port Consortium Ltd"
-    assert claimant["name"] in dossier["agreed_facts"][0]
-    assert "Meridian Port Consortium" not in " ".join(dossier["agreed_facts"])
+    assert claimant["name"] == "Karachi Gateway Logistics Consortium (Pvt.) Ltd"
+    assert claimant["name"] in " ".join(dossier["agreed_facts"])
+    assert "North Quay Port Consortium" not in " ".join(dossier["agreed_facts"])
 
 
 @pytest.mark.parametrize(("slug", "level"), CASES)

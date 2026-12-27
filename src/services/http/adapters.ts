@@ -207,6 +207,7 @@ export interface BackendCaseFileResponse {
   proceedingType?: string;
   proceeding_type?: string;
   summary?: string;
+  main_narrative?: string;
   parties?: CaseParty[];
   agreed_facts?: string[];
   documents?: Array<{
@@ -214,6 +215,10 @@ export interface BackendCaseFileResponse {
     title: string;
     description?: string;
     date?: string;
+    content?: string;
+    document_type?: string;
+    source?: string;
+    relevance?: string;
   }>;
   witnesses?: RawBackendWitness[];
   legal_issues?: string[];
@@ -232,6 +237,18 @@ export interface BackendCaseFileResponse {
     document_scope_note?: string;
     preparation_questions?: string[];
   };
+  legal_authorities?: Array<{
+    id?: string;
+    title?: string;
+    instrument?: string;
+    citation?: string;
+    section?: string;
+    article?: string;
+    summary?: string;
+    relevance?: string;
+    source_url?: string;
+    authority_status?: string;
+  }>;
 }
 
 export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: string): CaseFile {
@@ -254,6 +271,10 @@ export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: strin
     exhibitNumber: `EX-${String(idx + 1).padStart(2, '0')}`,
     title: doc.title,
     description: doc.description || '',
+    content: doc.content,
+    type: doc.document_type,
+    source: doc.source,
+    relevance: doc.relevance,
     date: doc.date,
   }));
 
@@ -269,11 +290,13 @@ export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: strin
   return {
     id: data.slug || simulationId,
     simulationId,
+    levelNumber: data.level_number,
     title: data.title || '',
     caseNumber: data.caseNumber || data.case_number || '',
     jurisdiction: data.jurisdiction || '',
     proceedingType: data.proceedingType || data.proceeding_type || '',
     summary: data.summary || '',
+    mainNarrative: data.main_narrative || '',
     parties: data.parties || [],
     facts,
     evidence,
@@ -300,6 +323,17 @@ export function adaptCaseFile(data: BackendCaseFileResponse, simulationId: strin
           preparationQuestions: data.student_preparation_guide.preparation_questions || [],
         }
       : undefined,
+    provisions: (data.legal_authorities || []).map((authority, idx) => ({
+      id: authority.id || `legal-authority-${idx + 1}`,
+      title: authority.title || authority.instrument || 'Legal source',
+      statuteName: authority.instrument || authority.title || 'Legal source',
+      sectionNumber: authority.section || authority.article || authority.citation || 'General',
+      text: authority.summary || '',
+      relevance: authority.relevance || authority.authority_status || '',
+      source: authority.source_url,
+      jurisdiction: 'Pakistan',
+      category: authority.authority_status || 'Verified reference',
+    })),
   };
 }
 
@@ -513,6 +547,7 @@ export function adaptSessionReportToPerformanceReport(
     description: cs.explanation,
     feedback: cs.feedback ?? undefined,
     assessmentStatus: cs.assessment_status ?? 'assessed',
+      failureCategory: (cs.behaviour_breakdown as { failure_category?: string } | null | undefined)?.failure_category,
     evidenceQuote: cs.evidence_quote ?? null,
     assessmentMethod: cs.assessment_method ?? data.assessment_method ?? 'legacy',
     rubricVersion: cs.rubric_version ?? data.rubric_version ?? 'legacy',

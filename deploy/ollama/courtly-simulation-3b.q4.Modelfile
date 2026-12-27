@@ -1,0 +1,12 @@
+# Standalone merged fine-tuned 3B courtroom-simulation model (adapter merged into base, Q4_K_M).
+# Used because Ollama 0.40.x removed runtime LoRA ADAPTER support.
+# Place courtly-simulation-3b-q4_k_m.gguf beside this file, then:
+#   ollama create courtly-simulation-3b -f courtly-simulation-3b.q4.Modelfile
+FROM ./courtly-simulation-3b-q4_k_m.gguf
+# num_ctx must hold the full courtroom prompt (transcript + RAG + JSON schema, observed ~4.1k at
+# mid-hearing) plus the generated response. Ollama otherwise defaults to 4096, which overflows at
+# later stages. 16384 covers full six-stage hearings; KV cache ~0.6 GB fits the RTX 2050 4 GB card.
+PARAMETER num_ctx 16384
+PARAMETER temperature 0.2
+PARAMETER top_p 0.9
+PARAMETER stop "<|im_end|>"

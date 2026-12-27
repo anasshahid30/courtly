@@ -23,6 +23,18 @@ from app.core.llm import (
     get_llm_client,
 )
 
+
+@pytest.fixture(autouse=True)
+def _isolate_from_dotenv(monkeypatch):
+    """These are hermetic Settings/factory unit tests (see module docstring):
+    build Settings from explicit kwargs and declared defaults only, never from
+    the developer's backend/.env. Without this, the live evaluator wiring
+    (LLM_EVALUATOR_* in .env) would leak into constructions that assert the
+    behaviour of an unset evaluator endpoint. Scoped to this module so other
+    suites that legitimately read .env are unaffected."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
 # ---------------------------------------------------------------------------
 # 1. Settings Defaults
 # ---------------------------------------------------------------------------

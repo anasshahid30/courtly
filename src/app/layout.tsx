@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 // The nonce CSP blocks the inline styles Sonner injects, so serve its stylesheet from this origin.
 import "sonner/dist/styles.css";
@@ -12,6 +13,21 @@ import { TransferSessionModal } from "@/components/auth/TransferSessionModal";
 import { EvidenceViewerModal } from "@/components/legal/EvidenceViewerModal";
 import { CaseFileModal } from "@/components/legal/CaseFileModal";
 import { Toaster } from "sonner";
+
+// Self-hosted at build time by next/font (served from this origin), so the
+// nonce CSP's `font-src 'self'` is satisfied with no external runtime request.
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-newsreader",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Courtly — Practice law before you practice law",
@@ -48,7 +64,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full antialiased"
+      className={`h-full antialiased ${inter.variable} ${newsreader.variable}`}
     >
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground">
         <DynamicRequestContent>{children}</DynamicRequestContent>

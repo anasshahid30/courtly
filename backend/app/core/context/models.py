@@ -23,6 +23,9 @@ class WitnessContext(BaseModel):
     background: str
     statement_summary: str
     party: str | None = None
+    personal_knowledge_boundaries: list[str] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
+    interest: str = ""
 
 
 class EvidenceContext(BaseModel):
@@ -32,6 +35,7 @@ class EvidenceContext(BaseModel):
     title: str
     date: str | None = None
     description: str
+    content: str | None = None
     is_presented: bool = False
     presented_at: datetime | None = None
 
@@ -40,6 +44,7 @@ class CaseContext(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     slug: str
+    case_version: str | None = None
     title: str
     jurisdiction: str
     domain_slug: str

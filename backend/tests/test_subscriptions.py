@@ -52,15 +52,15 @@ def create_admin():
     return user_id, token
 
 
-def test_plan_catalog_has_no_unapproved_price_and_correct_entitlements():
+def test_plan_catalog_matches_pro_price_and_entitlements():
     result = client.get("/api/v1/subscriptions/plans")
     assert result.status_code == 200
     data = result.json()
     plans = {item["tier"]: item for item in data["plans"]}
     assert plans["free"]["levels"] == [1, 2]
-    assert plans["pro"]["levels"] == [1, 2, 3, 4, 5]
-    assert plans["pro"]["price"] is None
-    assert data["pricing_configured"] is False
+    assert plans["pro"]["levels"] == [3, 4, 5]
+    assert plans["pro"]["price"] == {"amount": 27999, "currency": "PKR"}
+    assert data["pricing_configured"] is True
     assert data["payment_provider_enabled"] is False
 
 
@@ -96,12 +96,12 @@ def test_expired_pro_reverts_to_free_for_new_hearings_but_active_session_keeps_d
     assert client.get("/api/v1/subscriptions/me", headers=headers(token)).json()["status"] == "expired"
     denied = client.post(
         "/api/v1/sessions",
-        json={"case_slug": "level5_northquay_port_consortium"},
+        json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"},
         headers=headers(token),
     )
     assert denied.status_code == 403
     assert client.post(
-        "/api/v1/sessions", json={"case_slug": "level2_caldera_medical_supply"}, headers=headers(token)
+        "/api/v1/sessions", json={"case_slug": "level2_shifa_v_mehran_pk_v2"}, headers=headers(token)
     ).status_code == 201
 
     # An in-flight hearing remains usable and its owner can reload case materials.
@@ -112,7 +112,7 @@ def test_expired_pro_reverts_to_free_for_new_hearings_but_active_session_keeps_d
     db.close()
     created = client.post(
         "/api/v1/sessions",
-        json={"case_slug": "level5_northquay_port_consortium"},
+        json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"},
         headers=headers(token),
     )
     assert created.status_code == 201
@@ -123,11 +123,11 @@ def test_expired_pro_reverts_to_free_for_new_hearings_but_active_session_keeps_d
     db.commit()
     db.close()
     assert client.get(
-        f"/api/v1/simulations/level5_northquay_port_consortium/case-file?session_id={session_id}",
+        f"/api/v1/simulations/level5_karachi_gateway_v_crescent_pk_v1/case-file?session_id={session_id}",
         headers=headers(token),
     ).status_code == 200
     assert client.get(
-        "/api/v1/simulations/level5_northquay_port_consortium/case-file", headers=headers(token)
+        "/api/v1/simulations/level5_karachi_gateway_v_crescent_pk_v1/case-file", headers=headers(token)
     ).status_code == 403
 
 
@@ -151,7 +151,7 @@ def test_inactive_pro_reverts_to_free_for_new_hearings():
     assert current["accessible_level_numbers"] == [1, 2]
     denied = client.post(
         "/api/v1/sessions",
-        json={"case_slug": "level5_northquay_port_consortium"},
+        json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"},
         headers=headers(token),
     )
     assert denied.status_code == 403
@@ -167,7 +167,7 @@ def test_admin_assignment_and_demo_activation_are_restricted(monkeypatch):
     )
     assert assignment.status_code == 200
     assert assignment.json()["tier"] == "pro"
-    assert len(assignment.json()["accessible_level_numbers"]) == 5
+    assert assignment.json()["accessible_level_numbers"] == [3, 4, 5]
     assert client.get("/api/v1/subscriptions/me", headers=headers(target_token)).json()["tier"] == "pro"
 
     monkeypatch.setattr(settings, "DEMO_SUBSCRIPTIONS_ENABLED", False)
@@ -251,10 +251,10 @@ def test_premium_preview_is_public_but_case_file_requires_pro_entitlement():
 def test_demo_guest_all_levels_requires_explicit_nonproduction_flag(monkeypatch):
     monkeypatch.setattr(settings, "DEMO_GUEST_ALL_LEVELS", False)
     monkeypatch.setattr(settings, "COURTLY_ENV", "development")
-    denied = client.post("/api/v1/auth/guest", json={"case_slug": "level5_northquay_port_consortium"})
+    denied = client.post("/api/v1/auth/guest", json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"})
     assert denied.status_code == 403
     monkeypatch.setattr(settings, "DEMO_GUEST_ALL_LEVELS", True)
-    allowed = client.post("/api/v1/auth/guest", json={"case_slug": "level5_northquay_port_consortium"})
+    allowed = client.post("/api/v1/auth/guest", json={"case_slug": "level5_karachi_gateway_v_crescent_pk_v1"})
     assert allowed.status_code == 201
     monkeypatch.setattr(settings, "COURTLY_ENV", "production")
     production_denied = client.post("/api/v1/auth/guest", json={"case_slug": "level5_northquay_port_consortium"})
