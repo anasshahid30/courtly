@@ -49,9 +49,22 @@ if (-not $env:COURTLY_7B_IDLE_UNLOAD_S) { $env:COURTLY_7B_IDLE_UNLOAD_S = '60' }
 & (Join-Path $PSScriptRoot 'stop_local_evaluator.ps1') -Port $Port 2>$null | Out-Null
 
 $outLog = Join-Path $logDir 'evaluator_server.log'
-Write-Host "Starting local 7B evaluator on http://127.0.0.1:$Port (log: $outLog) ..."
-$p = Start-Process -FilePath $venvPy -ArgumentList @("`"$serve`"") -PassThru -WindowStyle Hidden `
-     -RedirectStandardOutput $outLog -RedirectStandardError (Join-Path $logDir 'evaluator_server.err.log')
+# Launch the server UNDER ITS SUPERVISOR (run_7b_supervised.ps1), not directly.
+# When idle, serve_local_7b.py intentionally exits to return VRAM to the 3B and
+# relies on the supervisor to relaunch a fresh (near-0 VRAM) server that lazy-loads
+# on the next evaluation. Launching serve_local_7b.py directly left port $Port dead
+# after the first evaluation's idle window, which broke every later evaluation.
+$supervisor = Join-Path $repo 'backend\local_evaluator\run_7b_supervised.ps1'
+if (-not (Test-Path $supervisor)) { Write-Error "supervisor not found at $supervisor"; exit 2 }
+$supOut = Join-Path $logDir 'evaluator_supervisor.out.log'
+$supErr = Join-Path $logDir 'evaluator_supervisor.err.log'
+Write-Host "Starting local 7B evaluator (supervised) on http://127.0.0.1:$Port (log: $outLog) ..."
+$p = Start-Process -FilePath 'powershell.exe' `
+     -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$supervisor`"") `
+     -PassThru -WindowStyle Hidden `
+     -RedirectStandardOutput $supOut -RedirectStandardError $supErr
+# Record the SUPERVISOR pid: stop_local_evaluator.ps1 stops this pid first (so no
+# relaunch happens) and then kills whatever is bound to the port.
 $p.Id | Set-Content -LiteralPath (Join-Path $root 'evaluator_server.pid') -Encoding ascii
 
 # Wait for health.

@@ -10,7 +10,11 @@
 #
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File run_7b_supervised.ps1
 # ============================================================================
-$ErrorActionPreference = "Stop"
+# NOT "Stop": serve_local_7b.py writes its normal INFO logs to stderr, and under
+# "Stop" the `2>> $ErrLog` redirection turns the first such line into a terminating
+# NativeCommandError that would kill this supervisor loop before the server finishes
+# booting. The supervisor must survive the child's stderr and only react to its exit.
+$ErrorActionPreference = "Continue"
 
 $EvalDir   = Join-Path $HOME "courtly-local-eval"
 $KeyFile   = Join-Path $EvalDir "evaluator_api_key.txt"
